@@ -27,6 +27,8 @@ import { JobsPage } from "./components/platform/JobsPage";
 import { HelpPage } from "./components/platform/HelpPage";
 import { CreditsPage } from "./components/platform/CreditsPage";
 import { ReferPage } from "./components/platform/ReferPage";
+import { GrowthLanding } from "./components/growth/GrowthLanding";
+import { OnboardingChecklist } from "./components/growth/OnboardingChecklist";
 import { UsersPage } from "./components/platform/UsersPage";
 
 const STUDIO_STEPS = new Set([
@@ -795,6 +797,15 @@ export default function App() {
     );
   }
 
+  // Public landing + pricing at #/welcome (anonymous visitors; see docs/saas/onboarding-growth.md).
+  if (typeof window !== "undefined" && window.location.hash === "#/welcome" && !authed) {
+    return (
+      <LocaleProvider messages={messages} defaultLocale={defaultLocale}>
+        <GrowthLanding onStart={() => { window.location.hash = ""; setShowAuth(true); }} />
+      </LocaleProvider>
+    );
+  }
+
   const hardGate = gateApp && authRequired && !authed;
 
   return (
@@ -822,6 +833,7 @@ export default function App() {
           >
             {body}
           </PlatformShell>
+          {authed ? <OnboardingChecklist onNavigate={onNavigate} onOpenProject={() => setNav("workshop")} /> : null}
           <AppContextMenu
             onNavigate={onNavigate}
             sidebarCollapsed={sidebarCollapsed}

@@ -1,0 +1,92 @@
+# Onboarding & growth config (workstream 7). Same "no hardcode" rule as platform.yaml.
+# DEPENDENCY (billing, ws2): once `plans:` exists in platform.yaml it WINS over
+# `plansDraft` below (see server/growth.py::plans). Delete plansDraft then.
+# Plan copy: *Key fields are locale keys (config/locales/*.json); numbers are data.
+
+plansDraft:
+  - id: free
+    nameKey: growth_plan_free_name
+    priceMonthly: 0
+    currency: USD
+    credits: 100
+    highlightKeys: [growth_plan_free_h1, growth_plan_free_h2]
+    referral: { inviterCredits: 20, inviteeCredits: 20 }
+  - id: pro
+    nameKey: growth_plan_pro_name
+    priceMonthly: 19
+    currency: USD
+    credits: 1500
+    recommended: true
+    highlightKeys: [growth_plan_pro_h1, growth_plan_pro_h2]
+    referral: { inviterCredits: 150, inviteeCredits: 50 }
+  - id: team
+    nameKey: growth_plan_team_name
+    priceMonthly: 59
+    currency: USD
+    credits: 6000
+    highlightKeys: [growth_plan_team_h1, growth_plan_team_h2]
+    referral: { inviterCredits: 400, inviteeCredits: 100 }
+
+landing:
+  heroTitleKey: growth_landing_hero_title
+  heroSubtitleKey: growth_landing_hero_sub
+  ctaKey: growth_landing_cta
+  features:
+    - { iconKey: script, titleKey: growth_landing_f1_title, descKey: growth_landing_f1_desc }
+    - { iconKey: image, titleKey: growth_landing_f2_title, descKey: growth_landing_f2_desc }
+    - { iconKey: film, titleKey: growth_landing_f3_title, descKey: growth_landing_f3_desc }
+
+onboarding:
+  targetSeconds: 180
+  # Demo template project the first-project step is created from.
+  starterTemplate:
+    title: { zh: 我的第一部短剧, en: My first drama, vi: Phim ngắn đầu tiên của tôi }
+    brief: { zh: 一句话梗概：都市夜晚，一封迟到的信改变了两个人的命运。, en: "One-line brief: on a city night, a late letter changes two lives.", vi: "Tóm tắt một câu: đêm thành phố, một lá thư đến muộn thay đổi số phận hai người." }
+  steps:
+    - { id: signup,   titleKey: growth_onb_signup_title,   descKey: growth_onb_signup_desc,   auto: true }
+    - { id: keys,     titleKey: growth_onb_keys_title,     descKey: growth_onb_keys_desc,     optionalInDemo: true }
+    - { id: project,  titleKey: growth_onb_project_title,  descKey: growth_onb_project_desc }
+    - { id: generate, titleKey: growth_onb_generate_title, descKey: growth_onb_generate_desc }
+    - { id: invite,   titleKey: growth_onb_invite_title,   descKey: growth_onb_invite_desc,   optional: true }
+
+referral:
+  codeLength: 8
+  # Reward amounts come from the invitee/inviter plan (plans[].referral);
+  # fallback when a plan has none.
+  fallback: { inviterCredits: 20, inviteeCredits: 20 }
+  # Reward is released when the invitee reaches this onboarding step.
+  qualifyingStep: project
+  maxRewardedPerInviter: 50
+
+# Transactional email TEMPLATES ONLY. Nothing is sent: delivery goes through
+# the EmailSender interface (growth.py), default implementation is a no-op.
+emails:
+  templates:
+    welcome:
+      vars: [name, studio_url]
+      subject: { zh: "欢迎来到 {brand}，{name}", en: "Welcome to {brand}, {name}", vi: "Chào mừng {name} đến với {brand}" }
+      body:
+        zh: "你好 {name}，\n\n账号已创建。3 分钟内即可做出第一部短剧：{studio_url}\n\n— {brand}"
+        en: "Hi {name},\n\nYour account is ready. You can make your first drama in under 3 minutes: {studio_url}\n\n— {brand}"
+        vi: "Chào {name},\n\nTài khoản đã sẵn sàng. Bạn có thể tạo phim ngắn đầu tiên trong chưa đầy 3 phút: {studio_url}\n\n— {brand}"
+    first_project:
+      vars: [name, project_title, studio_url]
+      subject: { zh: "你的第一个项目「{project_title}」已创建", en: "Your first project \"{project_title}\" is created", vi: "Dự án đầu tiên \"{project_title}\" đã được tạo" }
+      body:
+        zh: "你好 {name}，\n\n项目「{project_title}」已就绪，继续下一步：{studio_url}\n\n— {brand}"
+        en: "Hi {name},\n\nProject \"{project_title}\" is ready. Next step: {studio_url}\n\n— {brand}"
+        vi: "Chào {name},\n\nDự án \"{project_title}\" đã sẵn sàng. Bước tiếp theo: {studio_url}\n\n— {brand}"
+    referral_reward:
+      vars: [name, credits, invitee, studio_url]
+      subject: { zh: "邀请奖励 +{credits} 积分", en: "Referral reward: +{credits} credits", vi: "Thưởng giới thiệu: +{credits} tín dụng" }
+      body:
+        zh: "你好 {name}，\n\n{invitee} 已完成首个项目，你获得 {credits} 积分。\n{studio_url}\n\n— {brand}"
+        en: "Hi {name},\n\n{invitee} finished their first project, so you earned {credits} credits.\n{studio_url}\n\n— {brand}"
+        vi: "Chào {name},\n\n{invitee} đã hoàn thành dự án đầu tiên, bạn nhận {credits} tín dụng.\n{studio_url}\n\n— {brand}"
+    quota_warning:
+      vars: [name, used, limit, studio_url]
+      subject: { zh: "额度已用 {used}/{limit}", en: "Quota used {used}/{limit}", vi: "Đã dùng {used}/{limit} hạn mức" }
+      body:
+        zh: "你好 {name}，\n\n本周期额度已使用 {used}/{limit}。升级套餐：{studio_url}\n\n— {brand}"
+        en: "Hi {name},\n\nYou used {used}/{limit} of this period's quota. Upgrade: {studio_url}\n\n— {brand}"
+        vi: "Chào {name},\n\nBạn đã dùng {used}/{limit} hạn mức kỳ này. Nâng cấp: {studio_url}\n\n— {brand}"
