@@ -214,11 +214,17 @@ class MemoryStore:
             self.invites[token_hash] = {"org_id": org_id, "email": email, "role": role,
                                         "expires": expires, "invited_by": by, "used": False}
 
-    def consume_invite(self, token_hash: str) -> dict[str, Any] | None:
-        """Atomically mark a valid invite used and return it (single use)."""
+    def consume_invite(self, token_hash: str, email: str | None = None) -> dict[str, Any] | None:
+        """Atomically mark a valid invite used and return it (single use).
+
+        When ``email`` is given the invite is only consumed if it was issued to that
+        address, so a wrong user cannot burn someone else's invitation.
+        """
         with self._lock:
             inv = self.invites.get(token_hash)
             if not inv or inv["used"] or inv["expires"] < int(time.time()):
+                return None
+            if email is not None and inv["email"] != email:
                 return None
             inv["used"] = True
             return dict(inv)
@@ -351,10 +357,15 @@ class PgStore:
             (token_hash, org_id, email, role, expires, by),
         )
 
-    def consume_invite(self, token_hash: str) -> dict[str, Any] | None:
+    def consume_invite(self, token_hash: str, email: str | None = None) -> dict[str, Any] | None:
+        if email is None:
+            return self._one(
+                "UPDATE saas_invites SET used=TRUE WHERE token_hash=%s AND used=FALSE AND expires>=%s RETURNING org_id,email,role",
+                (token_hash, int(time.time())), ["org_id", "email", "role"],
+            )
         return self._one(
-            "UPDATE saas_invites SET used=TRUE WHERE token_hash=%s AND used=FALSE AND expires>=%s RETURNING org_id,email,role",
-            (token_hash, int(time.time())), ["org_id", "email", "role"],
+            "UPDATE saas_invites SET used=TRUE WHERE token_hash=%s AND used=FALSE AND expires>=%s AND email=%s RETURNING org_id,email,role",
+            (token_hash, int(time.time()), email), ["org_id", "email", "role"],
         )
 
 
@@ -399,8 +410,17 @@ def _locked(email: str) -> bool:
         return False
 
 
+MAX_TRACKED_FAILURES = 10000
+
+
 def _note_failure(email: str) -> None:
     with _failed_lock:
+        if email not in _failed_logins and len(_failed_logins) >= MAX_TRACKED_FAILURES:
+            now = time.time()  # bound memory: drop expired entries, then the oldest
+            for k in [k for k, (_, t) in _failed_logins.items() if now - t >= LOCKOUT_SECONDS]:
+                _failed_logins.pop(k, None)
+            if len(_failed_logins) >= MAX_TRACKED_FAILURES:
+                _failed_logins.pop(min(_failed_logins, key=lambda k: _failed_logins[k][1]), None)
         n, first = _failed_logins.get(email, (0, time.time()))
         _failed_logins[email] = (n + 1, first)
 
@@ -502,7 +522,10 @@ def change_password(token: str, body: dict[str, Any]) -> tuple[int, dict[str, An
         return _err(401, "invalid or expired token")
     store = get_store()
     row = store.get_user(user["id"])
+    if _locked(user["email"]):
+        return _err(429, "too many failed attempts; try again later")
     if not verify_password(str(body.get("currentPassword") or ""), row["password_hash"]):
+        _note_failure(user["email"])  # a stolen session must not be able to brute-force the password
         return _err(403, "current password is incorrect")
     new = str(body.get("newPassword") or "")
     if len(new) < MIN_PASSWORD_LEN:
@@ -565,11 +588,10 @@ def accept_invite(token: str, body: dict[str, Any]) -> tuple[int, dict[str, Any]
     if not user:
         return _err(401, "login required")
     store = get_store()
-    inv = store.consume_invite(_hash_invite(str(body.get("inviteToken") or "")))
+    # Bound to the caller's email: a different logged-in user cannot burn the invite.
+    inv = store.consume_invite(_hash_invite(str(body.get("inviteToken") or "")), user["email"])
     if not inv:
         return _err(400, "invalid or expired invitation")
-    if inv["email"] != user["email"]:
-        return _err(403, "invitation was issued to a different email")
     if not store.get_member(inv["org_id"], user["id"]):
         store.add_member(inv["org_id"], user["id"], inv["role"])
     return 200, {"ok": True, "data": _session(store, store.get_user(user["id"]), inv["org_id"])}
@@ -586,6 +608,8 @@ def set_role(user: dict[str, Any], target_uid: str, role: str) -> tuple[int, dic
         return _err(404, "member not found")
     if "owner" in (role, cur["role"]) and user["role"] != "owner":
         return _err(403, "only an owner can change owner roles")
+    if "admin" in (role, cur["role"]) and user["role"] != "owner":
+        return _err(403, "only an owner can grant, revoke or change admin roles")  # same rule as invite()
     if cur["role"] == "owner" and role != "owner" and store.count_role(user["tenantId"], "owner") <= 1:
         return _err(409, "workspace must keep at least one owner")
     store.set_member_role(user["tenantId"], target_uid, role)

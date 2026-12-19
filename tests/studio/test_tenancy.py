@@ -126,7 +126,7 @@ def test_invite_for_other_email_denied_and_admin_only_by_owner():
     owner, eve = _signup("o@example.com"), _signup("eve@example.com")
     ou = _user(owner["token"])
     raw = tenancy.invite(ou, {"email": "g@example.com", "role": "member"})[1]["data"]["inviteToken"]
-    assert tenancy.accept_invite(eve["token"], {"inviteToken": raw})[0] == 403
+    assert tenancy.accept_invite(eve["token"], {"inviteToken": raw})[0] == 400  # review: was 403 and burned the invite
     assert tenancy.invite(ou, {"email": "x@example.com", "role": "owner"})[0] == 400
     # make an admin; admin cannot invite admins
     raw = tenancy.invite(ou, {"email": "eve@example.com", "role": "admin"})[1]["data"]["inviteToken"]
