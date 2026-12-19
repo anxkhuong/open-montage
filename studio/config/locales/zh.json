@@ -1576,5 +1576,16 @@
   "ui_keys_settings_hf_token_saved": "Hugging Face Token 已保存（出图默认 auto 免费优先）",
   "ui_keys_settings_please_enter_cf_creds": "请填写 CF_ACCOUNT_ID 与 CF_API_TOKEN",
   "ui_keys_settings_cf_creds_saved": "Cloudflare Workers AI 已保存（出图默认 auto 免费优先）",
-  "ui_keys_settings_cf_account_configured": "已配置账号 {0}，可粘贴新 Account ID"
+  "ui_keys_settings_cf_account_configured": "已配置账号 {0}，可粘贴新 Account ID",
+  "quota_panel_title": "套餐额度",
+  "quota_panel_plan": "当前套餐：{0}",
+  "quota_panel_disabled": "额度限制未启用（自部署不受限）",
+  "quota_panel_day": "今日（UTC）",
+  "quota_panel_month": "本月（UTC）",
+  "quota_metric_tokens": "Token",
+  "quota_metric_images": "图片",
+  "quota_metric_video_seconds": "视频秒数",
+  "quota_panel_unlimited": "不限",
+  "quota_panel_exhausted": "额度已用完",
+  "quota_panel_load_failed": "无法加载额度"
 }

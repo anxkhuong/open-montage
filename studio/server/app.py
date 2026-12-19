@@ -759,6 +759,14 @@ def get_usage(
     )
 
 
+@app.get("/api/settings/quota")
+def get_quota() -> dict[str, Any]:
+    """Current tenant's plan, per-period usage and limits (metering.py)."""
+    import metering
+
+    return metering.summary()
+
+
 def _parse_out_fraction(detail: str) -> tuple[int, int] | None:
     """Parse『出片 10/64』style counters from step detail."""
     import re

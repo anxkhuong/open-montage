@@ -82,6 +82,30 @@ pinterest:
       label: 分镜
   # Dense offline wall: studio/config/pinterest_seed.json (real i.pinimg.com URLs)
 
+# SaaS metering & plan quotas (server/metering.py). 0 = unlimited.
+# Disabled by default; set enabled: true or STUDIO_METERING_ENABLED=1.
+# Plan assignment is wired by the billing/auth workstreams (see docs/saas/metering-quota.md).
+metering:
+  enabled: false
+  default_plan: free
+  video_seconds_per_shot: 5
+  plans:
+    free:
+      label: { zh: 免费版, en: Free, vi: Miễn phí }
+      limits:
+        day:   { tokens: 200000,   images: 20,  video_seconds: 25 }
+        month: { tokens: 2000000,  images: 200, video_seconds: 250 }
+    pro:
+      label: { zh: 专业版, en: Pro, vi: Chuyên nghiệp }
+      limits:
+        day:   { tokens: 2000000,  images: 200,  video_seconds: 300 }
+        month: { tokens: 40000000, images: 4000, video_seconds: 6000 }
+    team:
+      label: { zh: 团队版, en: Team, vi: Nhóm }
+      limits:
+        day:   { tokens: 0, images: 0, video_seconds: 0 }
+        month: { tokens: 200000000, images: 20000, video_seconds: 30000 }
+
 defaults:
   genre: 都市情感
   ratio: "9:16"

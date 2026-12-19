@@ -148,6 +148,13 @@ def record_usage(
         cache_read=event["cache_read"],
         cache_write=event["cache_write"],
     )
+    if event["kind"] == "text" and event["ok"]:
+        try:
+            import metering
+
+            metering.record_tokens(event["tokens_total"])
+        except Exception:
+            pass
     if _pg_enabled():
         try:
             import pg_backend as _pg
