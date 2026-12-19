@@ -18,7 +18,7 @@ from urllib.parse import unquote
 
 from fastapi import FastAPI, File, HTTPException, Query, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.websockets import WebSocketState
@@ -67,6 +67,7 @@ from drama_service import (  # noqa: E402
 )
 import auth_proxy  # noqa: E402
 import tenancy  # noqa: E402
+import social_connect  # noqa: E402
 import demo_auth  # noqa: E402
 from export_mp4 import ffmpeg_available  # noqa: E402
 from platform_config import (  # noqa: E402
@@ -120,6 +121,7 @@ AUTH_PUBLIC_PREFIXES = (
     "/api/auth/",
     "/api/saas/register",
     "/api/saas/login",
+    "/api/social/callback/",  # provider redirect: no Bearer; identity comes from the one-time `state`
     "/api/media/",  # <img>/<video>/<audio> cannot send Bearer
     "/assets/",
     "/favicon",
@@ -1611,6 +1613,38 @@ async def saas_set_role(user_id: str, request: Request) -> JSONResponse:
 def saas_remove_member(user_id: str) -> JSONResponse:
     _saas_guard()
     return _auth_json(*tenancy.remove_member(_saas_user(), user_id))
+
+
+# ---- Social account connections: TikTok / YouTube OAuth (workstream 9) ---------------
+
+
+@app.get("/api/social/connections")
+def social_connections() -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*social_connect.list_status(_saas_user()))
+
+
+@app.post("/api/social/{provider}/authorize")
+def social_authorize(provider: str) -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*social_connect.start_authorize(_saas_user(), provider))
+
+
+@app.get("/api/social/callback/{provider}")
+def social_callback(provider: str, request: Request) -> RedirectResponse:
+    _saas_guard()
+    outcome = social_connect.handle_callback(provider, dict(request.query_params))
+    from urllib.parse import quote
+
+    return RedirectResponse(
+        f"{PUBLIC_URL}/?nav=social&social={quote(outcome)}&provider={quote(provider)}", status_code=303
+    )
+
+
+@app.delete("/api/social/{provider}")
+def social_disconnect(provider: str) -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*social_connect.disconnect(_saas_user(), provider))
 
 
 @app.post("/api/auth/demo")

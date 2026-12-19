@@ -28,6 +28,7 @@ import { HelpPage } from "./components/platform/HelpPage";
 import { CreditsPage } from "./components/platform/CreditsPage";
 import { ReferPage } from "./components/platform/ReferPage";
 import { UsersPage } from "./components/platform/UsersPage";
+import { SocialConnectPage } from "./components/platform/SocialConnectPage";
 
 const STUDIO_STEPS = new Set([
   "script",
@@ -711,6 +712,8 @@ export default function App() {
       body = <ResourcesPage config={config} onNavigate={onNavigate} />;
     } else if (nav === "keys") {
       body = <KeysSettings config={config} onUpdated={(data) => void onKeysUpdated(data)} />;
+    } else if (nav === "social") {
+      body = <SocialConnectPage />;
     } else if (nav === "usage") {
       body = <UsageSettings />;
     } else if (nav === "jobs") {
