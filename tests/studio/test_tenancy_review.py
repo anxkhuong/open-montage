@@ -104,3 +104,27 @@ def test_failed_login_tracker_is_bounded():
     for i in range(tenancy.MAX_TRACKED_FAILURES + 50):
         tenancy._note_failure(f"x{i}@example.com")
     assert len(tenancy._failed_logins) <= tenancy.MAX_TRACKED_FAILURES
+
+
+def test_anonymous_listing_hides_tenant_projects_in_saas_mode():
+    from store import ProjectStore
+
+    _fresh()
+    a = _signup("a@example.com")
+    with tempfile.TemporaryDirectory() as tmp:
+        store = ProjectStore(Path(tmp))
+
+        def as_user(user, fn):
+            def run():
+                set_current_user(user)
+                return fn()
+            return contextvars.copy_context().run(run)
+
+        mine = as_user(_user(a["token"]), lambda: store.create_project(title="Secret"))["project"]
+        pub = as_user(_user(a["token"]), lambda: store.create_project(title="Showcase"))["project"]
+        state = store.load(pub["id"])
+        state["project"]["public"] = True
+        store.save(state)
+        anon = [p["id"] for p in as_user(None, store.list_items)]
+        assert mine["id"] not in anon  # was leaked via /api/platform/assets and /exports
+        assert pub["id"] in anon  # explicitly published projects stay browsable

@@ -549,6 +549,13 @@ class ProjectStore:
                 is_seed = pid.startswith("welcome") or bool(p.get("seed"))
                 if not can_see_project(cu_saas, p, is_seed=is_seed):
                     continue
+            if not cu_saas and not uid:
+                # SaaS mode: anonymous callers (e.g. public GET /api/platform/assets|exports
+                # which reuse list_items) must never enumerate tenant projects.
+                from tenancy import enabled as _saas_on
+
+                if _saas_on() and not (p.get("public") or p.get("seed") or pid.startswith("welcome")):
+                    continue
             # Soft multi-tenant: each user sees own projects + seed templates
             proj_owner = str(p.get("ownerId") or "").strip()
             if uid and uid != "demo" and not cu_saas:
