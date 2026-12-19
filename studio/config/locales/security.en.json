@@ -1,0 +1,78 @@
+{
+  "ui": {
+    "privacy_title": "Privacy & data",
+    "privacy_export": "Export my data",
+    "privacy_export_hint": "Download a ZIP with your projects, media and credits. API keys are never included.",
+    "privacy_delete": "Delete my account data",
+    "privacy_delete_hint": "Permanently erases your projects, media, credits and saved API keys. This cannot be undone.",
+    "privacy_delete_confirm": "Type {token} to confirm",
+    "privacy_deleted": "Your data has been deleted",
+    "privacy_rate_limited": "Too many requests, please wait and retry",
+    "legal_terms": "Terms of Service",
+    "legal_privacy": "Privacy Policy",
+    "legal_updated": "Last updated: {date}",
+    "legal_template_notice": "Template text: have it reviewed by counsel before launch."
+  },
+  "legal": {
+    "terms": {
+      "title": "Terms of Service",
+      "updated": "2026-12-19",
+      "sections": [
+        {
+          "h": "1. The service",
+          "p": "Drama Studio helps you plan, generate and edit short videos with AI models. You are responsible for the content you create and upload."
+        },
+        {
+          "h": "2. Your keys and accounts",
+          "p": "Where you bring your own API keys (BYOK), they are stored encrypted and used only to call the providers you chose. You pay those providers directly."
+        },
+        {
+          "h": "3. Acceptable use",
+          "p": "Do not generate unlawful, infringing, hateful or deceptive content, or use the service to harass, impersonate or exploit others. We may suspend accounts that breach these terms."
+        },
+        {
+          "h": "4. Connected social accounts",
+          "p": "If you connect TikTok or YouTube, you authorise us to act only within the permissions you grant, and you can disconnect at any time."
+        },
+        {
+          "h": "5. Availability and liability",
+          "p": "The service is provided as is. To the extent permitted by law we are not liable for indirect damages or for AI output."
+        },
+        {
+          "h": "6. Deleting your data",
+          "p": "You can export and permanently delete your data from the Privacy & data page."
+        }
+      ]
+    },
+    "privacy": {
+      "title": "Privacy Policy",
+      "updated": "2026-12-19",
+      "sections": [
+        {
+          "h": "What we collect",
+          "p": "Account identifiers, the projects, scripts, images, videos and credit balances you create, and the API keys you save."
+        },
+        {
+          "h": "How we protect it",
+          "p": "API keys and connected-account tokens are encrypted at rest with a server-side key and never returned by the API or written to logs. Requests are rate limited and cross-site requests are rejected."
+        },
+        {
+          "h": "How we use it",
+          "p": "Solely to operate the service. Prompts and media are sent to the AI providers you configure in order to produce results. We do not sell personal data."
+        },
+        {
+          "h": "Your rights",
+          "p": "You can export all of your data and permanently delete it at any time. Deletion removes projects, media, credits and stored keys; backups expire on the normal rotation."
+        },
+        {
+          "h": "Retention",
+          "p": "Data is kept while your account exists and removed on deletion. A hashed audit entry of the deletion is kept for accountability."
+        },
+        {
+          "h": "Contact",
+          "p": "Use the contact channel published by the operator of this deployment."
+        }
+      ]
+    }
+  }
+}
