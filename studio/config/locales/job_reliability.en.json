@@ -1,0 +1,14 @@
+{
+  "job_state_queued": "Queued",
+  "job_state_running": "Running",
+  "job_state_succeeded": "Done",
+  "job_state_dead": "Failed (gave up)",
+  "job_state_cancelled": "Cancelled",
+  "job_cancel": "Cancel task",
+  "job_cancel_requested": "Cancelling… the current step will stop shortly",
+  "job_retry_dead": "Retry failed task",
+  "job_deduplicated": "This task is already queued or finished — reusing it",
+  "job_tenant_queue_full": "Too many queued tasks for your workspace. Wait for some to finish.",
+  "job_attempts": "Attempt {n} of {max}",
+  "job_dead_letter_title": "Failed tasks"
+}
