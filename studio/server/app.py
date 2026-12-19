@@ -66,6 +66,7 @@ from drama_service import (  # noqa: E402
     upsert_entity,
 )
 import auth_proxy  # noqa: E402
+import tenancy  # noqa: E402
 import demo_auth  # noqa: E402
 from export_mp4 import ffmpeg_available  # noqa: E402
 from platform_config import (  # noqa: E402
@@ -92,7 +93,7 @@ from credits_store import (  # noqa: E402
 )
 from script_parse import dialogue_from_episode, dialogue_lines_for_episode, extract_text, guess_title  # noqa: E402
 from audio_tts import generate_bgm_mp3, synthesize_dialogue_mp3, synthesize_mp3  # noqa: E402
-from auth_context import current_user_id, set_current_user  # noqa: E402
+from auth_context import current_user_id, get_current_user, set_current_user  # noqa: E402
 from auto_produce import (  # noqa: E402
     cancel_auto_produce,
     ensure_auto_produce_worker,
@@ -117,6 +118,8 @@ AUTH_PUBLIC_PREFIXES = (
     "/api/health",
     "/api/config",
     "/api/auth/",
+    "/api/saas/register",
+    "/api/saas/login",
     "/api/media/",  # <img>/<video>/<audio> cannot send Bearer
     "/assets/",
     "/favicon",
@@ -261,6 +264,8 @@ def _bearer_token(request: Request) -> str:
 def _resolve_user(token: str) -> dict[str, Any] | None:
     if not token:
         return None
+    if tenancy.is_saas_token(token):
+        return tenancy.resolve_token(token) if tenancy.enabled() else None
     if demo_auth.is_demo_token(token):
         status, result = demo_auth.demo_me(token)
         if status == 200 and isinstance(result.get("data"), dict):
@@ -1517,6 +1522,97 @@ async def auth_login(request: Request) -> JSONResponse:
     return _auth_json(status, result)
 
 
+
+# ---- SaaS accounts + multi-tenant workspaces (STUDIO_SAAS_MODE=1) -------------------
+
+
+def _saas_guard() -> None:
+    if not tenancy.enabled():
+        raise _http_error(404, "saas mode disabled")
+
+
+def _saas_user() -> dict[str, Any]:
+    user = get_current_user()
+    if not user or not user.get("saas"):
+        raise _http_error(401, "login required")
+    return user
+
+
+async def _json_body(request: Request) -> dict[str, Any]:
+    try:
+        body = await request.json()
+    except Exception:
+        return {}
+    return body if isinstance(body, dict) else {}
+
+
+@app.post("/api/saas/register")
+async def saas_register(request: Request) -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*tenancy.register(await _json_body(request)))
+
+
+@app.post("/api/saas/login")
+async def saas_login(request: Request) -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*tenancy.login(await _json_body(request)))
+
+
+@app.post("/api/saas/password")
+async def saas_change_password(request: Request) -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*tenancy.change_password(_bearer_token(request), await _json_body(request)))
+
+
+@app.get("/api/saas/orgs")
+def saas_orgs() -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*tenancy.list_orgs(_saas_user()))
+
+
+@app.post("/api/saas/orgs")
+async def saas_create_org(request: Request) -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*tenancy.create_org(_saas_user(), await _json_body(request)))
+
+
+@app.post("/api/saas/orgs/switch")
+async def saas_switch_org(request: Request) -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*tenancy.switch_org(_saas_user(), await _json_body(request)))
+
+
+@app.get("/api/saas/members")
+def saas_members() -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*tenancy.list_members(_saas_user()))
+
+
+@app.post("/api/saas/invites")
+async def saas_invite(request: Request) -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*tenancy.invite(_saas_user(), await _json_body(request)))
+
+
+@app.post("/api/saas/invites/accept")
+async def saas_accept_invite(request: Request) -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*tenancy.accept_invite(_bearer_token(request), await _json_body(request)))
+
+
+@app.patch("/api/saas/members/{user_id}")
+async def saas_set_role(user_id: str, request: Request) -> JSONResponse:
+    _saas_guard()
+    body = await _json_body(request)
+    return _auth_json(*tenancy.set_role(_saas_user(), user_id, str(body.get("role") or "")))
+
+
+@app.delete("/api/saas/members/{user_id}")
+def saas_remove_member(user_id: str) -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*tenancy.remove_member(_saas_user(), user_id))
+
+
 @app.post("/api/auth/demo")
 def auth_demo() -> JSONResponse:
     demo_cfg = demo_auth_config()
@@ -1558,6 +1654,8 @@ def auth_me(request: Request) -> JSONResponse:
     token = _bearer_token(request)
     if not token:
         return _auth_json(401, {"ok": False, "error": "missing token"})
+    if tenancy.is_saas_token(token):
+        return _auth_json(*tenancy.me(token)) if tenancy.enabled() else _auth_json(401, {"ok": False, "error": "saas mode disabled"})
     if demo_auth.is_demo_token(token):
         status, result = demo_auth.demo_me(token)
         return _auth_json(status, result)
@@ -1570,6 +1668,8 @@ def auth_logout(request: Request) -> JSONResponse:
     token = _bearer_token(request)
     if not token:
         return _auth_json(200, {"ok": True, "data": None})
+    if tenancy.is_saas_token(token):
+        return _auth_json(*tenancy.logout(token))
     if demo_auth.is_demo_token(token):
         status, result = demo_auth.demo_logout(token)
         return _auth_json(status, result)
@@ -1689,6 +1789,7 @@ async def portrait_match_create(request: Request) -> dict[str, Any]:
 
     body = await request.json()
     try:
+        _assert_can_create_project()
         bundle = create_from_template(
             STORE,
             template_id=str(body.get("templateId") or body.get("template") or ""),
@@ -1982,6 +2083,13 @@ async def project_audio(project_id: str, request: Request) -> dict[str, Any]:
     return {"ok": True, "audio": item, "bgm": bgm_rel or None, "bundle": STORE.bundle(pid)}
 
 
+def _assert_can_create_project() -> None:
+    """SaaS viewers are read-only; everyone else keeps the existing behaviour."""
+    user = get_current_user()
+    if user and user.get("saas") and user.get("role") not in tenancy.WRITE_ROLES:
+        raise _http_error(403, "your role is read-only in this workspace")
+
+
 def _assert_project_access(project_id: str, *, write: bool = False) -> dict[str, Any]:
     state = STORE.load(project_id)
     if not state:
@@ -1995,6 +2103,14 @@ def _assert_project_access(project_id: str, *, write: bool = False) -> dict[str,
         raise _http_error(401, "login required")
     if not uid and not is_public:
         raise _http_error(401, "login required")
+    saas_user = get_current_user()
+    if saas_user and saas_user.get("saas"):
+        denied = tenancy.check_project_access(
+            saas_user, state.get("project") or {}, write=write, is_public=is_public
+        )
+        if denied:
+            raise _http_error(denied[0], denied[1])
+        return state
     if uid and uid != "demo" and owner and owner != uid:
         raise _http_error(403, "forbidden")
     if write and uid and uid != "demo" and is_seed and not owner:
@@ -2008,6 +2124,7 @@ async def create_project(request: Request) -> dict[str, Any]:
     title = (body.get("title") or "").strip()
     if not title:
         raise _http_error(400, "title required")
+    _assert_can_create_project()
     state = STORE.create_project(
         title=title,
         brief=body.get("brief") or body.get("source_text") or "",
@@ -2554,6 +2671,7 @@ async def auto_produce_create(request: Request) -> dict[str, Any]:
     if not brief:
         raise _http_error(400, ui_msg("auto_produce_missing_brief"))
     title = str(body.get("title") or "").strip() or brief[:24] or "一键短剧"
+    _assert_can_create_project()
     state = STORE.create_project(
         title=title,
         brief=brief,
