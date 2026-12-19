@@ -1576,5 +1576,13 @@
   "ui_keys_settings_hf_token_saved": "Hugging Face Token 已保存（出图默认 auto 免费优先）",
   "ui_keys_settings_please_enter_cf_creds": "请填写 CF_ACCOUNT_ID 与 CF_API_TOKEN",
   "ui_keys_settings_cf_creds_saved": "Cloudflare Workers AI 已保存（出图默认 auto 免费优先）",
-  "ui_keys_settings_cf_account_configured": "已配置账号 {0}，可粘贴新 Account ID"
+  "ui_keys_settings_cf_account_configured": "已配置账号 {0}，可粘贴新 Account ID",
+  "billing_plan_free_name": "免费版",
+  "billing_plan_free_desc": "每月赠送少量积分，体验工坊。",
+  "billing_plan_pro_name": "专业版",
+  "billing_plan_pro_desc": "更多积分、高级模型与优先队列。",
+  "billing_plan_team_name": "团队版",
+  "billing_plan_team_desc": "多席位共享工作区与大额积分池。",
+  "billing_balance_insufficient": "积分不足",
+  "billing_checkout_failed": "结账失败"
 }

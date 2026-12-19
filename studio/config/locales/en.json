@@ -1576,5 +1576,13 @@
   "ui_keys_settings_hf_token_saved": "Hugging Face token saved (image backend stays auto / free-first)",
   "ui_keys_settings_please_enter_cf_creds": "Enter CF_ACCOUNT_ID and CF_API_TOKEN",
   "ui_keys_settings_cf_creds_saved": "Cloudflare Workers AI saved (image backend stays auto / free-first)",
-  "ui_keys_settings_cf_account_configured": "Account {0} configured — paste a new Account ID to replace"
+  "ui_keys_settings_cf_account_configured": "Account {0} configured — paste a new Account ID to replace",
+  "billing_plan_free_name": "Free",
+  "billing_plan_free_desc": "Try the studio with a small monthly credit grant.",
+  "billing_plan_pro_name": "Pro",
+  "billing_plan_pro_desc": "More credits, premium models and priority queue.",
+  "billing_plan_team_name": "Team",
+  "billing_plan_team_desc": "Shared workspace with multiple seats and a large credit pool.",
+  "billing_balance_insufficient": "Insufficient credits",
+  "billing_checkout_failed": "Checkout failed"
 }

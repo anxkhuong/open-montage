@@ -1001,3 +1001,38 @@ pages:
     eyebrow: Help
     title: 帮助中心
     description: 影视工坊使用说明与常见问题。
+
+# SaaS billing skeleton (workstream `billing`). Plan labels live in locales
+# (nameKey/descKey). No real payment gateway is wired; provider = mock/stub.
+billing:
+  provider: mock            # mock | (future) stripe, ...
+  currency: USD
+  defaultPlan: free
+  creditUnit: credit        # 1 credit = smallest ledger unit
+  plans:
+    - id: free
+      nameKey: billing_plan_free_name
+      descKey: billing_plan_free_desc
+      priceMonthly: 0
+      monthlyCredits: 50
+      seats: 1
+      features: [basic_models]
+    - id: pro
+      nameKey: billing_plan_pro_name
+      descKey: billing_plan_pro_desc
+      priceMonthly: 19
+      monthlyCredits: 1000
+      seats: 1
+      features: [basic_models, premium_models, priority_queue]
+    - id: team
+      nameKey: billing_plan_team_name
+      descKey: billing_plan_team_desc
+      priceMonthly: 79
+      monthlyCredits: 5000
+      seats: 5
+      features: [basic_models, premium_models, priority_queue, shared_workspace]
+  # One-off credit top-ups (price in `currency`).
+  topups:
+    - id: topup_500
+      credits: 500
+      price: 9
