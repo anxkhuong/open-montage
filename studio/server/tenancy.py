@@ -635,6 +635,50 @@ def remove_member(user: dict[str, Any], target_uid: str) -> tuple[int, dict[str,
     return 200, {"ok": True, "data": None}
 
 
+# --------------------------------------------------------------------------- media access
+# <img>/<video> cannot send a Bearer header, so /api/media/ stays reachable without one.
+# For tenant-owned projects access is instead proven with a short-lived HMAC capability
+# bound to one project id (``?mt=<exp>.<sig>``), minted by an authenticated, tenant-checked call.
+
+MEDIA_TOKEN_TTL_SECONDS = 3600
+
+
+def legacy_auth_allowed() -> bool:
+    """Demo / DTok tokens in SaaS mode: off unless explicitly re-enabled (dev only)."""
+    return os.environ.get("STUDIO_SAAS_ALLOW_LEGACY_AUTH", "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def _media_sig(project_id: str, exp: int) -> str:
+    return hmac.new(_secret(), f"media|{project_id}|{exp}".encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def sign_media(project_id: str, ttl: int = MEDIA_TOKEN_TTL_SECONDS) -> str:
+    exp = int(time.time()) + int(ttl)
+    return f"{exp}.{_media_sig(project_id, exp)}"
+
+
+def verify_media(project_id: str, token: str | None) -> bool:
+    try:
+        exp_s, sig = str(token or "").split(".", 1)
+        exp = int(exp_s)
+    except ValueError:
+        return False
+    if exp < int(time.time()):
+        return False
+    return hmac.compare_digest(_media_sig(project_id, exp), sig)
+
+
+def media_access(user: dict[str, Any] | None, project: dict[str, Any], project_id: str, media_token: str | None) -> bool:
+    """May this request read media of ``project``? (SaaS mode only; caller checks ``enabled()``.)"""
+    if not project_tenant(project):
+        return True  # legacy / seed / shared-library content keeps the old public behaviour
+    if project.get("public"):
+        return True
+    if verify_media(project_id, media_token):
+        return True
+    return bool(user and user.get("saas") and check_project_access(user, project, write=False, is_public=False) is None)
+
+
 # --------------------------------------------------------------------------- project scoping
 
 

@@ -128,3 +128,35 @@ def test_anonymous_listing_hides_tenant_projects_in_saas_mode():
         anon = [p["id"] for p in as_user(None, store.list_items)]
         assert mine["id"] not in anon  # was leaked via /api/platform/assets and /exports
         assert pub["id"] in anon  # explicitly published projects stay browsable
+
+
+def test_media_requires_tenant_membership_or_signed_token():
+    _fresh()
+    a, b = _signup("a@example.com"), _signup("b@example.com")
+    ua, ub = _user(a["token"]), _user(b["token"])
+    proj = {"id": "alpha", "tenantId": a["tenantId"], "ownerId": ua["id"]}
+    assert tenancy.media_access(None, proj, "alpha", None) is False  # anonymous: was open
+    assert tenancy.media_access(ub, proj, "alpha", None) is False  # other tenant
+    assert tenancy.media_access(ua, proj, "alpha", None) is True
+    mt = tenancy.sign_media("alpha")
+    assert tenancy.media_access(None, proj, "alpha", mt) is True  # <img src=...?mt=...>
+    assert tenancy.media_access(None, proj, "beta", mt) is False  # token is bound to one project
+    assert tenancy.verify_media("alpha", mt[:-1] + ("0" if mt[-1] != "0" else "1")) is False
+    assert tenancy.verify_media("alpha", tenancy.sign_media("alpha", ttl=-5)) is False  # expired
+    assert tenancy.verify_media("alpha", "garbage") is False
+    # legacy / seed / published content stays public
+    assert tenancy.media_access(None, {"ownerId": "demo"}, "welcome", None) is True
+    assert tenancy.media_access(None, {**proj, "public": True}, "alpha", None) is True
+
+
+def test_legacy_tokens_disabled_in_saas_mode_unless_opted_in():
+    assert tenancy.enabled() and tenancy.legacy_auth_allowed() is False
+    os.environ["STUDIO_SAAS_ALLOW_LEGACY_AUTH"] = "1"
+    try:
+        assert tenancy.legacy_auth_allowed() is True
+    finally:
+        del os.environ["STUDIO_SAAS_ALLOW_LEGACY_AUTH"]
+    import ast
+    src = (STUDIO_SERVER / "app.py").read_text(encoding="utf-8")
+    fn = next(n for n in ast.parse(src).body if isinstance(n, ast.FunctionDef) and n.name == "_resolve_user")
+    assert "legacy_auth_allowed" in ast.get_source_segment(src, fn)

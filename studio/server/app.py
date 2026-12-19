@@ -266,6 +266,8 @@ def _resolve_user(token: str) -> dict[str, Any] | None:
         return None
     if tenancy.is_saas_token(token):
         return tenancy.resolve_token(token) if tenancy.enabled() else None
+    if tenancy.enabled() and not tenancy.legacy_auth_allowed():
+        return None  # SaaS mode: demo / DTok tokens are not accepted
     if demo_auth.is_demo_token(token):
         status, result = demo_auth.demo_me(token)
         if status == 200 and isinstance(result.get("data"), dict):
@@ -1116,6 +1118,20 @@ async def platform_assets_upload(request: Request) -> dict[str, Any]:
     }
 
 
+def _assert_asset_delete_allowed(project_id: str) -> None:
+    """Deleting a project's media needs write access to that project (tenant check)."""
+    pid = unquote(project_id or "").strip()
+    if not pid:
+        return
+    if pid == assetlib.library_id():
+        if tenancy.enabled():
+            # The shared library is one folder for all tenants; deleting from it is not
+            # tenant-safe until the library is split per tenant.
+            raise _http_error(403, "the shared asset library is read-only in SaaS mode")
+        return
+    _assert_project_access(pid, write=True)
+
+
 @app.delete("/api/platform/assets")
 async def platform_assets_delete(request: Request) -> dict[str, Any]:
     body = await request.json()
@@ -1124,6 +1140,7 @@ async def platform_assets_delete(request: Request) -> dict[str, Any]:
     for item in items:
         if not isinstance(item, dict):
             continue
+        _assert_asset_delete_allowed(str(item.get("projectId") or ""))
         ok = assetlib.delete_asset(
             PROJECTS_ROOT,
             STORE,
@@ -1616,7 +1633,7 @@ def saas_remove_member(user_id: str) -> JSONResponse:
 @app.post("/api/auth/demo")
 def auth_demo() -> JSONResponse:
     demo_cfg = demo_auth_config()
-    if not demo_cfg.get("enabled"):
+    if not demo_cfg.get("enabled") or (tenancy.enabled() and not tenancy.legacy_auth_allowed()):
         return _auth_json(403, {"ok": False, "error": "demo login disabled"})
     ensure_seed_projects(PROJECTS_ROOT, SEED_ROOT)
     ttl = max(1, int(demo_cfg.get("ttlDays") or 7)) * 24 * 3600
@@ -1656,6 +1673,8 @@ def auth_me(request: Request) -> JSONResponse:
         return _auth_json(401, {"ok": False, "error": "missing token"})
     if tenancy.is_saas_token(token):
         return _auth_json(*tenancy.me(token)) if tenancy.enabled() else _auth_json(401, {"ok": False, "error": "saas mode disabled"})
+    if tenancy.enabled() and not tenancy.legacy_auth_allowed():
+        return _auth_json(401, {"ok": False, "error": "invalid or expired token"})
     if demo_auth.is_demo_token(token):
         status, result = demo_auth.demo_me(token)
         return _auth_json(status, result)
@@ -1807,6 +1826,8 @@ async def portrait_match_create(request: Request) -> dict[str, Any]:
 async def portrait_match_generate(project_id: str, request: Request) -> dict[str, Any]:
     from portrait_match import start_all_idlock
 
+    project_id = unquote(project_id)
+    _assert_project_access(project_id, write=True)
     body = await request.json() if request.headers.get("content-type", "").startswith("application/json") else {}
     try:
         return start_all_idlock(
@@ -1827,6 +1848,8 @@ def portrait_match_refresh_frames(project_id: str) -> dict[str, Any]:
     """Replace idlock frames with Douyin-original extracts (invalidate videos)."""
     from portrait_match import refresh_idlock_frames_from_assets
 
+    project_id = unquote(project_id)
+    _assert_project_access(project_id, write=True)
     try:
         return refresh_idlock_frames_from_assets(STORE, project_id, invalidate_videos=True)
     except (FileNotFoundError, RuntimeError) as exc:
@@ -1838,6 +1861,8 @@ def portrait_match_quality(project_id: str) -> dict[str, Any]:
     """角色 / 场景 / 提示词是否达标。"""
     from portrait_match import portrait_workshop_quality_report
 
+    project_id = unquote(project_id)
+    _assert_project_access(project_id)
     return portrait_workshop_quality_report(STORE, project_id)
 
 
@@ -1846,6 +1871,8 @@ def portrait_match_prepare_assets(project_id: str) -> dict[str, Any]:
     """Enqueue drama-entity-still for character + scene; refresh structured prompts."""
     from portrait_match import enqueue_portrait_entity_stills, ensure_portrait_workshop_assets, portrait_workshop_quality_report
 
+    project_id = unquote(project_id)
+    _assert_project_access(project_id, write=True)
     ensure_portrait_workshop_assets(STORE, project_id)
     stills = enqueue_portrait_entity_stills(STORE, project_id)
     return {
@@ -1859,10 +1886,18 @@ def portrait_match_prepare_assets(project_id: str) -> dict[str, Any]:
 def portrait_match_assemble(project_id: str) -> dict[str, Any]:
     from portrait_match import assemble_portrait
 
+    project_id = unquote(project_id)
+    _assert_project_access(project_id, write=True)
     try:
         return assemble_portrait(STORE, project_id)
     except (FileNotFoundError, RuntimeError) as exc:
         raise _http_error(400, str(exc)) from exc
+
+
+def _assert_x_share_allowed() -> None:
+    """The X session is one platform-wide credential: not tenant-safe in SaaS mode."""
+    if tenancy.enabled():
+        raise _http_error(403, "X sharing uses a shared session and is disabled in SaaS mode")
 
 
 @app.get("/api/share/x/status")
@@ -1878,6 +1913,7 @@ async def share_x_session_upload(request: Request) -> dict[str, Any]:
     """Upload Playwright storage_state JSON (from local `python -m x_share_browser login`)."""
     import x_share_browser as xsb
 
+    _assert_x_share_allowed()
     ctype = (request.headers.get("content-type") or "").lower()
     try:
         if "application/json" in ctype:
@@ -1898,6 +1934,7 @@ async def share_x_session_upload(request: Request) -> dict[str, Any]:
 def share_x_session_clear() -> dict[str, Any]:
     import x_share_browser as xsb
 
+    _assert_x_share_allowed()
     return {"ok": True, **xsb.clear_session(PROJECTS_ROOT)}
 
 
@@ -1906,6 +1943,7 @@ def share_x_login() -> dict[str, Any]:
     """Open headed Chromium for one-time X login (needs a display — local studio only)."""
     import x_share_browser as xsb
 
+    _assert_x_share_allowed()
     try:
         st = xsb.interactive_login(PROJECTS_ROOT)
     except RuntimeError as exc:
@@ -1921,7 +1959,10 @@ async def share_x_post(request: Request) -> dict[str, Any]:
     body = await request.json()
     if not isinstance(body, dict):
         body = {}
+    _assert_x_share_allowed()
     project_id = str(body.get("projectId") or "").strip()
+    if project_id:
+        _assert_project_access(unquote(project_id), write=True)
     text = str(body.get("text") or "").strip()
     output_url = str(body.get("outputUrl") or "").strip()
     output_path = str(body.get("outputPath") or "").strip()
@@ -2636,10 +2677,33 @@ def get_shot(project_id: str, shot_id: str) -> dict[str, Any]:
     return poll_shot(STORE, pid, unquote(shot_id))
 
 
+def _assert_media_access(name: str, media_token: str | None) -> bool:
+    """SaaS tenant gate for /api/media/. Returns True when the file is tenant-private."""
+    if not tenancy.enabled():
+        return False
+    state = STORE.load(name)
+    project = (state or {}).get("project") or {}
+    if not tenancy.media_access(get_current_user(), project, name, media_token):
+        raise _http_error(404, "file not found")  # same answer as a missing file
+    return bool(tenancy.project_tenant(project)) and not project.get("public")
+
+
+@app.get("/api/saas/media-token")
+def saas_media_token(projectId: str = Query("")) -> JSONResponse:
+    """Mint a short-lived ``mt`` value to append to /api/media/<project>/... URLs."""
+    _saas_guard()
+    _saas_user()
+    pid = unquote(projectId)
+    _assert_project_access(pid)
+    return _auth_json(200, {"ok": True, "data": {
+        "projectId": pid, "mt": tenancy.sign_media(pid), "expiresIn": tenancy.MEDIA_TOKEN_TTL_SECONDS}})
+
+
 @app.get("/api/media/{project_id}/{media_path:path}")
-def media_file(project_id: str, media_path: str) -> FileResponse:
+def media_file(project_id: str, media_path: str, request: Request) -> FileResponse:
     name = unquote(project_id)
     rel = unquote(media_path)
+    private = _assert_media_access(name, request.query_params.get("mt"))
     if ".." in Path(rel).parts:
         raise _http_error(400, "invalid path")
     # Hydrate from Postgres when the volume was wiped after redeploy.
@@ -2655,7 +2719,7 @@ def media_file(project_id: str, media_path: str) -> FileResponse:
     ctype = mimetypes.guess_type(str(resolved))[0] or "application/octet-stream"
     if resolved.suffix.lower() == ".svg":
         ctype = "image/svg+xml"
-    return FileResponse(resolved, media_type=ctype, headers={"Cache-Control": "public, max-age=60"})
+    return FileResponse(resolved, media_type=ctype, headers={"Cache-Control": "private, max-age=60" if private else "public, max-age=60"})
 
 
 @app.post("/api/projects/{project_id}/generate")

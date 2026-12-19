@@ -10,7 +10,6 @@ APP = Path(__file__).resolve().parents[2] / "studio" / "server" / "app.py"
 # Routes that legitimately take a project id without _assert_project_access.
 ALLOWED_UNGUARDED = {
     "legacy_generate",  # always raises 400, touches nothing
-    "media_file",  # public by design for now; see docs/saas/auth-tenancy-review.md (fixed in the next commit)
 }
 GUARD_NAMES = {"_assert_project_access", "_assert_media_access"}
 
