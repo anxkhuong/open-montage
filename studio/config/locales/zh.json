@@ -1649,5 +1649,21 @@
   "growth_onb_generate_title": "生成第一段内容",
   "growth_onb_generate_desc": "剧本或角色图任选其一",
   "growth_onb_invite_title": "邀请朋友",
-  "growth_onb_invite_desc": "双方都获得积分"
+  "growth_onb_invite_desc": "双方都获得积分",
+  "saas_auth_login": "登录",
+  "saas_auth_register": "注册",
+  "saas_auth_forgot": "忘记密码",
+  "saas_auth_reset": "重置密码",
+  "saas_auth_back": "返回登录",
+  "saas_auth_email": "邮箱",
+  "saas_auth_password": "密码",
+  "saas_auth_new_password": "新密码（至少 10 位）",
+  "saas_auth_name": "姓名（可选）",
+  "saas_auth_org": "工作区名称（可选）",
+  "saas_auth_code": "两步验证码（6 位）",
+  "saas_auth_token": "邮件中的重置令牌",
+  "saas_auth_need_code": "请输入两步验证码",
+  "saas_auth_registered": "注册成功",
+  "saas_auth_reset_sent": "如果该账号存在，我们已发送邮件",
+  "saas_auth_reset_done": "密码已更新，请重新登录"
 }

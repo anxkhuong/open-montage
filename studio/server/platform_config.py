@@ -232,6 +232,15 @@ def google_auth_config() -> dict[str, Any]:
     }
 
 
+def _saas_auth_flags() -> dict[str, Any]:
+    try:
+        import tenancy
+
+        return {"enabled": tenancy.enabled(), "legacy": tenancy.enabled() and tenancy.legacy_auth_allowed()}
+    except Exception:
+        return {"enabled": False, "legacy": False}
+
+
 def auth_payload() -> dict[str, Any]:
     cfg = load_platform_config().get("auth") or {}
     env_required = os.environ.get("STUDIO_AUTH_REQUIRED")
@@ -251,6 +260,7 @@ def auth_payload() -> dict[str, Any]:
         "apiBaseUrl": (os.environ.get("API_BASE_URL") or "https://api-app.dtok.io/api/v1").rstrip("/"),
         "demo": demo_auth_config(),
         "google": google_auth_config(),
+        "saas": _saas_auth_flags(),
     }
 
 

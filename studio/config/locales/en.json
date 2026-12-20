@@ -1649,5 +1649,21 @@
   "growth_onb_generate_title": "Generate your first content",
   "growth_onb_generate_desc": "Script or a character still",
   "growth_onb_invite_title": "Invite a friend",
-  "growth_onb_invite_desc": "Both of you get credits"
+  "growth_onb_invite_desc": "Both of you get credits",
+  "saas_auth_login": "Sign in",
+  "saas_auth_register": "Create account",
+  "saas_auth_forgot": "Forgot password",
+  "saas_auth_reset": "Reset password",
+  "saas_auth_back": "Back to sign in",
+  "saas_auth_email": "Email",
+  "saas_auth_password": "Password",
+  "saas_auth_new_password": "New password (min 10 characters)",
+  "saas_auth_name": "Your name (optional)",
+  "saas_auth_org": "Workspace name (optional)",
+  "saas_auth_code": "Two-factor code (6 digits)",
+  "saas_auth_token": "Reset token from the email",
+  "saas_auth_need_code": "Enter your two-factor code",
+  "saas_auth_registered": "Account created",
+  "saas_auth_reset_sent": "If the account exists, we sent an email",
+  "saas_auth_reset_done": "Password updated, please sign in"
 }
