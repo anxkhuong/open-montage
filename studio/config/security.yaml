@@ -1,0 +1,31 @@
+# Security & compliance settings (workstream security-compliance).
+# Secrets (STUDIO_SECRETS_KEY ...) come from the environment, never from this file.
+rateLimit:
+  enabled: true
+  # Per-client (user id, else IP) sliding window. First matching rule wins.
+  rules:
+    - { id: auth,    prefixes: ["/api/auth/"],             methods: ["POST"],                          limit: 20,  windowSec: 60 }
+    - { id: privacy, prefixes: ["/api/privacy/"],          methods: ["GET", "POST", "DELETE"],        limit: 6,   windowSec: 300 }
+    - { id: keys,    prefixes: ["/api/settings/keys"],     methods: ["POST", "PUT", "PATCH", "DELETE"], limit: 30, windowSec: 60 }
+    - { id: write,   prefixes: ["/api/"],                   methods: ["POST", "PUT", "PATCH", "DELETE"], limit: 240, windowSec: 60 }
+    - { id: read,    prefixes: ["/api/"],                   methods: ["GET"],                           limit: 1200, windowSec: 60 }
+  exemptPrefixes: ["/api/health", "/api/media/"]
+  # Trust X-Forwarded-For only behind a proxy you control (env STUDIO_TRUST_PROXY=1 also enables).
+  trustProxy: false
+csrf:
+  enabled: true
+  # Cookie-authenticated, state-changing requests must come from an allowed origin.
+  safeMethods: ["GET", "HEAD", "OPTIONS"]
+headers:
+  contentTypeOptions: nosniff
+  frameOptions: DENY
+  referrerPolicy: strict-origin-when-cross-origin
+  permissionsPolicy: "camera=(), microphone=(), geolocation=()"
+privacy:
+  # Typed by the user to confirm account data deletion.
+  deleteConfirmToken: DELETE
+  auditFile: .studio_privacy_audit.jsonl
+  # Soft delete: data is hidden at once and erased for good after this many days (sign in again to cancel).
+  retentionDays: 30
+  deletionRegistry: .studio_deletions.json
+  exportMaxProjects: 500

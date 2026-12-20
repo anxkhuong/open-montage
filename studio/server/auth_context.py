@@ -21,6 +21,19 @@ def current_user_id() -> str:
     return str(user.get("userId") or user.get("id") or user.get("uid") or "").strip()
 
 
+def current_scope_id() -> str:
+    """Storage scope for per-account data (BYOK keys, credits).
+
+    SaaS users: the workspace (``t_<tenantId>``), so every member shares one key/credit pool
+    and data never crosses tenants. Everyone else: the user id (unchanged behaviour).
+    """
+    user = get_current_user() or {}
+    tid = str(user.get("tenantId") or "").strip()
+    if user.get("saas") and tid:
+        return f"t_{tid}"
+    return current_user_id()
+
+
 def require_user() -> dict[str, Any]:
     user = get_current_user()
     if not user:

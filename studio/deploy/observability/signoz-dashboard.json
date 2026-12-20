@@ -1,0 +1,19 @@
+{
+  "title": "Drama Studio - SaaS overview",
+  "description": "Import in SigNoz: Dashboards > New > Import JSON. Metrics come from opentelemetry-instrument (see entrypoint.sh).",
+  "tags": ["drama-studio", "saas"],
+  "variables": {"service": {"default": "drama-studio", "note": "set OTEL_SERVICE_NAME"}},
+  "widgets": [
+    {"title": "Request rate by route", "type": "timeseries", "query": "http.server.duration count grouped by http.route"},
+    {"title": "p95 latency", "type": "timeseries", "query": "http.server.duration p95 grouped by http.route"},
+    {"title": "5xx error ratio", "type": "timeseries", "query": "http.status_code>=500 / all requests"},
+    {"title": "Readiness 503 count", "type": "value", "query": "http.route=/api/ready AND http.status_code=503"},
+    {"title": "Media queue depth", "type": "timeseries", "query": "custom metric studio.queue.depth (from /api/health queue stats)", "status": "needs exporter"},
+    {"title": "Postgres pool / slow queries", "type": "table", "query": "db.system=postgresql traces, duration>500ms"}
+  ],
+  "alerts": [
+    {"name": "Not ready", "condition": "/api/ready 503 for 3m", "severity": "critical"},
+    {"name": "High 5xx", "condition": "5xx ratio > 2% for 5m", "severity": "warning"},
+    {"name": "Backup stale", "condition": "no backup file newer than 26h", "severity": "critical"}
+  ]
+}

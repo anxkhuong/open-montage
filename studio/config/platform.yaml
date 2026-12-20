@@ -44,6 +44,7 @@ i18n:
   locales:
     - zh
     - en
+    - vi
 
 pinterest:
   # Live pidget users (public pins). Seed catalog fills the wall when TLS is blocked.
@@ -82,6 +83,30 @@ pinterest:
       label: 分镜
   # Dense offline wall: studio/config/pinterest_seed.json (real i.pinimg.com URLs)
 
+# SaaS metering & plan quotas (server/metering.py). 0 = unlimited.
+# Disabled by default; set enabled: true or STUDIO_METERING_ENABLED=1.
+# Plan assignment is wired by the billing/auth workstreams (see docs/saas/metering-quota.md).
+metering:
+  enabled: false
+  default_plan: free
+  video_seconds_per_shot: 5
+  plans:
+    free:
+      label: { zh: 免费版, en: Free, vi: Miễn phí }
+      limits:
+        day:   { tokens: 200000,   images: 20,  video_seconds: 25 }
+        month: { tokens: 2000000,  images: 200, video_seconds: 250 }
+    pro:
+      label: { zh: 专业版, en: Pro, vi: Chuyên nghiệp }
+      limits:
+        day:   { tokens: 2000000,  images: 200,  video_seconds: 300 }
+        month: { tokens: 40000000, images: 4000, video_seconds: 6000 }
+    team:
+      label: { zh: 团队版, en: Team, vi: Nhóm }
+      limits:
+        day:   { tokens: 0, images: 0, video_seconds: 0 }
+        month: { tokens: 200000000, images: 20000, video_seconds: 30000 }
+
 defaults:
   genre: 都市情感
   ratio: "9:16"
@@ -103,6 +128,15 @@ defaults:
   # API stills (NVIDIA / Seedream) run beside video. ComfyUI stills stay on the GPU slots.
   # Override with STUDIO_IMAGE_WORKERS. 0 disables. Cap 4.
   imageJobWorkers: 2
+  # Job reliability (studio/server/job_reliability.py): retry/backoff, dead-letter, per-tenant caps.
+  jobReliability:
+    maxAttempts: 3
+    backoffBaseSec: 5
+    backoffMaxSec: 300
+    leaseSec: 120
+    idempotencyTtlSec: 86400
+    tenantMaxConcurrent: 2
+    tenantMaxQueued: 50
   # Multi-process uvicorn (entrypoint UVICORN_WORKERS). Store uses fcntl locks.
   uvicornWorkers: 2
   maxCharacters: 24
@@ -286,9 +320,19 @@ nav:
   - id: keys
     label: 模型配置
     icon: KeyRound
+  - id: social
+    label: 社交账号
+    icon: Share2
   - id: usage
     label: 用量统计
     icon: Activity
+  - id: privacy
+    label: 隐私与数据
+    icon: ShieldCheck
+  - id: admin
+    label: 管理后台
+    icon: Settings
+    adminOnly: true
   - id: jobs
     label: 任务队列
     icon: ListTodo
@@ -1001,3 +1045,64 @@ pages:
     eyebrow: Help
     title: 帮助中心
     description: 影视工坊使用说明与常见问题。
+
+# SaaS billing skeleton (workstream `billing`). Plan labels live in locales
+# (nameKey/descKey). No real payment gateway is wired; provider = mock/stub.
+billing:
+  provider: mock            # mock | (future) stripe, ...
+  currency: USD
+  defaultPlan: free
+  creditUnit: credit        # 1 credit = smallest ledger unit
+  plans:
+    - id: free
+      nameKey: billing_plan_free_name
+      descKey: billing_plan_free_desc
+      priceMonthly: 0
+      monthlyCredits: 50
+      seats: 1
+      features: [basic_models]
+    - id: pro
+      nameKey: billing_plan_pro_name
+      descKey: billing_plan_pro_desc
+      priceMonthly: 19
+      monthlyCredits: 1000
+      seats: 1
+      features: [basic_models, premium_models, priority_queue]
+    - id: team
+      nameKey: billing_plan_team_name
+      descKey: billing_plan_team_desc
+      priceMonthly: 79
+      monthlyCredits: 5000
+      seats: 5
+      features: [basic_models, premium_models, priority_queue, shared_workspace]
+  # One-off credit top-ups (price in `currency`).
+  topups:
+    - id: topup_500
+      credits: 500
+      price: 9
+
+# Social account connections (workstream 9). Client id/secret/redirect URI are NOT here:
+# env SOCIAL_<ID>_CLIENT_ID / SOCIAL_<ID>_CLIENT_SECRET / SOCIAL_<ID>_REDIRECT_URI
+# (e.g. SOCIAL_TIKTOK_CLIENT_ID), plus STUDIO_SECRETS_KEY (security-compliance) for at-rest token encryption.
+socialConnect:
+  providers:
+    - id: tiktok
+      label: TikTok
+      authorizeUrl: https://www.tiktok.com/v2/auth/authorize/
+      tokenUrl: https://open.tiktokapis.com/v2/oauth/token/
+      revokeUrl: https://open.tiktokapis.com/v2/oauth/revoke/
+      clientIdParam: client_key
+      scopes: [user.info.basic, video.upload]
+      scopeSeparator: ","
+      challengeEncoding: hex
+      extraAuthParams: {}
+    - id: youtube
+      label: YouTube
+      authorizeUrl: https://accounts.google.com/o/oauth2/v2/auth
+      tokenUrl: https://oauth2.googleapis.com/token
+      revokeUrl: https://oauth2.googleapis.com/revoke
+      clientIdParam: client_id
+      scopes: ["https://www.googleapis.com/auth/youtube.upload"]
+      scopeSeparator: " "
+      challengeEncoding: base64url
+      extraAuthParams: {access_type: offline, prompt: consent}

@@ -176,9 +176,9 @@ def _load_locale_pack(locale: str) -> dict[str, str]:
 
 def i18n_payload() -> dict[str, Any]:
     cfg = load_platform_config().get("i18n") or {}
-    locales = [str(x) for x in (cfg.get("locales") or ["zh", "en"]) if str(x).strip()]
+    locales = [str(x) for x in (cfg.get("locales") or ["zh", "en", "vi"]) if str(x).strip()]
     if not locales:
-        locales = ["zh", "en"]
+        locales = ["zh", "en", "vi"]
     default_locale = str(cfg.get("defaultLocale") or locales[0] or "zh")
     messages = {loc: _load_locale_pack(loc) for loc in locales}
     return {
@@ -232,6 +232,15 @@ def google_auth_config() -> dict[str, Any]:
     }
 
 
+def _saas_auth_flags() -> dict[str, Any]:
+    try:
+        import tenancy
+
+        return {"enabled": tenancy.enabled(), "legacy": tenancy.enabled() and tenancy.legacy_auth_allowed()}
+    except Exception:
+        return {"enabled": False, "legacy": False}
+
+
 def auth_payload() -> dict[str, Any]:
     cfg = load_platform_config().get("auth") or {}
     env_required = os.environ.get("STUDIO_AUTH_REQUIRED")
@@ -251,6 +260,7 @@ def auth_payload() -> dict[str, Any]:
         "apiBaseUrl": (os.environ.get("API_BASE_URL") or "https://api-app.dtok.io/api/v1").rstrip("/"),
         "demo": demo_auth_config(),
         "google": google_auth_config(),
+        "saas": _saas_auth_flags(),
     }
 
 

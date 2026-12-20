@@ -18,7 +18,7 @@ from urllib.parse import unquote
 
 from fastapi import FastAPI, File, HTTPException, Query, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.websockets import WebSocketState
@@ -66,6 +66,8 @@ from drama_service import (  # noqa: E402
     upsert_entity,
 )
 import auth_proxy  # noqa: E402
+import tenancy  # noqa: E402
+import social_connect  # noqa: E402
 import demo_auth  # noqa: E402
 from export_mp4 import ffmpeg_available  # noqa: E402
 from platform_config import (  # noqa: E402
@@ -79,9 +81,15 @@ import asset_library as assetlib  # noqa: E402
 from pinterest_feed import fetch_pins, fetch_remote_image  # noqa: E402
 import inspire_store  # noqa: E402
 import prompt_library  # noqa: E402
+import growth  # noqa: E402
+import admin_routes  # noqa: E402
+import account_security  # noqa: E402
+import ops_health  # noqa: E402
 from ui_messages import set_request_locale, ui_msg  # noqa: E402
 from providers import provider_status  # noqa: E402
 from settings_store import load_and_apply, public_status, save_secrets  # noqa: E402
+from security_middleware import cors_kwargs, install_security  # noqa: E402
+from privacy_routes import build_router as build_privacy_router  # noqa: E402
 from store import ProjectStore, ensure_seed_projects  # noqa: E402
 from usage_store import init_usage, query_usage, seed_demo_if_empty  # noqa: E402
 from credits_store import (  # noqa: E402
@@ -92,7 +100,7 @@ from credits_store import (  # noqa: E402
 )
 from script_parse import dialogue_from_episode, dialogue_lines_for_episode, extract_text, guess_title  # noqa: E402
 from audio_tts import generate_bgm_mp3, synthesize_dialogue_mp3, synthesize_mp3  # noqa: E402
-from auth_context import current_user_id, set_current_user  # noqa: E402
+from auth_context import current_user_id, get_current_user, set_current_user  # noqa: E402
 from auto_produce import (  # noqa: E402
     cancel_auto_produce,
     ensure_auto_produce_worker,
@@ -114,9 +122,18 @@ CORS_ORIGINS = [
     if o.strip()
 ]
 AUTH_PUBLIC_PREFIXES = (
+    "/api/legal/",  # terms / privacy (security-compliance)
     "/api/health",
+    "/api/livez",  # ops-observability probes
+    "/api/ready",
     "/api/config",
     "/api/auth/",
+    "/api/saas/register",
+    "/api/saas/password/forgot",
+    "/api/saas/password/reset",
+    "/api/saas/email/verify",
+    "/api/saas/login",
+    "/api/social/callback/",  # provider redirect: no Bearer; identity comes from the one-time `state`
     "/api/media/",  # <img>/<video>/<audio> cannot send Bearer
     "/assets/",
     "/favicon",
@@ -129,6 +146,7 @@ AUTH_PUBLIC_GET_PREFIXES = (
     "/api/platform/skills",
     "/api/platform/assets",
     "/api/platform/prompts",
+    "/api/growth/pricing",  # landing / pricing table (public)
     "/api/platform/exports",
     "/api/projects",
     "/api/settings/keys",  # public status only; POST still gated for anon writes
@@ -244,10 +262,7 @@ SEEDANCE_MODELS = seedance_models()
 app = FastAPI(title="OpenMontage Drama Studio", version="0.2.0")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=CORS_ORIGINS if CORS_ORIGINS != ["*"] else ["*"],
-    allow_credentials=True,
-    allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
-    allow_headers=["*"],
+    **cors_kwargs(CORS_ORIGINS),  # security-compliance: no wildcard+credentials
 )
 
 
@@ -261,6 +276,10 @@ def _bearer_token(request: Request) -> str:
 def _resolve_user(token: str) -> dict[str, Any] | None:
     if not token:
         return None
+    if tenancy.is_saas_token(token):
+        return tenancy.resolve_token(token) if tenancy.enabled() else None
+    if tenancy.enabled() and not tenancy.legacy_auth_allowed():
+        return None  # SaaS mode: demo / DTok tokens are not accepted
     if demo_auth.is_demo_token(token):
         status, result = demo_auth.demo_me(token)
         if status == 200 and isinstance(result.get("data"), dict):
@@ -327,6 +346,8 @@ class AuthContextMiddleware(BaseHTTPMiddleware):
 
 
 app.add_middleware(AuthContextMiddleware)
+install_security(app, allowed_origins=CORS_ORIGINS)  # security-compliance: rate limit/CSRF/headers
+app.include_router(build_privacy_router(lambda: STORE, lambda: PROJECTS_ROOT))
 
 
 @app.middleware("http")
@@ -536,6 +557,10 @@ async def post_keys(request: Request) -> dict[str, Any]:
     if _ops_token_ok(request) and not current_user_id():
         status = save_secrets(PROJECTS_ROOT, payload, user_id="")
     else:
+        cu = get_current_user() or {}
+        if cu.get("saas") and cu.get("role") not in ("owner", "admin"):
+            # Workspace keys are shared by all members: only owners/admins may change them.
+            raise _http_error(403, "only workspace owners/admins can change API keys")
         status = save_secrets(PROJECTS_ROOT, payload)
     return {"ok": True, "keys": status, "capabilities": _providers_payload()}
 
@@ -734,6 +759,19 @@ async def test_keys() -> dict[str, Any]:
     return {"results": results, "keys": public_status()}
 
 
+def _require_platform_admin_in_saas(what: str) -> None:
+    """SaaS mode: platform-wide resources (shared library, global usage/queue) are admin-only.
+
+    Self-hosted (tenancy disabled) behaviour is unchanged.
+    """
+    if not tenancy.enabled():
+        return
+    import admin_console
+
+    if not admin_console.is_admin(get_current_user()):
+        raise _http_error(403, f"{what}: platform admin only in SaaS mode")
+
+
 @app.get("/api/settings/usage")
 def get_usage(
     range: str = Query("7d"),
@@ -757,6 +795,14 @@ def get_usage(
         log_limit=log_limit,
         log_offset=log_offset,
     )
+
+
+@app.get("/api/settings/quota")
+def get_quota() -> dict[str, Any]:
+    """Current tenant's plan, per-period usage and limits (metering.py)."""
+    import metering
+
+    return metering.summary()
 
 
 def _parse_out_fraction(detail: str) -> tuple[int, int] | None:
@@ -906,6 +952,7 @@ def purge_satisfied_stills() -> dict[str, Any]:
     """Drop queued entity_image jobs that already have a QA-passed still (no quality drop)."""
     if not current_user_id():
         raise _http_error(401, "login required")
+    _require_platform_admin_in_saas("global queue purge")  # queue is shared across tenants
     from job_queue import purge_satisfied_entity_image_jobs, queue_stats
 
     result = purge_satisfied_entity_image_jobs()
@@ -1031,6 +1078,7 @@ def platform_assets(
 @app.post("/api/platform/assets/upload")
 async def platform_assets_upload(request: Request) -> dict[str, Any]:
     """Upload personal reference media into the shared library (有彩-style 个人素材)."""
+    _require_platform_admin_in_saas("shared library upload")  # one folder for all tenants
     body = await request.json()
     data_url = str(body.get("dataUrl") or "")
     filename = str(body.get("filename") or "upload.bin")
@@ -1111,6 +1159,20 @@ async def platform_assets_upload(request: Request) -> dict[str, Any]:
     }
 
 
+def _assert_asset_delete_allowed(project_id: str) -> None:
+    """Deleting a project's media needs write access to that project (tenant check)."""
+    pid = unquote(project_id or "").strip()
+    if not pid:
+        return
+    if pid == assetlib.library_id():
+        if tenancy.enabled():
+            # The shared library is one folder for all tenants; deleting from it is not
+            # tenant-safe until the library is split per tenant.
+            raise _http_error(403, "the shared asset library is read-only in SaaS mode")
+        return
+    _assert_project_access(pid, write=True)
+
+
 @app.delete("/api/platform/assets")
 async def platform_assets_delete(request: Request) -> dict[str, Any]:
     body = await request.json()
@@ -1119,6 +1181,7 @@ async def platform_assets_delete(request: Request) -> dict[str, Any]:
     for item in items:
         if not isinstance(item, dict):
             continue
+        _assert_asset_delete_allowed(str(item.get("projectId") or ""))
         ok = assetlib.delete_asset(
             PROJECTS_ROOT,
             STORE,
@@ -1165,6 +1228,53 @@ def platform_prompts_delete(prompt_id: str) -> dict[str, Any]:
 # Read-only prompt library (提示词库) for the Assets page; GET is public via the
 # "/api/platform/prompts" prefix, saving reuses POST /api/platform/prompts.
 app.include_router(prompt_library.router)
+app.include_router(growth.router)
+app.include_router(admin_routes.router)  # admin-console (platform admins only)
+
+
+# ---- soft-deleted accounts: restore on sign-in, admin list/restore/purge, purge when the window ends
+import privacy_data  # noqa: E402
+
+tenancy.LOGIN_HOOKS.append(lambda uid: privacy_data.restore_user_data(STORE, PROJECTS_ROOT, uid))
+
+
+def _admin_only() -> None:
+    import admin_console
+
+    if not admin_console.is_admin(get_current_user()):
+        raise _http_error(403, "platform admin only")
+
+
+@app.get("/api/admin/privacy/pending")
+def admin_privacy_pending() -> dict[str, Any]:
+    _admin_only()
+    reg = privacy_data.pending_deletions(PROJECTS_ROOT)
+    return {"ok": True, "pending": [
+        {"uid": u, "requestedAt": e.get("requestedAt"), "purgeAfter": e.get("purgeAfter"), "projects": len(e.get("projects", []))}
+        for u, e in reg.items()]}
+
+
+@app.post("/api/admin/privacy/{uid}/restore")
+def admin_privacy_restore(uid: str) -> dict[str, Any]:
+    _admin_only()
+    return {"ok": True, "restored": privacy_data.restore_user_data(STORE, PROJECTS_ROOT, uid)}
+
+
+@app.post("/api/admin/privacy/purge")
+def admin_privacy_purge(uid: str = Query("")) -> dict[str, Any]:
+    """Erase for good: every deletion past its window, or one user right now (?uid=)."""
+    _admin_only()
+    return {"ok": True, "purged": len(privacy_data.purge_due(STORE, PROJECTS_ROOT, uid=uid or None))}
+
+
+@app.on_event("startup")
+def _purge_expired_deletions() -> None:
+    try:
+        privacy_data.purge_due(STORE, PROJECTS_ROOT)
+    except Exception:  # noqa: BLE001
+        pass
+if getattr(ops_health, "router", None) is not None:
+    app.include_router(ops_health.router)
 
 
 def _parse_skill_md(text: str, fallback_id: str) -> dict[str, Any]:
@@ -1517,10 +1627,175 @@ async def auth_login(request: Request) -> JSONResponse:
     return _auth_json(status, result)
 
 
+
+# ---- SaaS accounts + multi-tenant workspaces (STUDIO_SAAS_MODE=1) -------------------
+
+
+def _saas_guard() -> None:
+    if not tenancy.enabled():
+        raise _http_error(404, "saas mode disabled")
+
+
+def _saas_user() -> dict[str, Any]:
+    user = get_current_user()
+    if not user or not user.get("saas"):
+        raise _http_error(401, "login required")
+    return user
+
+
+async def _json_body(request: Request) -> dict[str, Any]:
+    try:
+        body = await request.json()
+    except Exception:
+        return {}
+    return body if isinstance(body, dict) else {}
+
+
+@app.post("/api/saas/register")
+async def saas_register(request: Request) -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*tenancy.register(await _json_body(request)))
+
+
+@app.post("/api/saas/login")
+async def saas_login(request: Request) -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*tenancy.login(await _json_body(request)))
+
+
+@app.post("/api/saas/password")
+async def saas_change_password(request: Request) -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*tenancy.change_password(_bearer_token(request), await _json_body(request)))
+
+
+@app.get("/api/saas/orgs")
+def saas_orgs() -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*tenancy.list_orgs(_saas_user()))
+
+
+@app.post("/api/saas/orgs")
+async def saas_create_org(request: Request) -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*tenancy.create_org(_saas_user(), await _json_body(request)))
+
+
+@app.post("/api/saas/password/forgot")
+async def saas_password_forgot(request: Request) -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*account_security.request_password_reset(await _json_body(request)))
+
+
+@app.post("/api/saas/password/reset")
+async def saas_password_reset(request: Request) -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*account_security.reset_password(await _json_body(request)))
+
+
+@app.post("/api/saas/email/send-verification")
+async def saas_send_verification(request: Request) -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*account_security.request_verification(_saas_user()))
+
+
+@app.post("/api/saas/email/verify")
+async def saas_email_verify(request: Request) -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*account_security.verify_email(await _json_body(request)))
+
+
+@app.post("/api/saas/2fa/enroll")
+async def saas_2fa_enroll() -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*account_security.totp_enroll(_saas_user()))
+
+
+@app.post("/api/saas/2fa/confirm")
+async def saas_2fa_confirm(request: Request) -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*account_security.totp_confirm(_saas_user(), await _json_body(request)))
+
+
+@app.post("/api/saas/2fa/disable")
+async def saas_2fa_disable(request: Request) -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*account_security.totp_disable(_saas_user(), await _json_body(request)))
+
+
+@app.post("/api/saas/orgs/switch")
+async def saas_switch_org(request: Request) -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*tenancy.switch_org(_saas_user(), await _json_body(request)))
+
+
+@app.get("/api/saas/members")
+def saas_members() -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*tenancy.list_members(_saas_user()))
+
+
+@app.post("/api/saas/invites")
+async def saas_invite(request: Request) -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*tenancy.invite(_saas_user(), await _json_body(request)))
+
+
+@app.post("/api/saas/invites/accept")
+async def saas_accept_invite(request: Request) -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*tenancy.accept_invite(_bearer_token(request), await _json_body(request)))
+
+
+@app.patch("/api/saas/members/{user_id}")
+async def saas_set_role(user_id: str, request: Request) -> JSONResponse:
+    _saas_guard()
+    body = await _json_body(request)
+    return _auth_json(*tenancy.set_role(_saas_user(), user_id, str(body.get("role") or "")))
+
+
+@app.delete("/api/saas/members/{user_id}")
+def saas_remove_member(user_id: str) -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*tenancy.remove_member(_saas_user(), user_id))
+
+
+# ---- Social account connections: TikTok / YouTube OAuth (workstream 9) ---------------
+
+
+@app.get("/api/social/connections")
+def social_connections() -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*social_connect.list_status(_saas_user()))
+
+
+@app.post("/api/social/{provider}/authorize")
+def social_authorize(provider: str) -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*social_connect.start_authorize(_saas_user(), provider))
+
+
+@app.get("/api/social/callback/{provider}")
+def social_callback(provider: str, request: Request) -> RedirectResponse:
+    _saas_guard()
+    outcome = social_connect.handle_callback(provider, dict(request.query_params))
+    from urllib.parse import quote
+
+    return RedirectResponse(
+        f"{PUBLIC_URL}/?nav=social&social={quote(outcome)}&provider={quote(provider)}", status_code=303
+    )
+
+
+@app.delete("/api/social/{provider}")
+def social_disconnect(provider: str) -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*social_connect.disconnect(_saas_user(), provider))
+
+
 @app.post("/api/auth/demo")
 def auth_demo() -> JSONResponse:
     demo_cfg = demo_auth_config()
-    if not demo_cfg.get("enabled"):
+    if not demo_cfg.get("enabled") or (tenancy.enabled() and not tenancy.legacy_auth_allowed()):
         return _auth_json(403, {"ok": False, "error": "demo login disabled"})
     ensure_seed_projects(PROJECTS_ROOT, SEED_ROOT)
     ttl = max(1, int(demo_cfg.get("ttlDays") or 7)) * 24 * 3600
@@ -1558,6 +1833,17 @@ def auth_me(request: Request) -> JSONResponse:
     token = _bearer_token(request)
     if not token:
         return _auth_json(401, {"ok": False, "error": "missing token"})
+    if tenancy.is_saas_token(token):
+        if not tenancy.enabled():
+            return _auth_json(401, {"ok": False, "error": "saas mode disabled"})
+        status, body = tenancy.me(token)
+        if status == 200 and isinstance(body.get("data"), dict):
+            import admin_console
+
+            body["data"]["isAdmin"] = admin_console.is_admin(tenancy.resolve_token(token))
+        return _auth_json(status, body)
+    if tenancy.enabled() and not tenancy.legacy_auth_allowed():
+        return _auth_json(401, {"ok": False, "error": "invalid or expired token"})
     if demo_auth.is_demo_token(token):
         status, result = demo_auth.demo_me(token)
         return _auth_json(status, result)
@@ -1570,6 +1856,8 @@ def auth_logout(request: Request) -> JSONResponse:
     token = _bearer_token(request)
     if not token:
         return _auth_json(200, {"ok": True, "data": None})
+    if tenancy.is_saas_token(token):
+        return _auth_json(*tenancy.logout(token))
     if demo_auth.is_demo_token(token):
         status, result = demo_auth.demo_logout(token)
         return _auth_json(status, result)
@@ -1689,6 +1977,7 @@ async def portrait_match_create(request: Request) -> dict[str, Any]:
 
     body = await request.json()
     try:
+        _assert_can_create_project()
         bundle = create_from_template(
             STORE,
             template_id=str(body.get("templateId") or body.get("template") or ""),
@@ -1706,6 +1995,8 @@ async def portrait_match_create(request: Request) -> dict[str, Any]:
 async def portrait_match_generate(project_id: str, request: Request) -> dict[str, Any]:
     from portrait_match import start_all_idlock
 
+    project_id = unquote(project_id)
+    _assert_project_access(project_id, write=True)
     body = await request.json() if request.headers.get("content-type", "").startswith("application/json") else {}
     try:
         return start_all_idlock(
@@ -1726,6 +2017,8 @@ def portrait_match_refresh_frames(project_id: str) -> dict[str, Any]:
     """Replace idlock frames with Douyin-original extracts (invalidate videos)."""
     from portrait_match import refresh_idlock_frames_from_assets
 
+    project_id = unquote(project_id)
+    _assert_project_access(project_id, write=True)
     try:
         return refresh_idlock_frames_from_assets(STORE, project_id, invalidate_videos=True)
     except (FileNotFoundError, RuntimeError) as exc:
@@ -1737,6 +2030,8 @@ def portrait_match_quality(project_id: str) -> dict[str, Any]:
     """角色 / 场景 / 提示词是否达标。"""
     from portrait_match import portrait_workshop_quality_report
 
+    project_id = unquote(project_id)
+    _assert_project_access(project_id)
     return portrait_workshop_quality_report(STORE, project_id)
 
 
@@ -1745,6 +2040,8 @@ def portrait_match_prepare_assets(project_id: str) -> dict[str, Any]:
     """Enqueue drama-entity-still for character + scene; refresh structured prompts."""
     from portrait_match import enqueue_portrait_entity_stills, ensure_portrait_workshop_assets, portrait_workshop_quality_report
 
+    project_id = unquote(project_id)
+    _assert_project_access(project_id, write=True)
     ensure_portrait_workshop_assets(STORE, project_id)
     stills = enqueue_portrait_entity_stills(STORE, project_id)
     return {
@@ -1758,10 +2055,18 @@ def portrait_match_prepare_assets(project_id: str) -> dict[str, Any]:
 def portrait_match_assemble(project_id: str) -> dict[str, Any]:
     from portrait_match import assemble_portrait
 
+    project_id = unquote(project_id)
+    _assert_project_access(project_id, write=True)
     try:
         return assemble_portrait(STORE, project_id)
     except (FileNotFoundError, RuntimeError) as exc:
         raise _http_error(400, str(exc)) from exc
+
+
+def _assert_x_share_allowed() -> None:
+    """The X session is one platform-wide credential: not tenant-safe in SaaS mode."""
+    if tenancy.enabled():
+        raise _http_error(403, "X sharing uses a shared session and is disabled in SaaS mode")
 
 
 @app.get("/api/share/x/status")
@@ -1777,6 +2082,7 @@ async def share_x_session_upload(request: Request) -> dict[str, Any]:
     """Upload Playwright storage_state JSON (from local `python -m x_share_browser login`)."""
     import x_share_browser as xsb
 
+    _assert_x_share_allowed()
     ctype = (request.headers.get("content-type") or "").lower()
     try:
         if "application/json" in ctype:
@@ -1797,6 +2103,7 @@ async def share_x_session_upload(request: Request) -> dict[str, Any]:
 def share_x_session_clear() -> dict[str, Any]:
     import x_share_browser as xsb
 
+    _assert_x_share_allowed()
     return {"ok": True, **xsb.clear_session(PROJECTS_ROOT)}
 
 
@@ -1805,6 +2112,7 @@ def share_x_login() -> dict[str, Any]:
     """Open headed Chromium for one-time X login (needs a display — local studio only)."""
     import x_share_browser as xsb
 
+    _assert_x_share_allowed()
     try:
         st = xsb.interactive_login(PROJECTS_ROOT)
     except RuntimeError as exc:
@@ -1820,7 +2128,10 @@ async def share_x_post(request: Request) -> dict[str, Any]:
     body = await request.json()
     if not isinstance(body, dict):
         body = {}
+    _assert_x_share_allowed()
     project_id = str(body.get("projectId") or "").strip()
+    if project_id:
+        _assert_project_access(unquote(project_id), write=True)
     text = str(body.get("text") or "").strip()
     output_url = str(body.get("outputUrl") or "").strip()
     output_path = str(body.get("outputPath") or "").strip()
@@ -1982,9 +2293,16 @@ async def project_audio(project_id: str, request: Request) -> dict[str, Any]:
     return {"ok": True, "audio": item, "bgm": bgm_rel or None, "bundle": STORE.bundle(pid)}
 
 
+def _assert_can_create_project() -> None:
+    """SaaS viewers are read-only; everyone else keeps the existing behaviour."""
+    user = get_current_user()
+    if user and user.get("saas") and user.get("role") not in tenancy.WRITE_ROLES:
+        raise _http_error(403, "your role is read-only in this workspace")
+
+
 def _assert_project_access(project_id: str, *, write: bool = False) -> dict[str, Any]:
     state = STORE.load(project_id)
-    if not state:
+    if not state or (state.get("project") or {}).get("deletedAt"):  # soft-deleted == gone
         raise _http_error(404, "project not found")
     uid = current_user_id()
     owner = str((state.get("project") or {}).get("ownerId") or "").strip()
@@ -1995,6 +2313,14 @@ def _assert_project_access(project_id: str, *, write: bool = False) -> dict[str,
         raise _http_error(401, "login required")
     if not uid and not is_public:
         raise _http_error(401, "login required")
+    saas_user = get_current_user()
+    if saas_user and saas_user.get("saas"):
+        denied = tenancy.check_project_access(
+            saas_user, state.get("project") or {}, write=write, is_public=is_public
+        )
+        if denied:
+            raise _http_error(denied[0], denied[1])
+        return state
     if uid and uid != "demo" and owner and owner != uid:
         raise _http_error(403, "forbidden")
     if write and uid and uid != "demo" and is_seed and not owner:
@@ -2008,6 +2334,7 @@ async def create_project(request: Request) -> dict[str, Any]:
     title = (body.get("title") or "").strip()
     if not title:
         raise _http_error(400, "title required")
+    _assert_can_create_project()
     state = STORE.create_project(
         title=title,
         brief=body.get("brief") or body.get("source_text") or "",
@@ -2519,10 +2846,36 @@ def get_shot(project_id: str, shot_id: str) -> dict[str, Any]:
     return poll_shot(STORE, pid, unquote(shot_id))
 
 
+def _assert_media_access(name: str, media_token: str | None) -> bool:
+    """SaaS tenant gate for /api/media/. Returns True when the file is tenant-private."""
+    if not tenancy.enabled():
+        return False
+    state = STORE.load(name)
+    project = (state or {}).get("project") or {}
+    if not tenancy.media_access(get_current_user(), project, name, media_token):
+        raise _http_error(404, "file not found")  # same answer as a missing file
+    return bool(tenancy.project_tenant(project)) and not project.get("public")
+
+
+@app.get("/api/saas/media-token")
+def saas_media_token(projectId: str = Query("")) -> JSONResponse:
+    """Mint a short-lived ``mt`` value to append to /api/media/<project>/... URLs."""
+    _saas_guard()
+    _saas_user()
+    pid = unquote(projectId)
+    _assert_project_access(pid)
+    return _auth_json(200, {"ok": True, "data": {
+        "projectId": pid, "mt": tenancy.sign_media(pid), "expiresIn": tenancy.MEDIA_TOKEN_TTL_SECONDS}})
+
+
 @app.get("/api/media/{project_id}/{media_path:path}")
-def media_file(project_id: str, media_path: str) -> FileResponse:
+def media_file(project_id: str, media_path: str, request: Request) -> FileResponse:
     name = unquote(project_id)
     rel = unquote(media_path)
+    _st = STORE.load(name)
+    if _st and (_st.get("project") or {}).get("deletedAt"):
+        raise _http_error(404, "file not found")
+    private = _assert_media_access(name, request.query_params.get("mt"))
     if ".." in Path(rel).parts:
         raise _http_error(400, "invalid path")
     # Hydrate from Postgres when the volume was wiped after redeploy.
@@ -2538,7 +2891,7 @@ def media_file(project_id: str, media_path: str) -> FileResponse:
     ctype = mimetypes.guess_type(str(resolved))[0] or "application/octet-stream"
     if resolved.suffix.lower() == ".svg":
         ctype = "image/svg+xml"
-    return FileResponse(resolved, media_type=ctype, headers={"Cache-Control": "public, max-age=60"})
+    return FileResponse(resolved, media_type=ctype, headers={"Cache-Control": "private, max-age=60" if private else "public, max-age=60"})
 
 
 @app.post("/api/projects/{project_id}/generate")
@@ -2554,6 +2907,7 @@ async def auto_produce_create(request: Request) -> dict[str, Any]:
     if not brief:
         raise _http_error(400, ui_msg("auto_produce_missing_brief"))
     title = str(body.get("title") or "").strip() or brief[:24] or "一键短剧"
+    _assert_can_create_project()
     state = STORE.create_project(
         title=title,
         brief=brief,

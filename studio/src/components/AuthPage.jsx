@@ -6,6 +6,7 @@ import { setSession } from "../lib/auth";
 import { renderGoogleButton } from "../lib/googleAuth";
 import { useLocale } from "../lib/i18n";
 import { toast } from "../lib/toast";
+import { SaasAuthForm } from "./SaasAuthForm";
 
 const SKIP_AUTO_DEMO_KEY = "om.studio.skipAutoDemo";
 
@@ -205,6 +206,13 @@ export function AuthPage({ brand, tagline, authConfig, onAuthed, onClose, mode =
               >
                 {t("shell_locale_en")}
               </button>
+              <button
+                type="button"
+                className={`rounded-md px-2 py-1 ${locale === "vi" ? "bg-white/10 text-white" : "text-white/50"}`}
+                onClick={() => setLocale("vi")}
+              >
+                {t("shell_locale_vi")}
+              </button>
             </div>
             {isModal && onClose ? (
               <button
@@ -221,6 +229,9 @@ export function AuthPage({ brand, tagline, authConfig, onAuthed, onClose, mode =
         <h1 className="text-xl font-semibold">{t("auth_page_welcome")}</h1>
         <p className="mt-1 text-sm text-white/55">{isModal ? t("auth_page_subtitle_modal") : t("auth_page_subtitle")}</p>
 
+        {authConfig?.saas?.enabled && !authConfig?.saas?.legacy ? (
+          <SaasAuthForm onAuthed={onAuthed} />
+        ) : (
         <form className="mt-5 space-y-3" onSubmit={onSubmit}>
           <Field label={t("auth_page_username")}>
             <input
@@ -249,6 +260,7 @@ export function AuthPage({ brand, tagline, authConfig, onAuthed, onClose, mode =
             {t("auth_page_submit_login")}
           </button>
         </form>
+        )}
 
         {googleEnabled ? (
           <div className="mt-5 space-y-2">

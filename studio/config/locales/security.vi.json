@@ -1,0 +1,78 @@
+{
+  "ui": {
+    "privacy_title": "Quyền riêng tư & dữ liệu",
+    "privacy_export": "Xuất dữ liệu của tôi",
+    "privacy_export_hint": "Tải file ZIP gồm dự án, media và tín dụng. Khóa API không bao giờ được đưa vào.",
+    "privacy_delete": "Xóa dữ liệu tài khoản của tôi",
+    "privacy_delete_hint": "Dự án, media, tín dụng và khóa API đã lưu của bạn bị ẩn ngay và bạn bị đăng xuất. Dữ liệu bị xóa vĩnh viễn sau 30 ngày; đăng nhập lại trong thời gian đó để hủy.",
+    "privacy_delete_confirm": "Nhập {token} để xác nhận",
+    "privacy_deleted": "Đã đặt lịch xóa: dữ liệu của bạn đã bị ẩn và sẽ bị xóa vĩnh viễn khi hết thời gian lưu giữ. Đăng nhập lại để hủy.",
+    "privacy_rate_limited": "Quá nhiều yêu cầu, vui lòng chờ rồi thử lại",
+    "legal_terms": "Điều khoản dịch vụ",
+    "legal_privacy": "Chính sách quyền riêng tư",
+    "legal_updated": "Cập nhật lần cuối: {date}",
+    "legal_template_notice": "Văn bản mẫu: cần luật sư xem xét trước khi ra mắt."
+  },
+  "legal": {
+    "terms": {
+      "title": "Điều khoản dịch vụ",
+      "updated": "2026-12-19",
+      "sections": [
+        {
+          "h": "1. Dịch vụ",
+          "p": "Drama Studio giúp bạn lên kịch bản, tạo và dựng video ngắn bằng mô hình AI. Bạn chịu trách nhiệm về nội dung do mình tạo và tải lên."
+        },
+        {
+          "h": "2. Khóa và tài khoản của bạn",
+          "p": "Nếu bạn dùng khóa API riêng (BYOK), khóa được lưu mã hóa và chỉ dùng để gọi nhà cung cấp bạn chọn. Bạn thanh toán trực tiếp cho các nhà cung cấp đó."
+        },
+        {
+          "h": "3. Sử dụng chấp nhận được",
+          "p": "Không tạo nội dung trái pháp luật, vi phạm bản quyền, thù ghét hay lừa dối, và không dùng dịch vụ để quấy rối, mạo danh hoặc lợi dụng người khác. Tài khoản vi phạm có thể bị tạm khóa."
+        },
+        {
+          "h": "4. Tài khoản mạng xã hội đã kết nối",
+          "p": "Nếu bạn kết nối TikTok hoặc YouTube, bạn cho phép chúng tôi chỉ hành động trong phạm vi quyền bạn cấp và có thể ngắt kết nối bất cứ lúc nào."
+        },
+        {
+          "h": "5. Tính sẵn sàng và trách nhiệm",
+          "p": "Dịch vụ được cung cấp nguyên trạng. Trong phạm vi pháp luật cho phép, chúng tôi không chịu trách nhiệm về thiệt hại gián tiếp hay kết quả do AI tạo ra."
+        },
+        {
+          "h": "6. Xóa dữ liệu của bạn",
+          "p": "Bạn có thể xuất và xóa vĩnh viễn dữ liệu tại trang Quyền riêng tư & dữ liệu."
+        }
+      ]
+    },
+    "privacy": {
+      "title": "Chính sách quyền riêng tư",
+      "updated": "2026-12-19",
+      "sections": [
+        {
+          "h": "Chúng tôi thu thập gì",
+          "p": "Mã định danh tài khoản, dự án, kịch bản, hình ảnh, video và số dư tín dụng bạn tạo, cùng các khóa API bạn lưu."
+        },
+        {
+          "h": "Cách bảo vệ",
+          "p": "Khóa API và token tài khoản đã kết nối được mã hóa khi lưu bằng khóa phía máy chủ, không bao giờ được API trả về hay ghi vào log. Yêu cầu bị giới hạn tần suất và yêu cầu chéo trang bị từ chối."
+        },
+        {
+          "h": "Cách sử dụng",
+          "p": "Chỉ để vận hành dịch vụ. Prompt và media được gửi tới nhà cung cấp AI bạn cấu hình để tạo kết quả. Chúng tôi không bán dữ liệu cá nhân."
+        },
+        {
+          "h": "Quyền của bạn",
+          "p": "Bạn có thể xuất toàn bộ dữ liệu và xóa vĩnh viễn bất cứ lúc nào. Việc xóa loại bỏ dự án, media, tín dụng và khóa đã lưu; bản sao lưu hết hạn theo vòng luân chuyển thông thường."
+        },
+        {
+          "h": "Thời gian lưu giữ",
+          "p": "Dữ liệu được giữ khi tài khoản còn tồn tại và bị xóa khi bạn xóa. Một bản ghi kiểm toán đã băm về việc xóa được giữ lại để đảm bảo trách nhiệm giải trình."
+        },
+        {
+          "h": "Liên hệ",
+          "p": "Vui lòng dùng kênh liên hệ do đơn vị vận hành bản triển khai này công bố."
+        }
+      ]
+    }
+  }
+}

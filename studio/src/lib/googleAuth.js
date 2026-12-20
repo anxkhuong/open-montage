@@ -55,7 +55,7 @@ export function renderGoogleButton(container, { clientId, locale = "zh_CN", onCr
         shape: "pill",
         logo_alignment: "left",
         width: Math.min(container.clientWidth || 360, 360),
-        locale: locale === "en" ? "en" : "zh_CN",
+        locale: locale === "en" ? "en" : locale === "vi" ? "vi" : "zh_CN",
       });
     })
     .catch((err) => onError?.(err));

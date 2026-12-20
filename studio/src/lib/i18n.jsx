@@ -1,16 +1,18 @@
 import { createContext, use, useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import bundledZh from "../../config/locales/zh.json";
 import bundledEn from "../../config/locales/en.json";
+import bundledVi from "../../config/locales/vi.json";
 
 const LocaleContext = createContext(null);
 const LOCALE_KEY = "om.studio.locale";
-const SUPPORTED = ["zh", "en"];
+const SUPPORTED = ["zh", "en", "vi"];
 
 // Bundled packs make tr() usable before /api/config arrives (module-level
 // labels, first paint). Server packs from /api/config are merged on top.
 const FALLBACK = {
   zh: bundledZh,
   en: bundledEn,
+  vi: bundledVi,
 };
 
 /**
@@ -74,7 +76,7 @@ function mergePacks(base, extra) {
 const BUNDLED = normalizePacks(FALLBACK);
 
 function normalizeLocale(value) {
-  return value === "en" ? "en" : "zh";
+  return SUPPORTED.includes(value) ? value : "zh";
 }
 
 function readStoredLocale() {
@@ -142,7 +144,7 @@ function getSnapshot() {
 
 function applyDocumentLang(locale) {
   if (typeof document !== "undefined") {
-    document.documentElement.lang = locale === "en" ? "en" : "zh-CN";
+    document.documentElement.lang = locale === "en" ? "en" : locale === "vi" ? "vi" : "zh-CN";
   }
 }
 
@@ -170,14 +172,15 @@ export function tr(key, vars, fallbackText) {
   const id = String(key || "").replace(/\./g, "_");
   const pack = store.packs[store.locale] || store.packs.zh || {};
   const zh = store.packs.zh || {};
-  const text = pack[id] ?? zh[id] ?? fallbackText ?? id;
+  const en = store.packs.en || {};
+  const text = pack[id] ?? (store.locale === "vi" ? en[id] : undefined) ?? zh[id] ?? fallbackText ?? id;
   return interpolate(text, vars && typeof vars === "object" ? vars : {});
 }
 
-/** Pick the localized variant of a `{ zh, en }` pair (falls back to zh). */
+/** Pick the localized variant of a `{ zh, en, vi }` pair (vi falls back to en, then zh). */
 export function pickLocale(pair) {
   if (pair == null || typeof pair !== "object") return pair;
-  return pair[store.locale] ?? pair.zh ?? "";
+  return pair[store.locale] ?? (store.locale === "vi" ? pair.en : undefined) ?? pair.zh ?? "";
 }
 
 export function LocaleProvider({ children, messages, defaultLocale = "zh" }) {

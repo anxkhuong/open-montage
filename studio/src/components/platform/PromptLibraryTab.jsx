@@ -193,7 +193,7 @@ function PromptCard({ item, uiLang, authed, onTag, onUseInNewProject, onRequireA
 
 export function PromptLibraryTab({ authed = false, onRequireAuth, onUseInNewProject }) {
   useLocale();
-  const uiLang = getLocale() === "en" ? "en" : "zh";
+  const uiLang = getLocale() === "zh" ? "zh" : "en";
   const [meta, setMeta] = useState(null);
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);

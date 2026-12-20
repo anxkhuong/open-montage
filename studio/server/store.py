@@ -359,6 +359,15 @@ class ProjectStore:
                 owner_id = current_user_id() or None
             except Exception:
                 owner_id = None
+        tenant_id = ""
+        try:
+            from auth_context import get_current_user
+
+            cu = get_current_user() or {}
+            if cu.get("saas"):
+                tenant_id = str(cu.get("tenantId") or "")
+        except ImportError:
+            pass
         base = slugify(name or title)
         # Guard against empty / unsafe folder names (e.g. bare "-1" from bad clients)
         if not base or base in {".", ".."} or base.startswith("-") or "/" in base or "\\" in base:
@@ -381,6 +390,7 @@ class ProjectStore:
                 "ratio": ratio or "9:16",
                 "plannedEpisodes": None,
                 "ownerId": owner_id or "",
+                "tenantId": tenant_id,
                 "createdAt": ts,
                 "updatedAt": ts,
             },
@@ -515,6 +525,14 @@ class ProjectStore:
                 uid = current_user_id() or None
             except Exception:
                 uid = None
+        cu_saas = None
+        try:
+            from auth_context import get_current_user
+
+            _cu = get_current_user() or {}
+            cu_saas = _cu if _cu.get("saas") else None
+        except ImportError:
+            pass
         items = []
         for pid in self.list_ids():
             state = self.load(pid)
@@ -525,9 +543,22 @@ class ProjectStore:
                 continue
             if p.get("hidden"):
                 continue
+            if cu_saas:
+                from tenancy import can_see_project
+
+                is_seed = pid.startswith("welcome") or bool(p.get("seed"))
+                if not can_see_project(cu_saas, p, is_seed=is_seed):
+                    continue
+            if not cu_saas and not uid:
+                # SaaS mode: anonymous callers (e.g. public GET /api/platform/assets|exports
+                # which reuse list_items) must never enumerate tenant projects.
+                from tenancy import enabled as _saas_on
+
+                if _saas_on() and not (p.get("public") or p.get("seed") or pid.startswith("welcome")):
+                    continue
             # Soft multi-tenant: each user sees own projects + seed templates
             proj_owner = str(p.get("ownerId") or "").strip()
-            if uid and uid != "demo":
+            if uid and uid != "demo" and not cu_saas:
                 is_seed = pid.startswith("welcome") or bool(p.get("seed"))
                 if proj_owner and proj_owner != uid:
                     continue

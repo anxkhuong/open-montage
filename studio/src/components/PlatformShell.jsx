@@ -75,7 +75,7 @@ export function PlatformShell({
   const { t, locale, setLocale } = useLocale();
   const caps = config?.capabilities || {};
   const ready = caps.configured ?? 0;
-  const nav = config?.nav?.length ? config.nav : [];
+  const nav = (config?.nav?.length ? config.nav : []).filter((item) => !item.adminOnly || user?.isAdmin);
   // Prefer i18n so locale switch works; explicit props still override.
   const displayBrand = brand || t("shell_brand_name");
   const displayTagline = tagline || t("shell_brand_tagline");
@@ -242,6 +242,13 @@ export function PlatformShell({
                 onClick={() => setLocale("en")}
               >
                 {t("shell_locale_en")}
+              </button>
+              <button
+                type="button"
+                className={`flex-1 rounded-md px-2 py-1 ${locale === "vi" ? "bg-white/10 text-white" : "text-white/45"}`}
+                onClick={() => setLocale("vi")}
+              >
+                {t("shell_locale_vi")}
               </button>
             </div>
           ) : null}
