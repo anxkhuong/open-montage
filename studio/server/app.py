@@ -82,6 +82,8 @@ from pinterest_feed import fetch_pins, fetch_remote_image  # noqa: E402
 import inspire_store  # noqa: E402
 import prompt_library  # noqa: E402
 import growth  # noqa: E402
+import admin_routes  # noqa: E402
+import ops_health  # noqa: E402
 from ui_messages import set_request_locale, ui_msg  # noqa: E402
 from providers import provider_status  # noqa: E402
 from settings_store import load_and_apply, public_status, save_secrets  # noqa: E402
@@ -121,6 +123,8 @@ CORS_ORIGINS = [
 AUTH_PUBLIC_PREFIXES = (
     "/api/legal/",  # terms / privacy (security-compliance)
     "/api/health",
+    "/api/livez",  # ops-observability probes
+    "/api/ready",
     "/api/config",
     "/api/auth/",
     "/api/saas/register",
@@ -1202,6 +1206,9 @@ def platform_prompts_delete(prompt_id: str) -> dict[str, Any]:
 # "/api/platform/prompts" prefix, saving reuses POST /api/platform/prompts.
 app.include_router(prompt_library.router)
 app.include_router(growth.router)
+app.include_router(admin_routes.router)  # admin-console (platform admins only)
+if getattr(ops_health, "router", None) is not None:
+    app.include_router(ops_health.router)
 
 
 def _parse_skill_md(text: str, fallback_id: str) -> dict[str, Any]:
