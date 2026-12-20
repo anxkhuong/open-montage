@@ -1,4 +1,4 @@
-"""Social connect (studio/server/social_connect.py, token_vault.py) with a mock OAuth provider."""
+"""Social connect (studio/server/social_connect.py, token_vault.py -> secret_crypto) with a mock OAuth provider."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ if str(STUDIO_SERVER) not in sys.path:
 
 os.environ["STUDIO_SAAS_MODE"] = "1"
 os.environ["STUDIO_SAAS_SECRET"] = "test-secret"
-os.environ["SOCIAL_TOKEN_KEY"] = "unit-test-master-key-0123456789"
+os.environ["STUDIO_SECRETS_KEY"] = "unit-test-master-key-0123456789"
 os.environ["SOCIAL_MOCK_CLIENT_ID"] = "cid"
 os.environ["SOCIAL_MOCK_CLIENT_SECRET"] = "csecret"
 os.environ["SOCIAL_MOCK_REDIRECT_URI"] = "https://studio.test/api/social/callback/mock"
@@ -105,7 +105,7 @@ def test_connect_flow_stores_encrypted_and_hides_tokens():
     outcome, _ = _connect(user, idp)
     assert outcome == "connected"
     raw = sc.get_store().get_conn(user["tenantId"], "mock")
-    assert raw["access_enc"].startswith("v1.") and "AT1" not in json.dumps(raw) and "RT1" not in json.dumps(raw)
+    assert raw["access_enc"].startswith("enc:") and "AT1" not in json.dumps(raw) and "RT1" not in json.dumps(raw)
     status, body = sc.list_status(user)
     assert status == 200
     dumped = json.dumps(body)

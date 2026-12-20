@@ -11,7 +11,7 @@
 * Provider endpoints/scopes live in ``platform.yaml`` (``socialConnect``); client
   id/secret/redirect URI come from env ``SOCIAL_<PROVIDER>_CLIENT_ID|CLIENT_SECRET|REDIRECT_URI``.
 
-DEPENDENCY (workstream 6): ``token_vault`` is a thin stand-in for ws6's secret encryption.
+``token_vault`` is a thin adapter over ``secret_crypto`` (key: ``STUDIO_SECRETS_KEY``).
 Real OAuth is never used in tests; a mock ``Transport`` is injected.
 """
 

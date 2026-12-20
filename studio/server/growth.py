@@ -48,12 +48,37 @@ def _platform() -> dict[str, Any]:
 
 
 def plans() -> list[dict[str, Any]]:
-    """Plans from platform.yaml (billing) else growth.yaml plansDraft."""
-    src = _platform().get("plans")
+    """Single plan table: platform.yaml ``plans`` > ``billing.plans`` > growth.yaml ``plansDraft``.
+
+    ``billing.plans`` is the source of truth for price, credits and seats. Marketing-only
+    extras (referral rewards, highlights, ``recommended``) are overlaid from ``plansDraft``
+    by plan id, so prices are never duplicated.
+    """
+    plat = _platform()
+    src = plat.get("plans")
     if isinstance(src, dict):  # tolerate {id: {...}} shape
         src = [{"id": k, **(v or {})} for k, v in src.items()]
+    draft = [p for p in (load_growth_config().get("plansDraft") or []) if isinstance(p, dict)]
     if not src:
-        src = load_growth_config().get("plansDraft") or []
+        billing = plat.get("billing") or {}
+        if billing.get("plans"):
+            extras = {p.get("id"): p for p in draft}
+            src = []
+            for b in billing["plans"]:
+                e = extras.get(b.get("id")) or {}
+                src.append({
+                    **{k: e[k] for k in ("referral", "highlightKeys", "recommended") if k in e},
+                    "id": b["id"],
+                    "nameKey": b.get("nameKey"),
+                    "descKey": b.get("descKey"),
+                    "priceMonthly": b.get("priceMonthly", 0),
+                    "currency": billing.get("currency", "USD"),
+                    "credits": b.get("monthlyCredits", 0),
+                    "seats": b.get("seats", 1),
+                    "features": b.get("features") or [],
+                })
+        else:
+            src = draft
     return [dict(p) for p in src if isinstance(p, dict) and p.get("id")]
 
 
@@ -72,7 +97,7 @@ def pricing_payload() -> dict[str, Any]:
     return {
         "plans": plans(),
         "landing": cfg.get("landing") or {},
-        "source": "platform" if _platform().get("plans") else "growth.plansDraft",
+        "source": "platform" if _platform().get("plans") else ("billing" if (_platform().get("billing") or {}).get("plans") else "growth.plansDraft"),
     }
 
 

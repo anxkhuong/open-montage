@@ -1075,7 +1075,7 @@ billing:
 
 # Social account connections (workstream 9). Client id/secret/redirect URI are NOT here:
 # env SOCIAL_<ID>_CLIENT_ID / SOCIAL_<ID>_CLIENT_SECRET / SOCIAL_<ID>_REDIRECT_URI
-# (e.g. SOCIAL_TIKTOK_CLIENT_ID), plus SOCIAL_TOKEN_KEY for at-rest token encryption.
+# (e.g. SOCIAL_TIKTOK_CLIENT_ID), plus STUDIO_SECRETS_KEY (security-compliance) for at-rest token encryption.
 socialConnect:
   providers:
     - id: tiktok

@@ -6,7 +6,7 @@ Branch `saas/social-connect` (tạo từ `saas/auth-tenancy`). Chỉ hoạt đ�
 - `studio/server/social_connect.py`: OAuth 2.0 Authorization Code + **PKCE (S256)** + tham số **`state`** ngẫu nhiên dùng một lần (lưu phía server cùng verifier, tenant, user; TTL 10 phút) cho TikTok và YouTube. Kết nối theo **tenant + provider**; chỉ owner/admin được kết nối/ngắt, mọi thành viên xem được trạng thái. Callback kiểm lại người khởi tạo vẫn còn là owner/admin.
 - Tự refresh: `get_access_token(tenant, provider)` (chỉ dùng phía server) refresh khi còn < 60 giây; Google không trả refresh token mới thì giữ token cũ; refresh bị từ chối -> trạng thái `needs_reauth` (UI hiện nút "Kết nối lại").
 - Ngắt kết nối: gọi `revokeUrl` thu hồi access + refresh token (best effort), luôn xóa bản ghi cục bộ; trả `revoked: true/false`.
-- `studio/server/token_vault.py`: mã hóa token khi lưu (encrypt-then-MAC bằng thư viện chuẩn, khóa từ `SOCIAL_TOKEN_KEY`, AAD = tenant|provider|loại token nên chép ciphertext sang tenant khác sẽ không giải mã được).
+- `studio/server/token_vault.py`: mã hóa token khi lưu (encrypt-then-MAC bằng thư viện chuẩn, khóa từ `STUDIO_SECRETS_KEY`, AAD = tenant|provider|loại token nên chép ciphertext sang tenant khác sẽ không giải mã được).
 - Token không bao giờ ra API: `public_view` dùng whitelist; log chỉ ghi provider + HTTP status, không ghi body.
 - `SocialPublisher.publish(video, meta)` + `StubPublisher` (trả `not_implemented`).
 - API: `GET /api/social/connections`, `POST /api/social/{provider}/authorize` (trả URL), `GET /api/social/callback/{provider}` (public, redirect về `/?nav=social&social=<kết quả>`), `DELETE /api/social/{provider}`.
@@ -14,10 +14,10 @@ Branch `saas/social-connect` (tạo từ `saas/auth-tenancy`). Chỉ hoạt đ�
 - Schema Postgres `social_connections`, `social_oauth_states` tự tạo trong `PgStore` (chưa chạy thử, thiếu psycopg2).
 
 ## Biến môi trường (chủ dự án điền)
-`SOCIAL_TOKEN_KEY` (>= 16 ký tự, bắt buộc), và với mỗi provider `SOCIAL_TIKTOK_*` / `SOCIAL_YOUTUBE_*`: `CLIENT_ID`, `CLIENT_SECRET`, `REDIRECT_URI` (= `<STUDIO_PUBLIC_URL>/api/social/callback/<provider>`). Thiếu biến nào thì provider hiện "chưa cấu hình".
+`STUDIO_SECRETS_KEY` (bắt buộc, dùng chung với mã hóa BYOK), và với mỗi provider `SOCIAL_TIKTOK_*` / `SOCIAL_YOUTUBE_*`: `CLIENT_ID`, `CLIENT_SECRET`, `REDIRECT_URI` (= `<STUDIO_PUBLIC_URL>/api/social/callback/<provider>`). Thiếu biến nào thì provider hiện "chưa cấu hình".
 
 ## Phụ thuộc / việc chưa làm
-- **ws6 (security-compliance)**: thay `token_vault.encrypt/decrypt` bằng module mã hóa của ws6 (giữ nguyên chữ ký); hiện là bản mỏng tự viết, không có xoay khóa.
+- **ws6 (security-compliance)**: ĐÃ HỢP NHẤT trên `saas/integration`: `token_vault` giờ là adapter mỏng gọi `secret_crypto` (hỗ trợ xoay khóa).
 - **vi**: repo chưa có `studio/config/locales/vi.json`; các khóa `ui_social_*` cần được thêm vào khi file `vi` được tạo (dùng lại bộ khóa en).
 - `platform.yaml`, `app.py`, `App.jsx`, `icons.js`, locale là file dùng chung: có thể xung đột khi merge với workstream khác (chỉ thêm khối mới).
 - PKCE TikTok: dùng challenge dạng hex theo tài liệu TikTok — chủ dự án kiểm tra lại với app thật. Chưa lấy tên tài khoản (YouTube cần gọi thêm API); TikTok lưu `open_id`.

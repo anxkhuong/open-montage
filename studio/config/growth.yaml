@@ -1,6 +1,6 @@
 # Onboarding & growth config (workstream 7). Same "no hardcode" rule as platform.yaml.
-# DEPENDENCY (billing, ws2): once `plans:` exists in platform.yaml it WINS over
-# `plansDraft` below (see server/growth.py::plans). Delete plansDraft then.
+# Plans: price/credits/seats come from platform.yaml `billing.plans` (single source of truth);
+# `plansDraft` only supplies referral rewards/highlights and is a fallback if billing is absent.
 # Plan copy: *Key fields are locale keys (config/locales/*.json); numbers are data.
 
 plansDraft:
