@@ -553,6 +553,10 @@ async def post_keys(request: Request) -> dict[str, Any]:
     if _ops_token_ok(request) and not current_user_id():
         status = save_secrets(PROJECTS_ROOT, payload, user_id="")
     else:
+        cu = get_current_user() or {}
+        if cu.get("saas") and cu.get("role") not in ("owner", "admin"):
+            # Workspace keys are shared by all members: only owners/admins may change them.
+            raise _http_error(403, "only workspace owners/admins can change API keys")
         status = save_secrets(PROJECTS_ROOT, payload)
     return {"ok": True, "keys": status, "capabilities": _providers_payload()}
 
@@ -776,7 +780,6 @@ def get_usage(
     log_limit: int = Query(20, ge=1, le=500),
     log_offset: int = Query(0, ge=0),
 ) -> dict[str, Any]:
-    _require_platform_admin_in_saas("usage")  # usage log is global, not per tenant
     return query_usage(
         range_key=range,
         date_from=date_from,

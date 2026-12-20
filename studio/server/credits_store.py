@@ -20,9 +20,9 @@ def init_credits(projects_root: Path) -> None:
 
 def _user_scope() -> str:
     try:
-        from auth_context import current_user_id
+        from auth_context import current_scope_id
 
-        uid = current_user_id()
+        uid = current_scope_id()
     except Exception:
         uid = ""
     if uid and uid not in {".", ".."} and "/" not in uid and "\\" not in uid:

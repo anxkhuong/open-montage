@@ -137,6 +137,14 @@ def record_usage(
         "streaming": bool(streaming),
         "error": (error or "")[:500],
     }
+    try:  # tag the event with the workspace so SaaS tenants only ever see their own usage
+        from auth_context import get_current_user
+
+        _u = get_current_user() or {}
+        if _u.get("saas") and _u.get("tenantId"):
+            event["tenantId"] = str(_u["tenantId"])
+    except Exception:
+        pass
     event["tokens_total"] = (
         event["tokens_in"] + event["tokens_out"] + event["cache_read"] + event["cache_write"]
     )
@@ -232,6 +240,30 @@ def _iter_raw_events() -> list[dict[str, Any]]:
     return out
 
 
+def _visible_tenant() -> str | None:
+    """SaaS mode: tenant users only see their workspace's events; platform admins see all.
+
+    Returns None for "no filtering" (self-hosted or admin), else the tenant id ("" = nothing visible).
+    """
+    try:
+        import tenancy
+
+        if not tenancy.enabled():
+            return None
+        from auth_context import get_current_user
+
+        user = get_current_user()
+        if not user or not user.get("saas"):
+            return ""  # anonymous / legacy users see nothing in SaaS mode
+        import admin_console
+
+        if admin_console.is_admin(user):
+            return None
+        return str(user.get("tenantId") or "")
+    except Exception:
+        return ""
+
+
 def _load_events(
     *,
     start: datetime,
@@ -243,7 +275,10 @@ def _load_events(
     limit: int = 5000,
 ) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
+    only_tenant = _visible_tenant()
     for ev in _iter_raw_events():
+        if only_tenant is not None and str(ev.get("tenantId") or "") != only_tenant:
+            continue
         try:
             ts = datetime.fromisoformat(str(ev.get("ts") or "").replace("Z", "+00:00"))
             if ts.tzinfo is None:

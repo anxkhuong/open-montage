@@ -53,7 +53,56 @@ def test_tenants_cannot_see_or_touch_each_other(env):
 def test_platform_wide_endpoints_are_admin_only(env):
     c = env
     a = _signup(c, "alice@a.test")
-    assert c.get("/api/settings/usage", headers=a).status_code == 403
     assert c.post("/api/settings/jobs/purge-satisfied-stills", headers=a).status_code == 403
     r = c.post("/api/platform/assets/upload", json={"dataUrl": "data:text/plain;base64,aGk=", "filename": "x.txt"}, headers=a)
     assert r.status_code == 403
+
+
+def test_byok_keys_and_credits_are_per_workspace(env, tmp_path):
+    c = env
+    import settings_store
+
+    settings_store.init_secrets(tmp_path)
+    a, b = _signup(c, "alice@a.test"), _signup(c, "bob@b.test")
+    r = c.post("/api/settings/keys", json={"DEEPSEEK_API_KEY": "sk-alice-secret-value"}, headers=a)
+    assert r.status_code == 200, r.text
+    assert "sk-alice-secret-value" not in c.get("/api/settings/keys", headers=b).text
+    paths = {p.parent.name for p in tmp_path.rglob("secrets.json")}
+    assert len(paths) == 1 and next(iter(paths)).startswith("t_")  # stored under the workspace scope
+
+
+def test_only_owner_or_admin_may_change_workspace_keys(env):
+    c = env
+    owner = _signup(c, "owner@a.test")
+    guest = _signup(c, "guest@g.test")
+    org_id = c.get("/api/saas/orgs", headers=owner).json()["data"][0]["id"]
+    inv = c.post("/api/saas/invites", json={"email": "guest@g.test", "role": "viewer"}, headers=owner)
+    assert inv.status_code == 201, inv.text
+    tok = inv.json()["data"]["inviteToken"]
+    acc = c.post("/api/saas/invites/accept", json={"inviteToken": tok}, headers=guest)
+    assert acc.status_code in (200, 201), acc.text
+    sw = c.post("/api/saas/orgs/switch", json={"tenantId": org_id}, headers=guest)
+    assert sw.status_code == 200, sw.text
+    gh = {"Authorization": f"Bearer {sw.json()['data']['token']}"}
+    assert c.post("/api/settings/keys", json={"DEEPSEEK_API_KEY": "sk-guest-attempt"}, headers=gh).status_code == 403
+
+
+def test_usage_is_filtered_per_tenant(env, tmp_path):
+    import app as appmod
+    import tenancy
+    import usage_store
+    from auth_context import set_current_user
+
+    usage_store.init_usage(tmp_path)
+    c = env
+    a, b = _signup(c, "alice@a.test"), _signup(c, "bob@b.test")
+    for hdr, tag in ((a, "alice-model"), (b, "bob-model")):
+        tok = hdr["Authorization"].split()[1]
+        set_current_user(tenancy.resolve_token(tok))
+        usage_store.record_usage(provider="p", model=tag, kind="text", tokens_in=5)
+    set_current_user(None)
+    ra = c.get("/api/settings/usage", headers=a).text
+    assert "alice-model" in ra and "bob-model" not in ra
+    rb = c.get("/api/settings/usage", headers=b).text
+    assert "bob-model" in rb and "alice-model" not in rb
+    assert "alice-model" not in c.get("/api/settings/usage").text  # anonymous sees nothing

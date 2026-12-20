@@ -32,9 +32,9 @@ def secrets_path(projects_root: Path | None = None, user_id: str | None = None) 
     uid = (user_id or "").strip()
     if not uid:
         try:
-            from auth_context import current_user_id
+            from auth_context import current_scope_id
 
-            uid = current_user_id()
+            uid = current_scope_id()
         except Exception:
             uid = ""
     if uid and uid not in {".", ".."} and "/" not in uid and "\\" not in uid:
