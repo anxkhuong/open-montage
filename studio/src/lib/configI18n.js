@@ -1,5 +1,5 @@
 /**
- * English overlay for UI copy that lives in config/platform.yaml (/api/config).
+ * English / Vietnamese overlay for UI copy that lives in config/platform.yaml (/api/config).
  *
  * The YAML stays the zh source of truth. Only display fields listed in
  * DISPLAY_PATHS are swapped, and only when the exact zh string has an entry in
@@ -7,9 +7,10 @@
  * prompts, briefs, skill tags, viral scenario material) are never rewritten.
  */
 import platformEn from "../../config/locales/platform.en.json";
+import platformVi from "../../config/locales/platform.vi.json";
 import { getLocale } from "./i18n";
 
-const DICTIONARIES = { en: platformEn };
+const DICTIONARIES = { en: platformEn, vi: platformVi };
 
 const DISPLAY_PATHS = new Set([
   "tagline",

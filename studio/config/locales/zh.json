@@ -29,6 +29,7 @@
   "shell_nav_users_label": "用户列表",
   "shell_locale_zh": "中文",
   "shell_locale_en": "English",
+  "shell_locale_vi": "Tiếng Việt",
   "shell_menu_title": "快捷菜单",
   "shell_menu_title_editable": "快捷菜单 · 输入框",
   "shell_menu_copy_selection": "复制选中文本",

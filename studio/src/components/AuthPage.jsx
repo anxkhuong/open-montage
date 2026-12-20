@@ -205,6 +205,13 @@ export function AuthPage({ brand, tagline, authConfig, onAuthed, onClose, mode =
               >
                 {t("shell_locale_en")}
               </button>
+              <button
+                type="button"
+                className={`rounded-md px-2 py-1 ${locale === "vi" ? "bg-white/10 text-white" : "text-white/50"}`}
+                onClick={() => setLocale("vi")}
+              >
+                {t("shell_locale_vi")}
+              </button>
             </div>
             {isModal && onClose ? (
               <button

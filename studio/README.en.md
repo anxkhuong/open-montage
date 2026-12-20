@@ -13,7 +13,7 @@ The UI borrows patterns from popular short-drama tools:
 
 The backend reads artifacts under `projects/<name>/` (Scheme F). It does not invent a second orchestrator.
 
-中文版：[README.md](README.md)
+中文版：[README.md](README.md) · Tiếng Việt: [README.vi.md](README.vi.md)
 
 ## Run (dev)
 

@@ -27,7 +27,7 @@
 
 <p align="center">⭐ 觉得有用就点个 Star，让更多人看到</p>
 
-<p align="center"><a href="README.md">English</a> · <b>简体中文</b></p>
+<p align="center"><a href="README.md">English</a> · <b>简体中文</b> · <a href="README_vi.md">Tiếng Việt</a></p>
 
 ## 演示
 

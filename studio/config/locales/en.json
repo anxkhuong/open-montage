@@ -29,6 +29,7 @@
   "shell_nav_users_label": "Users",
   "shell_locale_zh": "中文",
   "shell_locale_en": "English",
+  "shell_locale_vi": "Tiếng Việt",
   "shell_menu_title": "Shortcuts",
   "shell_menu_title_editable": "Shortcuts · input",
   "shell_menu_copy_selection": "Copy selection",

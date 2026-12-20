@@ -1,5 +1,7 @@
 # Self-hosting without a DTok account
 
+Other languages: [Tiếng Việt](SELF_HOSTING_vi.md) · [中文](SELF_HOSTING_zh-CN.md)
+
 The live demo at [openmontage.dtok.io](https://openmontage.dtok.io/) uses DTok account login and DTok-hosted MinIO. **You do not need a DTok account to run Drama Studio yourself.** This page is the standalone path: local demo auth, your own object storage, and your own model endpoints.
 
 Related: [`studio/.env.example`](../studio/.env.example) · [`docker-compose.studio.yml`](../docker-compose.studio.yml) · Coolify/hosted notes in [`studio/DEPLOY.md`](../studio/DEPLOY.md).

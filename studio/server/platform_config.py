@@ -176,9 +176,9 @@ def _load_locale_pack(locale: str) -> dict[str, str]:
 
 def i18n_payload() -> dict[str, Any]:
     cfg = load_platform_config().get("i18n") or {}
-    locales = [str(x) for x in (cfg.get("locales") or ["zh", "en"]) if str(x).strip()]
+    locales = [str(x) for x in (cfg.get("locales") or ["zh", "en", "vi"]) if str(x).strip()]
     if not locales:
-        locales = ["zh", "en"]
+        locales = ["zh", "en", "vi"]
     default_locale = str(cfg.get("defaultLocale") or locales[0] or "zh")
     messages = {loc: _load_locale_pack(loc) for loc in locales}
     return {
