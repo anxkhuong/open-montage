@@ -326,6 +326,13 @@ nav:
   - id: usage
     label: 用量统计
     icon: Activity
+  - id: privacy
+    label: 隐私与数据
+    icon: ShieldCheck
+  - id: admin
+    label: 管理后台
+    icon: Settings
+    adminOnly: true
   - id: jobs
     label: 任务队列
     icon: ListTodo

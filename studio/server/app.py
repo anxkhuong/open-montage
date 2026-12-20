@@ -1791,7 +1791,14 @@ def auth_me(request: Request) -> JSONResponse:
     if not token:
         return _auth_json(401, {"ok": False, "error": "missing token"})
     if tenancy.is_saas_token(token):
-        return _auth_json(*tenancy.me(token)) if tenancy.enabled() else _auth_json(401, {"ok": False, "error": "saas mode disabled"})
+        if not tenancy.enabled():
+            return _auth_json(401, {"ok": False, "error": "saas mode disabled"})
+        status, body = tenancy.me(token)
+        if status == 200 and isinstance(body.get("data"), dict):
+            import admin_console
+
+            body["data"]["isAdmin"] = admin_console.is_admin(tenancy.resolve_token(token))
+        return _auth_json(status, body)
     if tenancy.enabled() and not tenancy.legacy_auth_allowed():
         return _auth_json(401, {"ok": False, "error": "invalid or expired token"})
     if demo_auth.is_demo_token(token):

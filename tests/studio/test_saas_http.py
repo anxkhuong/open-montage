@@ -176,3 +176,26 @@ def test_totp_two_factor_flow(env):
     # a stolen session cannot switch 2FA off without password + code
     assert c.post("/api/saas/2fa/disable", json={"password": "correct-horse-battery", "code": "000000"}, headers=h).status_code == 403
     assert c.post("/api/saas/2fa/disable", json={"password": "correct-horse-battery", "code": acc._totp_at(secret, time.time())}, headers=h).status_code == 200
+
+
+def test_admin_console_and_is_admin_flag(env, monkeypatch):
+    c = env
+    admin = _signup(c, "root@a.test")
+    user = _signup(c, "alice@a.test")
+    # not an admin yet: flag false, console closed
+    assert c.get("/api/auth/me", headers=admin).json()["data"]["isAdmin"] is False
+    assert c.get("/api/admin/overview", headers=admin).status_code == 403
+    monkeypatch.setenv("STUDIO_PLATFORM_ADMINS", "root@a.test")
+    assert c.get("/api/auth/me", headers=admin).json()["data"]["isAdmin"] is True
+    assert c.get("/api/auth/me", headers=user).json()["data"]["isAdmin"] is False
+    assert c.get("/api/admin/overview", headers=admin).status_code == 200
+    assert c.get("/api/admin/overview", headers=user).status_code == 403
+    assert c.get("/api/admin/audit").status_code == 401
+    rows = c.get("/api/admin/users?q=alice", headers=admin).json()["users"]
+    assert [u["email"] for u in rows] == ["alice@a.test"]
+
+
+def test_legal_pages_are_public_and_localized(env):
+    for loc in ("zh", "en", "vi"):
+        r = env.get(f"/api/legal/privacy?locale={loc}")
+        assert r.status_code == 200 and r.json()["sections"] and r.json()["ui"]["privacy_export"]

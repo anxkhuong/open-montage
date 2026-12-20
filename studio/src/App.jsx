@@ -31,6 +31,8 @@ import { GrowthLanding } from "./components/growth/GrowthLanding";
 import { OnboardingChecklist } from "./components/growth/OnboardingChecklist";
 import { UsersPage } from "./components/platform/UsersPage";
 import { SocialConnectPage } from "./components/platform/SocialConnectPage";
+import { AdminPage } from "./components/platform/AdminPage";
+import { PrivacyPage } from "./components/platform/PrivacyPage";
 
 const STUDIO_STEPS = new Set([
   "script",
@@ -207,6 +209,7 @@ export default function App() {
         username: profile?.username || profile?.nickname || getStoredUser()?.username || "user",
         avatar: profile?.avatar || "",
         demo: Boolean(profile?.demo || profile?.id === "demo" || profile?.userId === "demo"),
+        isAdmin: Boolean(profile?.isAdmin),
       };
       setUser(nextUser);
       setSession({ token, user: nextUser });
@@ -716,6 +719,10 @@ export default function App() {
       body = <KeysSettings config={config} onUpdated={(data) => void onKeysUpdated(data)} />;
     } else if (nav === "social") {
       body = <SocialConnectPage />;
+    } else if (nav === "admin") {
+      body = <AdminPage />;
+    } else if (nav === "privacy") {
+      body = <PrivacyPage />;
     } else if (nav === "usage") {
       body = <UsageSettings />;
     } else if (nav === "jobs") {
@@ -805,6 +812,15 @@ export default function App() {
     return (
       <LocaleProvider messages={messages} defaultLocale={defaultLocale}>
         <GrowthLanding onStart={() => { window.location.hash = ""; setShowAuth(true); }} />
+      </LocaleProvider>
+    );
+  }
+
+  // Public legal pages (#/terms, #/privacy): readable without signing in.
+  if (typeof window !== "undefined" && (window.location.hash === "#/terms" || window.location.hash === "#/privacy") && !authed) {
+    return (
+      <LocaleProvider messages={messages} defaultLocale={defaultLocale}>
+        <PrivacyPage publicDoc={window.location.hash === "#/terms" ? "terms" : "privacy"} />
       </LocaleProvider>
     );
   }
