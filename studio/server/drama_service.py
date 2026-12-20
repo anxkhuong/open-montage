@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import video_events
 import json
 import re
 import urllib.request
@@ -3905,6 +3906,7 @@ def export_edit_mp4(store: ProjectStore, project_id: str, episode_id: str) -> di
     store.save(state)
     if out_path.is_file():
         store.persist_media(project_id, export_rel)
+        video_events.emit(project_id, export_rel)  # e.g. auto-publish to linked social accounts
     return {
         "ok": True,
         "path": export_rel,

@@ -1,5 +1,7 @@
 # Workstream 9: social-connect
 
+> **Đã được thay thế một phần**: mô hình "kết nối theo workspace, chỉ owner/admin" ở dưới đã đổi thành "mỗi người dùng tự liên kết nhiều tài khoản của riêng mình" và đã có đăng video thật. Xem `docs/saas/social-publish.md`.
+
 Branch `saas/social-connect` (tạo từ `saas/auth-tenancy`). Chỉ hoạt động khi `STUDIO_SAAS_MODE=1`.
 
 ## Đã làm

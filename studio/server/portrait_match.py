@@ -1504,6 +1504,12 @@ def assemble_portrait(store: Any, project_id: str) -> dict[str, Any]:
         store.persist_media(project_id, rel)
     except Exception:
         pass
+    try:
+        import video_events
+
+        video_events.emit(project_id, rel)
+    except Exception:
+        pass
     edit = {
         "id": new_id("ed_"),
         "kind": "portrait-assemble",

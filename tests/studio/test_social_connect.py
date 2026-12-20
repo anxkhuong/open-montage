@@ -45,10 +45,11 @@ class MockIdp(sc.Transport):
         if url.endswith("/revoke"):
             return 200, {}
         if data["grant_type"] == "authorization_code":
-            assert data["code"] == "good-code" and data["code_verifier"]
+            assert data["code"].startswith("good-code") and data["code_verifier"]
             self.n += 1
+            acct = data["code"].split(":")[1] if ":" in data["code"] else "acct-1"
             return 200, {"access_token": f"AT{self.n}", "refresh_token": "RT1", "expires_in": self.expires_in,
-                         "scope": "a b", "open_id": "acct-1"}
+                         "scope": "a b", "open_id": acct}
         if data["grant_type"] == "refresh_token":
             if not self.refresh_ok:
                 return 400, {"error": "invalid_grant"}
@@ -73,27 +74,30 @@ def _signup(email):
     return tenancy.resolve_token(body["data"]["token"])
 
 
-def _connect(user, idp):
+def _connect(user, idp, code="good-code"):
     status, body = sc.start_authorize(user, "mock")
     assert status == 200, body
     q = dict(urllib.parse.parse_qsl(urllib.parse.urlparse(body["data"]["url"]).query))
     assert q["code_challenge_method"] == "S256" and q["state"] and q["code_challenge"] and q["access_type"] == "offline"
-    return sc.handle_callback("mock", {"state": q["state"], "code": "good-code"}), q
+    return sc.handle_callback("mock", {"state": q["state"], "code": code}), q
+
+
+def _accounts(user):
+    return sc.list_status(user)[1]["data"]["accounts"]
 
 
 def test_vault_roundtrip_and_binding():
-    blob = token_vault.encrypt("secret-token", "t1|mock|access")
+    blob = token_vault.encrypt("secret-token", "t1|mock|c|access")
     assert "secret-token" not in blob
-    assert token_vault.decrypt(blob, "t1|mock|access") == "secret-token"
-    for bad_aad in ("t2|mock|access",):
-        try:
-            token_vault.decrypt(blob, bad_aad)
-            raise AssertionError("must fail")
-        except token_vault.VaultError:
-            pass
+    assert token_vault.decrypt(blob, "t1|mock|c|access") == "secret-token"
+    try:
+        token_vault.decrypt(blob, "t2|mock|c|access")
+        raise AssertionError("must fail")
+    except token_vault.VaultError:
+        pass
     tampered = blob[:-3] + ("AAA" if not blob.endswith("AAA") else "BBB")
     try:
-        token_vault.decrypt(tampered, "t1|mock|access")
+        token_vault.decrypt(tampered, "t1|mock|c|access")
         raise AssertionError("must fail")
     except token_vault.VaultError:
         pass
@@ -104,40 +108,56 @@ def test_connect_flow_stores_encrypted_and_hides_tokens():
     user = _signup("owner@a.test")
     outcome, _ = _connect(user, idp)
     assert outcome == "connected"
-    raw = sc.get_store().get_conn(user["tenantId"], "mock")
+    (acc,) = _accounts(user)
+    raw = sc.get_store().get_conn(acc["id"])
     assert raw["access_enc"].startswith("enc:") and "AT1" not in json.dumps(raw) and "RT1" not in json.dumps(raw)
-    status, body = sc.list_status(user)
-    assert status == 200
-    dumped = json.dumps(body)
-    assert "AT1" not in dumped and "RT1" not in dumped and "enc" not in dumped
-    view = body["data"]["providers"][0]
-    assert view["connected"] and view["status"] == "connected" and view["accountId"] == "acct-1"
-    assert sc.get_access_token(user["tenantId"], "mock") == "AT1"
+    dumped = json.dumps(sc.list_status(user)[1])
+    assert "AT1" not in dumped and "RT1" not in dumped and "enc:" not in dumped
+    assert acc["status"] == "connected" and acc["accountId"] == "acct-1"
+    assert sc.get_access_token(acc["id"]) == "AT1"
+
+
+def test_one_user_can_link_unlimited_accounts_and_relinking_does_not_duplicate():
+    idp = _setup()
+    user = _signup("owner@a.test")
+    for n in range(1, 8):
+        assert _connect(user, idp, f"good-code:acct-{n}")[0] == "connected"
+    assert len(_accounts(user)) == 7
+    assert _connect(user, idp, "good-code:acct-3")[0] == "connected"  # same account again -> updated in place
+    accs = _accounts(user)
+    assert len(accs) == 7 and len({a["id"] for a in accs}) == 7
+    tokens = {sc.get_access_token(a["id"]) for a in accs}
+    assert len(tokens) == 7  # each account has its own token
 
 
 def test_state_is_single_use_and_bound():
     idp = _setup()
     user = _signup("owner@a.test")
-    _, body = sc.start_authorize(user, "mock")
-    state = dict(urllib.parse.parse_qsl(urllib.parse.urlparse(body["data"]["url"]).query))["state"]
+    outcome, q = _connect(user, idp)
+    assert outcome == "connected"
+    assert sc.handle_callback("mock", {"state": q["state"], "code": "good-code"}) == "invalid_state"
     assert sc.handle_callback("mock", {"state": "forged", "code": "good-code"}) == "invalid_state"
-    assert sc.handle_callback("mock", {"state": state, "code": "good-code"}) == "connected"
-    assert sc.handle_callback("mock", {"state": state, "code": "good-code"}) == "invalid_state"  # replay
-    assert sc.handle_callback("mock", {"code": "good-code"}) == "invalid_state"
+    _, body = sc.start_authorize(user, "mock")
+    q2 = dict(urllib.parse.parse_qsl(urllib.parse.urlparse(body["data"]["url"]).query))
+    PROVIDERS["other"] = dict(PROVIDERS["mock"], id="other")
+    try:
+        assert sc.handle_callback("other", {"state": q2["state"], "code": "good-code"}) == "invalid_state"
+    finally:
+        del PROVIDERS["other"]
 
 
 def test_expired_state_and_provider_denial():
     idp = _setup()
     user = _signup("owner@a.test")
     _, body = sc.start_authorize(user, "mock")
-    state = dict(urllib.parse.parse_qsl(urllib.parse.urlparse(body["data"]["url"]).query))["state"]
+    q = dict(urllib.parse.parse_qsl(urllib.parse.urlparse(body["data"]["url"]).query))
     for rec in sc.get_store().states.values():
         rec["expires"] = time.time() - 1
-    assert sc.handle_callback("mock", {"state": state, "code": "good-code"}) == "invalid_state"
+    assert sc.handle_callback("mock", {"state": q["state"], "code": "good-code"}) == "invalid_state"
     _, body = sc.start_authorize(user, "mock")
-    state = dict(urllib.parse.parse_qsl(urllib.parse.urlparse(body["data"]["url"]).query))["state"]
-    assert sc.handle_callback("mock", {"state": state, "error": "access_denied"}) == "denied"
-    assert sc.get_store().get_conn(user["tenantId"], "mock") is None
+    q = dict(urllib.parse.parse_qsl(urllib.parse.urlparse(body["data"]["url"]).query))
+    assert sc.handle_callback("mock", {"state": q["state"], "error": "access_denied"}) == "denied"
+    assert _accounts(user) == []
 
 
 def test_refresh_when_expired_keeps_refresh_token():
@@ -145,13 +165,13 @@ def test_refresh_when_expired_keeps_refresh_token():
     user = _signup("owner@a.test")
     idp.expires_in = 10  # inside the refresh skew -> next use must refresh
     assert _connect(user, idp)[0] == "connected"
-    token = sc.get_access_token(user["tenantId"], "mock")
-    assert token == "AT2"  # refreshed
+    cid = _accounts(user)[0]["id"]
+    assert sc.get_access_token(cid) == "AT2"  # refreshed
     assert any(d.get("grant_type") == "refresh_token" for _, d in idp.calls)
-    conn = sc.get_store().get_conn(user["tenantId"], "mock")
+    conn = sc.get_store().get_conn(cid)
     assert conn["status"] == "connected" and conn["refresh_enc"]  # old refresh token kept
     assert conn["expires_at"] > time.time() + 3000
-    assert sc.get_access_token(user["tenantId"], "mock") == "AT2"  # fresh: no second refresh
+    assert sc.get_access_token(cid) == "AT2"  # fresh: no second refresh
     assert sum(1 for _, d in idp.calls if d.get("grant_type") == "refresh_token") == 1
 
 
@@ -160,47 +180,62 @@ def test_refresh_failure_marks_needs_reauth():
     user = _signup("owner@a.test")
     idp.expires_in = 10
     _connect(user, idp)
+    cid = _accounts(user)[0]["id"]
     idp.refresh_ok = False
-    assert sc.get_access_token(user["tenantId"], "mock") is None
-    view = sc.list_status(user)[1]["data"]["providers"][0]
-    assert view["status"] == "needs_reauth"
-    assert sc.get_access_token(user["tenantId"], "mock") is None
+    assert sc.get_access_token(cid) is None
+    assert _accounts(user)[0]["status"] == "needs_reauth"
+    assert sc.get_access_token(cid) is None
 
 
-def test_disconnect_revokes_tokens_and_deletes():
+def test_disconnect_revokes_tokens_and_deletes_only_that_account():
     idp = _setup()
     user = _signup("owner@a.test")
-    _connect(user, idp)
-    status, body = sc.disconnect(user, "mock")
+    _connect(user, idp, "good-code:acct-1")
+    _connect(user, idp, "good-code:acct-2")
+    first, second = _accounts(user)
+    status, body = sc.disconnect(user, first["id"])
     assert status == 200 and body["data"]["revoked"] is True
     revoked = [d["token"] for url, d in idp.calls if url.endswith("/revoke")]
     assert revoked == ["AT1", "RT1"]
-    assert sc.get_store().get_conn(user["tenantId"], "mock") is None
-    assert sc.get_access_token(user["tenantId"], "mock") is None
-    assert sc.disconnect(user, "mock")[0] == 404
+    assert sc.get_store().get_conn(first["id"]) is None and sc.get_access_token(first["id"]) is None
+    assert [a["id"] for a in _accounts(user)] == [second["id"]]
+    assert sc.disconnect(user, first["id"])[0] == 404
 
 
-def test_tenant_isolation_and_roles():
+def test_accounts_are_private_to_their_user_even_inside_one_workspace():
     idp = _setup()
-    a = _signup("a@a.test")
-    b = _signup("b@b.test")
-    _connect(a, idp)
-    assert sc.list_status(b)[1]["data"]["providers"][0]["connected"] is False
-    assert sc.get_access_token(b["tenantId"], "mock") is None
-    assert sc.disconnect(b, "mock")[0] == 404
+    owner = _signup("owner@a.test")
+    _connect(owner, idp)
+    acc = _accounts(owner)[0]
+    # a teammate of the SAME workspace (member) sees nothing of the owner's accounts and cannot touch them
+    member = dict(owner, id="someone-else", role="member")
+    assert _accounts(member) == []
+    assert sc.disconnect(member, acc["id"])[0] == 404
+    assert sc.update_settings(member, acc["id"], {"autoPublish": True})[0] == 404
+    # another workspace entirely
+    other = _signup("b@b.test")
+    assert _accounts(other) == [] and sc.disconnect(other, acc["id"])[0] == 404
+    # a member can link THEIR OWN accounts; a viewer cannot
+    assert sc.start_authorize(member, "mock")[0] == 200
+    assert sc.start_authorize(dict(owner, id="v", role="viewer"), "mock")[0] == 403
     # ciphertext copied into another tenant must not decrypt there
-    conn = sc.get_store().get_conn(a["tenantId"], "mock")
-    sc.get_store().put_conn(dict(conn, tenant_id=b["tenantId"]))
+    conn = sc.get_store().get_conn(acc["id"])
+    sc.get_store().put_conn(dict(conn, tenant_id=other["tenantId"]))
     try:
-        sc.get_access_token(b["tenantId"], "mock")
+        sc.get_access_token(acc["id"])
         raise AssertionError("must fail")
     except token_vault.VaultError:
         pass
-    # a viewer/member cannot manage
-    member = dict(a, role="member")
-    assert sc.start_authorize(member, "mock")[0] == 403
-    assert sc.disconnect(member, "mock")[0] == 403
-    assert sc.list_status(member)[0] == 200
+
+
+def test_auto_publish_settings_are_validated():
+    idp = _setup()
+    user = _signup("owner@a.test")
+    _connect(user, idp)
+    cid = _accounts(user)[0]["id"]
+    st, body = sc.update_settings(user, cid, {"autoPublish": True, "defaults": {"privacy": "bogus", "tags": ["a", "b"]}})
+    assert st == 200 and body["data"]["autoPublish"] is True
+    assert body["data"]["defaults"]["privacy"] == "private" and body["data"]["defaults"]["tags"] == ["a", "b"]
 
 
 def test_unconfigured_and_unknown_provider():
@@ -232,12 +267,7 @@ def test_tokens_not_logged(caplog=None):
         idp.expires_in = 10
         _connect(user, idp)
         idp.refresh_ok = False
-        sc.get_access_token(user["tenantId"], "mock")
+        sc.get_access_token(_accounts(user)[0]["id"])
     finally:
         sc.log.removeHandler(h)
     assert records and not any(t in r for r in records for t in ("AT1", "RT1", "csecret"))
-
-
-def test_publisher_is_stub():
-    res = sc.get_publisher("mock").publish({"path": "x.mp4"}, {"title": "t"})
-    assert res["ok"] is False and res["error"] == "not_implemented"

@@ -1092,17 +1092,32 @@ socialConnect:
       tokenUrl: https://open.tiktokapis.com/v2/oauth/token/
       revokeUrl: https://open.tiktokapis.com/v2/oauth/revoke/
       clientIdParam: client_key
-      scopes: [user.info.basic, video.upload]
+      # video.publish = Direct Post (needs TikTok app audit; unaudited apps may only post privately),
+      # video.upload = send to the user's TikTok inbox as a draft (used when video.publish is not granted).
+      scopes: [user.info.basic, video.publish, video.upload]
       scopeSeparator: ","
       challengeEncoding: hex
-      extraAuthParams: {}
+      # disable_auto_auth makes TikTok show the account picker so a user can link several accounts.
+      extraAuthParams: {disable_auto_auth: "1"}
     - id: youtube
       label: YouTube
       authorizeUrl: https://accounts.google.com/o/oauth2/v2/auth
       tokenUrl: https://oauth2.googleapis.com/token
       revokeUrl: https://oauth2.googleapis.com/revoke
       clientIdParam: client_id
-      scopes: ["https://www.googleapis.com/auth/youtube.upload"]
+      # youtube.upload publishes the video; youtube.readonly only reads the channel's id/name (to tell accounts apart).
+      scopes: ["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube.readonly"]
       scopeSeparator: " "
       challengeEncoding: base64url
-      extraAuthParams: {access_type: offline, prompt: consent}
+      # select_account lets a user pick another Google account/channel each time (several channels per user).
+      extraAuthParams: {access_type: offline, prompt: "consent select_account"}
+
+# Publishing queue (social_publish.py). All optional; these are the defaults.
+socialPublish:
+  pollIntervalSec: 20      # how often a processing video is re-checked
+  maxPolls: 90             # ~30 min of polling, then the job fails with processing_timeout
+  maxAttempts: 3           # automatic retries for transient provider errors only
+  retryBackoffSec: 60
+  maxPending: 20           # queued+processing jobs per user
+  maxBytes: 4294967296     # 4 GiB per video
+  extensions: [.mp4, .mov, .webm, .m4v]

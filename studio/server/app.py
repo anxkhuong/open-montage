@@ -68,6 +68,8 @@ from drama_service import (  # noqa: E402
 import auth_proxy  # noqa: E402
 import tenancy  # noqa: E402
 import social_connect  # noqa: E402
+import social_publish  # noqa: E402
+import video_events  # noqa: E402
 import demo_auth  # noqa: E402
 from export_mp4 import ffmpeg_available  # noqa: E402
 from platform_config import (  # noqa: E402
@@ -1763,8 +1765,9 @@ def saas_remove_member(user_id: str) -> JSONResponse:
 # ---- Social account connections: TikTok / YouTube OAuth (workstream 9) ---------------
 
 
-@app.get("/api/social/connections")
-def social_connections() -> JSONResponse:
+@app.get("/api/social/accounts")
+@app.get("/api/social/connections")  # old path, same payload
+def social_accounts() -> JSONResponse:
     _saas_guard()
     return _auth_json(*social_connect.list_status(_saas_user()))
 
@@ -1786,10 +1789,79 @@ def social_callback(provider: str, request: Request) -> RedirectResponse:
     )
 
 
-@app.delete("/api/social/{provider}")
-def social_disconnect(provider: str) -> JSONResponse:
+@app.delete("/api/social/accounts/{account_id}")
+def social_disconnect(account_id: str) -> JSONResponse:
     _saas_guard()
-    return _auth_json(*social_connect.disconnect(_saas_user(), provider))
+    return _auth_json(*social_connect.disconnect(_saas_user(), account_id))
+
+
+@app.patch("/api/social/accounts/{account_id}")
+async def social_account_settings(account_id: str, request: Request) -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*social_connect.update_settings(_saas_user(), account_id, await _json_body(request)))
+
+
+@app.post("/api/social/publish")
+async def social_publish_video(request: Request) -> JSONResponse:
+    _saas_guard()
+    user = _saas_user()
+    body = await _json_body(request)
+    pid = str(body.get("projectId") or "")
+    if pid:
+        _assert_project_access(pid)  # the user must be allowed to read this project (tenant check)
+    return _auth_json(*social_publish.enqueue(user, body))
+
+
+@app.get("/api/social/jobs")
+def social_jobs() -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*social_publish.list_jobs(_saas_user()))
+
+
+@app.post("/api/social/jobs/{job_id}/retry")
+def social_job_retry(job_id: str) -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*social_publish.retry(_saas_user(), job_id))
+
+
+@app.post("/api/social/jobs/{job_id}/cancel")
+def social_job_cancel(job_id: str) -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*social_publish.cancel(_saas_user(), job_id))
+
+
+@app.get("/api/social/notifications")
+def social_notifications() -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*social_publish.list_notifications(_saas_user()))
+
+
+@app.post("/api/social/notifications/read")
+def social_notifications_read() -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*social_publish.mark_notifications_read(_saas_user()))
+
+
+def _social_media_path(project_id: str, rel: str) -> Path | None:
+    return STORE.ensure_media(project_id, rel)
+
+
+def _social_project_info(project_id: str) -> dict[str, Any] | None:
+    state = STORE.load(project_id)
+    p = (state or {}).get("project") or {}
+    if not p or p.get("deletedAt"):
+        return None
+    return {"title": p.get("title") or "", "ownerId": str(p.get("ownerId") or ""), "tenantId": str(p.get("tenantId") or "")}
+
+
+social_publish.configure(_social_media_path, _social_project_info)
+video_events.subscribe(social_publish.on_video_ready)  # auto-publish when a final video is exported
+
+
+@app.on_event("startup")
+def _start_social_worker() -> None:
+    if tenancy.enabled():
+        social_publish.start_worker()
 
 
 @app.post("/api/auth/demo")
