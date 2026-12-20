@@ -83,6 +83,7 @@ import inspire_store  # noqa: E402
 import prompt_library  # noqa: E402
 import growth  # noqa: E402
 import admin_routes  # noqa: E402
+import account_security  # noqa: E402
 import ops_health  # noqa: E402
 from ui_messages import set_request_locale, ui_msg  # noqa: E402
 from providers import provider_status  # noqa: E402
@@ -128,6 +129,9 @@ AUTH_PUBLIC_PREFIXES = (
     "/api/config",
     "/api/auth/",
     "/api/saas/register",
+    "/api/saas/password/forgot",
+    "/api/saas/password/reset",
+    "/api/saas/email/verify",
     "/api/saas/login",
     "/api/social/callback/",  # provider redirect: no Bearer; identity comes from the one-time `state`
     "/api/media/",  # <img>/<video>/<audio> cannot send Bearer
@@ -1632,6 +1636,30 @@ def saas_orgs() -> JSONResponse:
 async def saas_create_org(request: Request) -> JSONResponse:
     _saas_guard()
     return _auth_json(*tenancy.create_org(_saas_user(), await _json_body(request)))
+
+
+@app.post("/api/saas/password/forgot")
+async def saas_password_forgot(request: Request) -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*account_security.request_password_reset(await _json_body(request)))
+
+
+@app.post("/api/saas/password/reset")
+async def saas_password_reset(request: Request) -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*account_security.reset_password(await _json_body(request)))
+
+
+@app.post("/api/saas/email/send-verification")
+async def saas_send_verification(request: Request) -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*account_security.request_verification(_saas_user()))
+
+
+@app.post("/api/saas/email/verify")
+async def saas_email_verify(request: Request) -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*account_security.verify_email(await _json_body(request)))
 
 
 @app.post("/api/saas/orgs/switch")

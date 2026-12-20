@@ -151,6 +151,28 @@ class MemoryStore:
             self.users[u["id"]] = u
             return dict(u)
 
+    # --- one-time account tokens (password reset / email verification) + verified flag
+    def put_account_token(self, token_hash: str, uid: str, purpose: str, expires: int) -> None:
+        with self._lock:
+            self.account_tokens = getattr(self, "account_tokens", {})
+            self.account_tokens[token_hash] = {"user_id": uid, "purpose": purpose, "expires": expires}
+
+    def consume_account_token(self, token_hash: str, purpose: str) -> str | None:
+        with self._lock:
+            t = getattr(self, "account_tokens", {}).get(token_hash)
+            if not t or t["purpose"] != purpose or t["expires"] < int(time.time()):
+                return None
+            del self.account_tokens[token_hash]
+            return t["user_id"]
+
+    def set_email_verified(self, uid: str) -> None:
+        with self._lock:
+            self.verified = getattr(self, "verified", set())
+            self.verified.add(uid)
+
+    def is_email_verified(self, uid: str) -> bool:
+        return uid in getattr(self, "verified", set())
+
     def register_account(self, email: str, pw_hash: str, name: str, org_name: str):
         """Create user + workspace + owner membership as one unit. Returns (user, org) or None if email taken."""
         with self._lock:
@@ -267,6 +289,15 @@ CREATE TABLE IF NOT EXISTS saas_login_failures (
     n INTEGER NOT NULL,
     first_ts DOUBLE PRECISION NOT NULL
 );
+CREATE TABLE IF NOT EXISTS saas_account_tokens (
+    token_hash TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES saas_users(id) ON DELETE CASCADE,
+    purpose TEXT NOT NULL CHECK (purpose IN ('reset','verify')),
+    expires BIGINT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS saas_verified_emails (
+    user_id TEXT PRIMARY KEY REFERENCES saas_users(id) ON DELETE CASCADE
+);
 CREATE TABLE IF NOT EXISTS saas_invites (
     token_hash TEXT PRIMARY KEY,
     org_id TEXT NOT NULL REFERENCES saas_orgs(id) ON DELETE CASCADE,
@@ -320,6 +351,26 @@ class PgStore:
             cur.execute("INSERT INTO saas_orgs (id,name) VALUES (%s,%s)", (oid, org_name))
             cur.execute("INSERT INTO saas_members (org_id,user_id,role) VALUES (%s,%s,'owner')", (oid, uid))
         return self.get_user(uid), {"id": oid, "name": org_name}
+
+    # --- one-time account tokens (password reset / email verification) + verified flag
+    def put_account_token(self, token_hash: str, uid: str, purpose: str, expires: int) -> None:
+        self._exec(
+            "INSERT INTO saas_account_tokens (token_hash,user_id,purpose,expires) VALUES (%s,%s,%s,%s)",
+            (token_hash, uid, purpose, expires),
+        )
+
+    def consume_account_token(self, token_hash: str, purpose: str) -> str | None:
+        row = self._one(
+            "DELETE FROM saas_account_tokens WHERE token_hash=%s AND purpose=%s AND expires >= %s RETURNING user_id",
+            (token_hash, purpose, int(time.time())), ["user_id"],
+        )
+        return row["user_id"] if row else None
+
+    def set_email_verified(self, uid: str) -> None:
+        self._exec("INSERT INTO saas_verified_emails (user_id) VALUES (%s) ON CONFLICT DO NOTHING", (uid,))
+
+    def is_email_verified(self, uid: str) -> bool:
+        return bool(self._one("SELECT user_id FROM saas_verified_emails WHERE user_id=%s", (uid,), ["user_id"]))
 
     # --- login failures (shared across workers/replicas)
     def failures(self, email: str) -> tuple[int, float]:

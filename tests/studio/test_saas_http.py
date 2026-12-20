@@ -21,7 +21,20 @@ def env(tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
     from store import ProjectStore
 
-    tenancy.set_store(tenancy.MemoryStore())
+    import os
+
+    url = os.environ.get("TEST_DATABASE_URL")
+    if url:  # run the same HTTP suite on a real Postgres
+        monkeypatch.setenv("DATABASE_URL", url)
+        import pg_backend
+
+        pg_backend.init_schema()
+        store = tenancy.PgStore()
+        with store._pg.connection() as conn, conn.cursor() as cur:
+            cur.execute("TRUNCATE saas_account_tokens, saas_verified_emails, saas_login_failures, saas_invites, saas_members, saas_orgs, saas_users CASCADE")
+        tenancy.set_store(store)
+    else:
+        tenancy.set_store(tenancy.MemoryStore())
     monkeypatch.setattr(appmod, "PROJECTS_ROOT", tmp_path)
     monkeypatch.setattr(appmod, "STORE", ProjectStore(tmp_path))
     return TestClient(appmod.app)
@@ -106,3 +119,34 @@ def test_usage_is_filtered_per_tenant(env, tmp_path):
     rb = c.get("/api/settings/usage", headers=b).text
     assert "bob-model" in rb and "alice-model" not in rb
     assert "alice-model" not in c.get("/api/settings/usage").text  # anonymous sees nothing
+
+
+def test_password_reset_and_email_verification(env):
+    import account_security
+
+    c = env
+    sent = []
+    account_security.set_mailer(sent.append)
+    try:
+        a = _signup(c, "alice@a.test")
+        old = a["Authorization"]
+        # unknown email: same 200, nothing sent (no account enumeration)
+        assert c.post("/api/saas/password/forgot", json={"email": "ghost@x.test"}).status_code == 200 and not sent
+        assert c.post("/api/saas/password/forgot", json={"email": "alice@a.test"}).status_code == 200
+        tok = sent[-1]["token"]
+        assert sent[-1]["template"] == "password_reset" and sent[-1]["to"] == "alice@a.test"
+        assert c.post("/api/saas/password/reset", json={"token": tok, "newPassword": "short"}).status_code == 400
+        assert c.post("/api/saas/password/reset", json={"token": tok, "newPassword": "brand-new-password-1"}).status_code == 200
+        assert c.post("/api/saas/password/reset", json={"token": tok, "newPassword": "another-password-2"}).status_code == 400  # single use
+        assert c.get("/api/saas/orgs", headers={"Authorization": old}).status_code == 401  # old sessions revoked
+        assert c.post("/api/saas/login", json={"email": "alice@a.test", "password": "brand-new-password-1"}).status_code == 200
+
+        h = {"Authorization": "Bearer " + c.post("/api/saas/login", json={"email": "alice@a.test", "password": "brand-new-password-1"}).json()["data"]["token"]}
+        assert c.post("/api/saas/email/send-verification", headers=h).json()["data"]["verified"] is False
+        vtok = sent[-1]["token"]
+        assert sent[-1]["template"] == "verify_email"
+        assert c.post("/api/saas/email/verify", json={"token": "nope"}).status_code == 400
+        assert c.post("/api/saas/email/verify", json={"token": vtok}).status_code == 200
+        assert c.post("/api/saas/email/send-verification", headers=h).json()["data"]["verified"] is True
+    finally:
+        account_security.set_mailer(None)
