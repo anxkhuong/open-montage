@@ -9,7 +9,7 @@ Branch `saas/security-compliance`. No paid APIs, no push/PR.
 | Móc vào kho khóa (giải mã khi đọc, mã hóa khi ghi disk + Postgres) | `settings_store.py` (5 dòng, đánh dấu `security-compliance`) |
 | Rate limit cửa sổ trượt, luật trong config | `rate_limit.py`, `config/security.yaml` |
 | CSRF (kiểm Origin/Referer khi có cookie), CORS không cho `*` + credentials, security headers | `security_middleware.py` |
-| Xuất dữ liệu (ZIP: project, media, credits; KHÔNG có giá trị khóa) và xóa dữ liệu (project, media, `.users/<uid>`, KV Postgres), audit log băm uid | `privacy_data.py`, `privacy_routes.py` |
+| Xuất dữ liệu (ZIP: project, media, credits; KHÔNG có giá trị khóa) và xóa dữ liệu theo kiểu XÓA MỀM (ẩn ngay, thu hồi phiên, xóa vĩnh viễn sau `privacy.retentionDays`=30 ngày; đăng nhập lại hoặc admin khôi phục trong thời hạn đó; `purge_due` chạy lúc khởi động và qua `/api/admin/privacy/purge`), audit log băm uid | `privacy_data.py`, `privacy_routes.py` |
 | Điều khoản / quyền riêng tư zh/en/vi (`GET /api/legal/{terms,privacy}?locale=`) | `config/locales/security.{zh,en,vi}.json` |
 | UI: trang pháp lý + panel xuất/xóa | `src/components/platform/PrivacyData.jsx` |
 | Test | `tests/studio/test_security_compliance.py` (20 test, gồm xóa dữ liệu cô lập giữa 2 user) |

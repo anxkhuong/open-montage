@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import time
 import json
 import sys
 import zipfile
@@ -243,8 +244,22 @@ def test_export_and_delete_user_data(client):
     assert store.load(a1) is not None
 
     r = c.post("/api/privacy/delete", headers={"x-test-user": "alice"}, json={"confirm": "DELETE"})
-    assert r.status_code == 200 and r.json()["deleted"]["projects"] == 2
+    assert r.status_code == 200 and len(r.json()["softDeleted"]["projects"]) == 2
 
+    # soft delete: hidden but still on disk and restorable
+    assert store.load(a1)["project"]["deletedAt"]
+    assert (tmp / ".users" / "alice").exists()
+    assert (tmp / ".studio_deletions.json").exists()
+    import privacy_data
+
+    assert privacy_data.restore_user_data(store, tmp, "alice") is True
+    assert not store.load(a1)["project"].get("deletedAt") and not store.load(a1)["project"].get("hidden")
+    assert privacy_data.restore_user_data(store, tmp, "alice") is False
+
+    # after the retention window the purge is irreversible
+    c.post("/api/privacy/delete", headers={"x-test-user": "alice"}, json={"confirm": "DELETE"})
+    assert privacy_data.purge_due(store, tmp) == []  # window not over yet
+    assert len(privacy_data.purge_due(store, tmp, now=time.time() + 31 * 86400)) == 1
     assert store.load(a1) is None and store.load(a2) is None
     assert not (tmp / a1).exists()
     assert not (tmp / ".users" / "alice").exists()
@@ -254,4 +269,4 @@ def test_export_and_delete_user_data(client):
     assert (tmp / ".users" / "bob" / "secrets.json").exists()
     # audit written without raw uid
     audit = (tmp / ".studio_privacy_audit.jsonl").read_text()
-    assert "user_data_deleted" in audit and "alice" not in audit
+    assert "user_data_soft_deleted" in audit and "user_data_purged" in audit and "alice" not in audit

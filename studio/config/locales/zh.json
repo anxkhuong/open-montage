@@ -1713,5 +1713,13 @@
   "ui_privacy_description": "导出或删除你的账号数据，并查看隐私政策与服务条款。",
   "ui_privacy_tab_account": "我的数据",
   "ui_privacy_tab_policy": "隐私政策",
-  "ui_privacy_tab_terms": "服务条款"
+  "ui_privacy_tab_terms": "服务条款",
+  "ui_admin_tab_privacy": "待删除账号",
+  "ui_admin_privacy_requested": "申请时间",
+  "ui_admin_privacy_purge_after": "永久删除时间",
+  "ui_admin_privacy_restore": "恢复",
+  "ui_admin_privacy_purge": "立即永久删除",
+  "ui_admin_privacy_purge_due": "清理已到期项",
+  "ui_admin_privacy_confirm": "此操作不可恢复，确定吗？",
+  "ui_admin_privacy_projects": "{n} 个项目"
 }

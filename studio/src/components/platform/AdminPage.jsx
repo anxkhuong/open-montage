@@ -5,7 +5,7 @@ import { PageShell } from "./PageShell";
 import { toast } from "../../lib/toast";
 import { tr, useLocale } from "../../lib/i18n";
 
-const TABS = ["users", "jobs", "audit"];
+const TABS = ["users", "jobs", "audit", "privacy"];
 
 /** Platform admin console (backend: /api/admin/*, server/admin_console.py). Admin-only; every call is re-checked server-side. */
 export function AdminPage() {
@@ -52,7 +52,7 @@ export function AdminPage() {
             className={`rounded-lg px-3 py-1.5 text-sm ${tab === id ? "nav-active text-white" : "text-white/70 hover:bg-white/[.04]"}`}
             onClick={() => { setTab(id); setError(""); }}
           >
-            {tr(id === "users" ? "admin_users" : id === "jobs" ? "admin_failed_jobs" : "admin_audit")}
+            {tr({ users: "admin_users", jobs: "admin_failed_jobs", audit: "admin_audit", privacy: "ui_admin_tab_privacy" }[id])}
           </button>
         ))}
       </div>
@@ -60,6 +60,7 @@ export function AdminPage() {
       {tab === "users" ? <UsersTab plans={overview?.plans || []} fail={fail} /> : null}
       {tab === "jobs" ? <JobsTab fail={fail} /> : null}
       {tab === "audit" ? <AuditTab fail={fail} /> : null}
+      {tab === "privacy" ? <PrivacyTab fail={fail} /> : null}
     </PageShell>
   );
 }
@@ -223,5 +224,46 @@ function AuditTab({ fail }) {
         ))}
       </tbody>
     </table>
+  );
+}
+
+function PrivacyTab({ fail }) {
+  const [rows, reload] = useList("/api/admin/privacy/pending", "pending", fail);
+  const act = async (path, confirm) => {
+    if (confirm && !window.confirm(tr("ui_admin_privacy_confirm"))) return;
+    try {
+      await post(path);
+      toast.info(tr("ui_admin_done"));
+      await reload();
+    } catch (e) {
+      fail(e);
+    }
+  };
+  const when = (ts) => (ts ? new Date(ts * 1000).toLocaleString() : "");
+  if (rows === null) return <Loading />;
+  return (
+    <div>
+      <button type="button" className="mb-3 rounded-lg border border-white/10 px-3 py-1.5 text-sm" onClick={() => void act("/api/admin/privacy/purge", true)}>
+        {tr("ui_admin_privacy_purge_due")}
+      </button>
+      {!rows.length ? <p className="text-sm text-[var(--muted)]">{tr("ui_admin_empty")}</p> : (
+        <table className="w-full text-left text-sm">
+          <thead><tr className="text-[var(--muted)]"><th className="py-1">ID</th><th>{tr("ui_admin_privacy_requested")}</th><th>{tr("ui_admin_privacy_purge_after")}</th><th /></tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.uid} className="border-t border-white/10">
+                <td className="py-1.5 font-mono text-xs">{r.uid} · {tr("ui_admin_privacy_projects", { n: r.projects })}</td>
+                <td>{when(r.requestedAt)}</td>
+                <td>{when(r.purgeAfter)}</td>
+                <td className="space-x-2 text-right">
+                  <button type="button" className="rounded border border-white/10 px-2 py-0.5" onClick={() => void act(`/api/admin/privacy/${encodeURIComponent(r.uid)}/restore`)}>{tr("ui_admin_privacy_restore")}</button>
+                  <button type="button" className="rounded border border-red-500/40 px-2 py-0.5 text-red-300" onClick={() => void act(`/api/admin/privacy/purge?uid=${encodeURIComponent(r.uid)}`, true)}>{tr("ui_admin_privacy_purge")}</button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
   );
 }

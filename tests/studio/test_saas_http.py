@@ -199,3 +199,39 @@ def test_legal_pages_are_public_and_localized(env):
     for loc in ("zh", "en", "vi"):
         r = env.get(f"/api/legal/privacy?locale={loc}")
         assert r.status_code == 200 and r.json()["sections"] and r.json()["ui"]["privacy_export"]
+
+
+def test_soft_delete_hides_revokes_and_login_restores(env, monkeypatch):
+    c = env
+    import app as appmod
+
+    a = _signup(c, "alice@a.test")
+    r = c.post("/api/projects", json={"title": "mine", "brief": "x"}, headers=a)
+    pid = r.json().get("id") or r.json().get("project", {}).get("id")
+    assert c.post("/api/privacy/delete", json={"confirm": "DELETE"}, headers=a).status_code == 200
+    # session revoked, project hidden and answers 404 even for its owner after re-login (still pending)
+    assert c.get("/api/auth/me", headers=a).status_code == 401
+    assert appmod.STORE.load(pid)["project"]["deletedAt"]
+    # signing in again cancels the deletion
+    r = c.post("/api/saas/login", json={"email": "alice@a.test", "password": "correct-horse-battery"})
+    assert r.status_code == 200, r.text
+    h = {"Authorization": f"Bearer {r.json()['data']['token']}"}
+    assert c.get(f"/api/projects/{pid}", headers=h).status_code == 200
+    assert not appmod.STORE.load(pid)["project"].get("deletedAt")
+
+
+def test_admin_can_restore_and_purge_pending_deletions(env, monkeypatch):
+    c = env
+    root = _signup(c, "root@a.test")
+    monkeypatch.setenv("STUDIO_PLATFORM_ADMINS", "root@a.test")
+    bob = _signup(c, "bob@b.test")
+    uid = c.get("/api/auth/me", headers=bob).json()["data"]["id"]
+    c.post("/api/privacy/delete", json={"confirm": "DELETE"}, headers=bob)
+    assert c.get("/api/admin/privacy/pending", headers=_signup(c, "carol@c.test")).status_code == 403
+    pend = c.get("/api/admin/privacy/pending", headers=root).json()["pending"]
+    assert [p["uid"] for p in pend] == [uid]
+    assert c.post(f"/api/admin/privacy/{uid}/restore", headers=root).json()["restored"] is True
+    c.post("/api/saas/login", json={"email": "bob@b.test", "password": "correct-horse-battery"})
+    c.post("/api/privacy/delete", json={"confirm": "DELETE"}, headers={"Authorization": "Bearer " + c.post("/api/saas/login", json={"email": "bob@b.test", "password": "correct-horse-battery"}).json()["data"]["token"]})
+    assert c.post(f"/api/admin/privacy/purge?uid={uid}", headers=root).json()["purged"] == 1
+    assert c.get("/api/admin/privacy/pending", headers=root).json()["pending"] == []

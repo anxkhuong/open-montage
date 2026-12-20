@@ -347,7 +347,7 @@ class AuthContextMiddleware(BaseHTTPMiddleware):
 
 app.add_middleware(AuthContextMiddleware)
 install_security(app, allowed_origins=CORS_ORIGINS)  # security-compliance: rate limit/CSRF/headers
-app.include_router(build_privacy_router(STORE, PROJECTS_ROOT))
+app.include_router(build_privacy_router(lambda: STORE, lambda: PROJECTS_ROOT))
 
 
 @app.middleware("http")
@@ -1230,6 +1230,49 @@ def platform_prompts_delete(prompt_id: str) -> dict[str, Any]:
 app.include_router(prompt_library.router)
 app.include_router(growth.router)
 app.include_router(admin_routes.router)  # admin-console (platform admins only)
+
+
+# ---- soft-deleted accounts: restore on sign-in, admin list/restore/purge, purge when the window ends
+import privacy_data  # noqa: E402
+
+tenancy.LOGIN_HOOKS.append(lambda uid: privacy_data.restore_user_data(STORE, PROJECTS_ROOT, uid))
+
+
+def _admin_only() -> None:
+    import admin_console
+
+    if not admin_console.is_admin(get_current_user()):
+        raise _http_error(403, "platform admin only")
+
+
+@app.get("/api/admin/privacy/pending")
+def admin_privacy_pending() -> dict[str, Any]:
+    _admin_only()
+    reg = privacy_data.pending_deletions(PROJECTS_ROOT)
+    return {"ok": True, "pending": [
+        {"uid": u, "requestedAt": e.get("requestedAt"), "purgeAfter": e.get("purgeAfter"), "projects": len(e.get("projects", []))}
+        for u, e in reg.items()]}
+
+
+@app.post("/api/admin/privacy/{uid}/restore")
+def admin_privacy_restore(uid: str) -> dict[str, Any]:
+    _admin_only()
+    return {"ok": True, "restored": privacy_data.restore_user_data(STORE, PROJECTS_ROOT, uid)}
+
+
+@app.post("/api/admin/privacy/purge")
+def admin_privacy_purge(uid: str = Query("")) -> dict[str, Any]:
+    """Erase for good: every deletion past its window, or one user right now (?uid=)."""
+    _admin_only()
+    return {"ok": True, "purged": len(privacy_data.purge_due(STORE, PROJECTS_ROOT, uid=uid or None))}
+
+
+@app.on_event("startup")
+def _purge_expired_deletions() -> None:
+    try:
+        privacy_data.purge_due(STORE, PROJECTS_ROOT)
+    except Exception:  # noqa: BLE001
+        pass
 if getattr(ops_health, "router", None) is not None:
     app.include_router(ops_health.router)
 
@@ -2259,7 +2302,7 @@ def _assert_can_create_project() -> None:
 
 def _assert_project_access(project_id: str, *, write: bool = False) -> dict[str, Any]:
     state = STORE.load(project_id)
-    if not state:
+    if not state or (state.get("project") or {}).get("deletedAt"):  # soft-deleted == gone
         raise _http_error(404, "project not found")
     uid = current_user_id()
     owner = str((state.get("project") or {}).get("ownerId") or "").strip()
@@ -2829,6 +2872,9 @@ def saas_media_token(projectId: str = Query("")) -> JSONResponse:
 def media_file(project_id: str, media_path: str, request: Request) -> FileResponse:
     name = unquote(project_id)
     rel = unquote(media_path)
+    _st = STORE.load(name)
+    if _st and (_st.get("project") or {}).get("deletedAt"):
+        raise _http_error(404, "file not found")
     private = _assert_media_access(name, request.query_params.get("mt"))
     if ".." in Path(rel).parts:
         raise _http_error(400, "invalid path")

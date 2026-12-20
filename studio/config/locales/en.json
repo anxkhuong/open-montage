@@ -1713,5 +1713,13 @@
   "ui_privacy_description": "Export or delete your account data, and read the privacy policy and terms of service.",
   "ui_privacy_tab_account": "My data",
   "ui_privacy_tab_policy": "Privacy policy",
-  "ui_privacy_tab_terms": "Terms of service"
+  "ui_privacy_tab_terms": "Terms of service",
+  "ui_admin_tab_privacy": "Pending deletions",
+  "ui_admin_privacy_requested": "Requested",
+  "ui_admin_privacy_purge_after": "Erased on",
+  "ui_admin_privacy_restore": "Restore",
+  "ui_admin_privacy_purge": "Erase now",
+  "ui_admin_privacy_purge_due": "Erase expired",
+  "ui_admin_privacy_confirm": "This cannot be undone. Continue?",
+  "ui_admin_privacy_projects": "{n} projects"
 }

@@ -25,4 +25,7 @@ privacy:
   # Typed by the user to confirm account data deletion.
   deleteConfirmToken: DELETE
   auditFile: .studio_privacy_audit.jsonl
+  # Soft delete: data is hidden at once and erased for good after this many days (sign in again to cancel).
+  retentionDays: 30
+  deletionRegistry: .studio_deletions.json
   exportMaxProjects: 500

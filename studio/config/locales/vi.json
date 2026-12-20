@@ -1713,5 +1713,13 @@
   "ui_privacy_description": "Xuất hoặc xóa dữ liệu tài khoản của bạn, và xem chính sách quyền riêng tư cùng điều khoản dịch vụ.",
   "ui_privacy_tab_account": "Dữ liệu của tôi",
   "ui_privacy_tab_policy": "Chính sách quyền riêng tư",
-  "ui_privacy_tab_terms": "Điều khoản dịch vụ"
+  "ui_privacy_tab_terms": "Điều khoản dịch vụ",
+  "ui_admin_tab_privacy": "Chờ xóa",
+  "ui_admin_privacy_requested": "Yêu cầu lúc",
+  "ui_admin_privacy_purge_after": "Xóa vĩnh viễn lúc",
+  "ui_admin_privacy_restore": "Khôi phục",
+  "ui_admin_privacy_purge": "Xóa vĩnh viễn ngay",
+  "ui_admin_privacy_purge_due": "Dọn mục đã hết hạn",
+  "ui_admin_privacy_confirm": "Không thể hoàn tác. Tiếp tục?",
+  "ui_admin_privacy_projects": "{n} dự án"
 }

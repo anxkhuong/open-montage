@@ -603,6 +603,9 @@ def register(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
     return 201, {"ok": True, "data": _session(store, user, org["id"]), "msg": "ok"}
 
 
+LOGIN_HOOKS: list = []
+
+
 def login(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
     store = get_store()
     email = _norm_email(body.get("email"))
@@ -630,6 +633,11 @@ def login(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
     orgs = store.list_user_orgs(user["id"])
     if not orgs:
         return _err(403, "account has no workspace")
+    for hook in LOGIN_HOOKS:  # e.g. cancel a pending soft deletion (app.py registers it)
+        try:
+            hook(user["id"])
+        except Exception:
+            pass
     return 200, {"ok": True, "data": _session(store, user, orgs[0]["id"]), "msg": "ok"}
 
 
