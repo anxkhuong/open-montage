@@ -1,0 +1,14 @@
+{
+  "job_state_queued": "Đang chờ",
+  "job_state_running": "Đang chạy",
+  "job_state_succeeded": "Hoàn tất",
+  "job_state_dead": "Thất bại (ngừng thử lại)",
+  "job_state_cancelled": "Đã hủy",
+  "job_cancel": "Hủy tác vụ",
+  "job_cancel_requested": "Đang hủy… bước hiện tại sẽ sớm dừng",
+  "job_retry_dead": "Thử lại tác vụ lỗi",
+  "job_deduplicated": "Tác vụ này đã có trong hàng đợi hoặc đã xong — dùng lại",
+  "job_tenant_queue_full": "Không gian làm việc của bạn có quá nhiều tác vụ đang chờ. Vui lòng đợi bớt.",
+  "job_attempts": "Lần thử {n}/{max}",
+  "job_dead_letter_title": "Tác vụ lỗi"
+}

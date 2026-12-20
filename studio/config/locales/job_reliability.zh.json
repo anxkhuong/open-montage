@@ -1,0 +1,14 @@
+{
+  "job_state_queued": "排队中",
+  "job_state_running": "进行中",
+  "job_state_succeeded": "已完成",
+  "job_state_dead": "已失败（不再重试）",
+  "job_state_cancelled": "已取消",
+  "job_cancel": "取消任务",
+  "job_cancel_requested": "正在取消…当前步骤即将停止",
+  "job_retry_dead": "重试失败任务",
+  "job_deduplicated": "该任务已在队列中或已完成，直接复用",
+  "job_tenant_queue_full": "你的工作区排队任务过多，请等待部分任务完成。",
+  "job_attempts": "第 {n} 次尝试（共 {max} 次）",
+  "job_dead_letter_title": "失败任务"
+}

@@ -127,6 +127,15 @@ defaults:
   # API stills (NVIDIA / Seedream) run beside video. ComfyUI stills stay on the GPU slots.
   # Override with STUDIO_IMAGE_WORKERS. 0 disables. Cap 4.
   imageJobWorkers: 2
+  # Job reliability (studio/server/job_reliability.py): retry/backoff, dead-letter, per-tenant caps.
+  jobReliability:
+    maxAttempts: 3
+    backoffBaseSec: 5
+    backoffMaxSec: 300
+    leaseSec: 120
+    idempotencyTtlSec: 86400
+    tenantMaxConcurrent: 2
+    tenantMaxQueued: 50
   # Multi-process uvicorn (entrypoint UVICORN_WORKERS). Store uses fcntl locks.
   uvicornWorkers: 2
   maxCharacters: 24
