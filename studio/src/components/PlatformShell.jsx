@@ -243,6 +243,13 @@ export function PlatformShell({
               >
                 {t("shell_locale_en")}
               </button>
+              <button
+                type="button"
+                className={`flex-1 rounded-md px-2 py-1 ${locale === "vi" ? "bg-white/10 text-white" : "text-white/45"}`}
+                onClick={() => setLocale("vi")}
+              >
+                {t("shell_locale_vi")}
+              </button>
             </div>
           ) : null}
         </div>

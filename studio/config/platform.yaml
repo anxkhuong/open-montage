@@ -44,6 +44,7 @@ i18n:
   locales:
     - zh
     - en
+    - vi
 
 pinterest:
   # Live pidget users (public pins). Seed catalog fills the wall when TLS is blocked.
