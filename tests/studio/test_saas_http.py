@@ -235,3 +235,22 @@ def test_admin_can_restore_and_purge_pending_deletions(env, monkeypatch):
     c.post("/api/privacy/delete", json={"confirm": "DELETE"}, headers={"Authorization": "Bearer " + c.post("/api/saas/login", json={"email": "bob@b.test", "password": "correct-horse-battery"}).json()["data"]["token"]})
     assert c.post(f"/api/admin/privacy/purge?uid={uid}", headers=root).json()["purged"] == 1
     assert c.get("/api/admin/privacy/pending", headers=root).json()["pending"] == []
+
+
+def test_social_routes_are_per_user_and_validate_ownership(env):
+    c = env
+    a, b = _signup(c, "alice@a.test"), _signup(c, "bob@b.test")
+    assert c.get("/api/social/accounts").status_code == 401
+    r = c.get("/api/social/accounts", headers=a)
+    assert r.status_code == 200 and r.json()["data"]["accounts"] == [] and r.json()["data"]["canConnect"] is True
+    assert c.get("/api/social/connections", headers=a).status_code == 200  # old path kept
+    # publishing to an account that is not yours looks exactly like a missing one
+    r = c.post("/api/social/publish", json={"accountIds": ["nope"], "projectId": "", "videoPath": "x.mp4"}, headers=b)
+    assert r.status_code == 404 and r.json()["error"] == "account_not_found"
+    assert c.post("/api/social/publish", json={"accountIds": []}, headers=b).status_code == 400
+    assert c.get("/api/social/jobs", headers=b).json()["data"]["jobs"] == []
+    assert c.get("/api/social/notifications", headers=b).json()["data"]["unread"] == 0
+    assert c.post("/api/social/notifications/read", headers=b).status_code == 200
+    assert c.post("/api/social/jobs/zzz/retry", headers=b).status_code == 404
+    assert c.delete("/api/social/accounts/zzz", headers=b).status_code == 404
+    assert c.patch("/api/social/accounts/zzz", json={"autoPublish": True}, headers=b).status_code == 404

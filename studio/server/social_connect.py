@@ -1,7 +1,9 @@
 """Social account connections (TikTok / YouTube) via OAuth 2.0 + PKCE — workstream 9.
 
-* Connections are per tenant (organization) + provider; only owner/admin may connect or
-  disconnect, every member may see the (token-free) status.
+* Every user links THEIR OWN accounts (any number per provider, e.g. several TikTok channels);
+  an account belongs to one user inside one workspace and is invisible to everyone else,
+  workspace owners included. Videos are published only to accounts of the user who asks (or owns
+  the project), and every failure is reported back to that same user (see ``social_publish``).
 * ``state`` is a random single-use value kept server-side with the PKCE verifier, the
   tenant and the user; the callback trusts nothing but that record.
 * Access/refresh tokens are encrypted at rest (``token_vault``, bound to
@@ -25,19 +27,19 @@ import os
 import secrets
 import threading
 import time
-import urllib.error
 import urllib.parse
-import urllib.request
-from abc import ABC, abstractmethod
+import uuid
 from typing import Any
 
+import social_providers
 import token_vault
+from social_providers import PublishError, Transport, UrllibTransport  # noqa: F401  (re-exported)
 
 log = logging.getLogger("studio.social")
 
 STATE_TTL_SECONDS = 600
 REFRESH_SKEW_SECONDS = 60
-MANAGE_ROLES = {"owner", "admin"}
+CONNECT_ROLES = {"owner", "admin", "member"}  # viewers are read-only
 
 # --------------------------------------------------------------------------- providers
 
@@ -75,35 +77,6 @@ def is_configured(provider: str) -> bool:
 
 # --------------------------------------------------------------------------- transport
 
-
-class Transport(ABC):
-    @abstractmethod
-    def post_form(self, url: str, data: dict[str, str]) -> tuple[int, dict[str, Any]]:
-        """POST application/x-www-form-urlencoded; return (http_status, parsed_json_or_{})."""
-
-
-class UrllibTransport(Transport):
-    def post_form(self, url: str, data: dict[str, str]) -> tuple[int, dict[str, Any]]:
-        req = urllib.request.Request(
-            url,
-            data=urllib.parse.urlencode(data).encode(),
-            headers={"Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"},
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=15) as resp:
-                status, raw = resp.status, resp.read()
-        except urllib.error.HTTPError as exc:
-            status, raw = exc.code, exc.read()
-        except Exception:
-            return 0, {}
-        try:
-            body = json.loads(raw.decode("utf-8") or "{}")
-        except Exception:
-            body = {}
-        return status, body if isinstance(body, dict) else {}
-
-
 _transport: Transport = UrllibTransport()
 
 
@@ -112,31 +85,46 @@ def set_transport(t: Transport | None) -> None:
     _transport = t or UrllibTransport()
 
 
+def get_transport() -> Transport:
+    return _transport
+
+
 # --------------------------------------------------------------------------- stores
+
+_COLS = ["id", "tenant_id", "user_id", "provider", "account_id", "account_name", "avatar_url", "scope",
+         "access_enc", "refresh_enc", "expires_at", "status", "connected_at", "auto_publish", "defaults"]
 
 
 class MemoryStore:
     def __init__(self) -> None:
         self._lock = threading.RLock()
-        self.conns: dict[tuple[str, str], dict[str, Any]] = {}
+        self.conns: dict[str, dict[str, Any]] = {}
         self.states: dict[str, dict[str, Any]] = {}
 
     def put_conn(self, rec: dict[str, Any]) -> None:
         with self._lock:
-            self.conns[(rec["tenant_id"], rec["provider"])] = dict(rec)
+            self.conns[rec["id"]] = dict(rec)
 
-    def get_conn(self, tenant_id: str, provider: str) -> dict[str, Any] | None:
+    def get_conn(self, conn_id: str) -> dict[str, Any] | None:
         with self._lock:
-            r = self.conns.get((tenant_id, provider))
+            r = self.conns.get(conn_id)
             return dict(r) if r else None
 
-    def del_conn(self, tenant_id: str, provider: str) -> None:
+    def find_conn(self, tenant_id: str, user_id: str, provider: str, account_id: str) -> dict[str, Any] | None:
         with self._lock:
-            self.conns.pop((tenant_id, provider), None)
+            for r in self.conns.values():
+                if (r["tenant_id"], r["user_id"], r["provider"], r["account_id"]) == (tenant_id, user_id, provider, account_id):
+                    return dict(r)
+        return None
 
-    def list_conns(self, tenant_id: str) -> list[dict[str, Any]]:
+    def del_conn(self, conn_id: str) -> None:
         with self._lock:
-            return [dict(r) for (t, _), r in self.conns.items() if t == tenant_id]
+            self.conns.pop(conn_id, None)
+
+    def list_conns(self, tenant_id: str, user_id: str) -> list[dict[str, Any]]:
+        with self._lock:
+            rows = [dict(r) for r in self.conns.values() if r["tenant_id"] == tenant_id and r["user_id"] == user_id]
+        return sorted(rows, key=lambda r: r["connected_at"])
 
     def put_state(self, state_hash: str, rec: dict[str, Any]) -> None:
         with self._lock:
@@ -151,31 +139,35 @@ class MemoryStore:
 
 
 SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS social_connections (
+CREATE TABLE IF NOT EXISTS social_accounts (
+    id TEXT PRIMARY KEY,
     tenant_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
     provider TEXT NOT NULL,
-    connected_by TEXT NOT NULL,
-    account_id TEXT NOT NULL DEFAULT '',
+    account_id TEXT NOT NULL,
+    account_name TEXT NOT NULL DEFAULT '',
+    avatar_url TEXT NOT NULL DEFAULT '',
     scope TEXT NOT NULL DEFAULT '',
     access_enc TEXT NOT NULL,
     refresh_enc TEXT NOT NULL DEFAULT '',
     expires_at BIGINT NOT NULL DEFAULT 0,
     status TEXT NOT NULL DEFAULT 'connected',
     connected_at BIGINT NOT NULL,
-    PRIMARY KEY (tenant_id, provider)
+    auto_publish BOOLEAN NOT NULL DEFAULT FALSE,
+    defaults TEXT NOT NULL DEFAULT '{}',
+    UNIQUE (tenant_id, user_id, provider, account_id)
 );
+CREATE INDEX IF NOT EXISTS social_accounts_user ON social_accounts (tenant_id, user_id);
 CREATE TABLE IF NOT EXISTS social_oauth_states (
     state_hash TEXT PRIMARY KEY,
     data TEXT NOT NULL,
     expires BIGINT NOT NULL
 );
 """
-_CONN_COLS = ["tenant_id", "provider", "connected_by", "account_id", "scope", "access_enc",
-              "refresh_enc", "expires_at", "status", "connected_at"]
 
 
 class PgStore:
-    """PostgreSQL store (via pg_backend). Not exercised by unit tests (no psycopg2 in CI image)."""
+    """PostgreSQL store (via pg_backend)."""
 
     def __init__(self) -> None:
         import pg_backend
@@ -193,27 +185,32 @@ class PgStore:
                 return cur.fetchall()
             return cur.rowcount
 
+    @staticmethod
+    def _row(row: Any) -> dict[str, Any] | None:
+        return dict(zip(_COLS, row)) if row else None
+
     def put_conn(self, rec: dict[str, Any]) -> None:
-        cols = ",".join(_CONN_COLS)
-        marks = ",".join(["%s"] * len(_CONN_COLS))
-        upd = ",".join(f"{c}=EXCLUDED.{c}" for c in _CONN_COLS[2:])
-        self._q(
-            f"INSERT INTO social_connections ({cols}) VALUES ({marks}) "
-            f"ON CONFLICT (tenant_id,provider) DO UPDATE SET {upd}",
-            tuple(rec[c] for c in _CONN_COLS),
-        )
+        cols = ",".join(_COLS)
+        marks = ",".join(["%s"] * len(_COLS))
+        upd = ",".join(f"{c}=EXCLUDED.{c}" for c in _COLS[1:])
+        self._q(f"INSERT INTO social_accounts ({cols}) VALUES ({marks}) ON CONFLICT (id) DO UPDATE SET {upd}",
+                tuple(rec[c] for c in _COLS))
 
-    def get_conn(self, tenant_id: str, provider: str) -> dict[str, Any] | None:
-        row = self._q(f"SELECT {','.join(_CONN_COLS)} FROM social_connections WHERE tenant_id=%s AND provider=%s",
-                      (tenant_id, provider), "one")
-        return dict(zip(_CONN_COLS, row)) if row else None
+    def get_conn(self, conn_id: str) -> dict[str, Any] | None:
+        return self._row(self._q(f"SELECT {','.join(_COLS)} FROM social_accounts WHERE id=%s", (conn_id,), "one"))
 
-    def del_conn(self, tenant_id: str, provider: str) -> None:
-        self._q("DELETE FROM social_connections WHERE tenant_id=%s AND provider=%s", (tenant_id, provider))
+    def find_conn(self, tenant_id: str, user_id: str, provider: str, account_id: str) -> dict[str, Any] | None:
+        return self._row(self._q(
+            f"SELECT {','.join(_COLS)} FROM social_accounts WHERE tenant_id=%s AND user_id=%s AND provider=%s AND account_id=%s",
+            (tenant_id, user_id, provider, account_id), "one"))
 
-    def list_conns(self, tenant_id: str) -> list[dict[str, Any]]:
-        rows = self._q(f"SELECT {','.join(_CONN_COLS)} FROM social_connections WHERE tenant_id=%s", (tenant_id,), "all")
-        return [dict(zip(_CONN_COLS, r)) for r in rows]
+    def del_conn(self, conn_id: str) -> None:
+        self._q("DELETE FROM social_accounts WHERE id=%s", (conn_id,))
+
+    def list_conns(self, tenant_id: str, user_id: str) -> list[dict[str, Any]]:
+        rows = self._q(f"SELECT {','.join(_COLS)} FROM social_accounts WHERE tenant_id=%s AND user_id=%s ORDER BY connected_at",
+                       (tenant_id, user_id), "all")
+        return [self._row(r) for r in rows]
 
     def put_state(self, state_hash: str, rec: dict[str, Any]) -> None:
         self._q("DELETE FROM social_oauth_states WHERE expires<%s", (int(time.time()),))
@@ -228,7 +225,7 @@ class PgStore:
 
 _store: Any = None
 _store_lock = threading.Lock()
-_refresh_locks: dict[tuple[str, str], threading.Lock] = {}
+_refresh_locks: dict[str, threading.Lock] = {}
 
 
 def get_store() -> Any:
@@ -257,8 +254,8 @@ def _err(status: int, code: str) -> tuple[int, dict[str, Any]]:
     return status, {"ok": False, "error": code}
 
 
-def _aad(tenant_id: str, provider: str, kind: str) -> str:
-    return f"{tenant_id}|{provider}|{kind}"
+def _aad(conn: dict[str, Any], kind: str) -> str:
+    return f"{conn['tenant_id']}|{conn['provider']}|{conn['id']}|{kind}"
 
 
 def _hash_state(state: str) -> str:
@@ -272,29 +269,35 @@ def _pkce_challenge(verifier: str, encoding: str) -> str:
     return base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
 
 
-def _can_manage(user: dict[str, Any]) -> bool:
-    return bool(user.get("saas") and user.get("tenantId") and user.get("role") in MANAGE_ROLES)
-
-
-def public_view(provider: str, conn: dict[str, Any] | None) -> dict[str, Any]:
-    """Whitelist of fields safe for the API. Never add token fields here."""
-    cfg = _providers().get(provider, {})
-    out = {
-        "provider": provider,
-        "label": cfg.get("label", provider),
-        "configured": is_configured(provider),
-        "connected": bool(conn),
-        "status": conn["status"] if conn else "disconnected",
-        "scope": conn["scope"] if conn else "",
-        "accountId": conn["account_id"] if conn else "",
-        "connectedAt": conn["connected_at"] if conn else 0,
-        "expiresAt": conn["expires_at"] if conn else 0,
-    }
-    return out
+def _can_connect(user: dict[str, Any]) -> bool:
+    return bool(user.get("saas") and user.get("tenantId") and user.get("role") in CONNECT_ROLES)
 
 
 def _tenant_of(user: dict[str, Any]) -> str:
     return str(user.get("tenantId") or "")
+
+
+def public_view(conn: dict[str, Any]) -> dict[str, Any]:
+    """Whitelist of fields safe for the API. Never add token fields here."""
+    cfg = _providers().get(conn["provider"], {})
+    try:
+        defaults = json.loads(conn.get("defaults") or "{}")
+    except Exception:
+        defaults = {}
+    return {
+        "id": conn["id"], "provider": conn["provider"], "label": cfg.get("label", conn["provider"]),
+        "accountId": conn["account_id"], "accountName": conn["account_name"], "avatarUrl": conn["avatar_url"],
+        "status": conn["status"], "scope": conn["scope"], "connectedAt": conn["connected_at"],
+        "autoPublish": bool(conn["auto_publish"]), "defaults": defaults,
+    }
+
+
+def own_conn(user: dict[str, Any], conn_id: str) -> dict[str, Any] | None:
+    """The connection only if it belongs to this user in this workspace (else None: same answer as 'missing')."""
+    conn = get_store().get_conn(conn_id)
+    if conn and conn["tenant_id"] == _tenant_of(user) and conn["user_id"] == str(user.get("id")):
+        return conn
+    return None
 
 
 # --------------------------------------------------------------------------- public API
@@ -304,9 +307,10 @@ def list_status(user: dict[str, Any]) -> tuple[int, dict[str, Any]]:
     tenant = _tenant_of(user)
     if not user.get("saas") or not tenant:
         return _err(401, "login required")
-    have = {c["provider"]: c for c in get_store().list_conns(tenant)}
-    data = [public_view(p, have.get(p)) for p in _providers()]
-    return 200, {"ok": True, "data": {"providers": data, "canManage": _can_manage(user)}}
+    accounts = [public_view(c) for c in get_store().list_conns(tenant, str(user["id"]))]
+    providers = [{"provider": p, "label": cfg.get("label", p), "configured": is_configured(p)}
+                 for p, cfg in _providers().items()]
+    return 200, {"ok": True, "data": {"providers": providers, "accounts": accounts, "canConnect": _can_connect(user)}}
 
 
 def start_authorize(user: dict[str, Any], provider: str) -> tuple[int, dict[str, Any]]:
@@ -315,7 +319,7 @@ def start_authorize(user: dict[str, Any], provider: str) -> tuple[int, dict[str,
     cfg = _providers().get(provider)
     if not cfg:
         return _err(404, "unknown_provider")
-    if not _can_manage(user):
+    if not _can_connect(user):
         return _err(403, "forbidden")
     if not is_configured(provider):
         return _err(503, "provider_not_configured")
@@ -350,24 +354,17 @@ def _token_request(provider: str, extra: dict[str, str]) -> dict[str, Any] | Non
     return body
 
 
-def _store_tokens(tenant: str, provider: str, user_id: str, body: dict[str, Any],
-                  previous: dict[str, Any] | None) -> None:
+def _save_tokens(conn: dict[str, Any], body: dict[str, Any]) -> dict[str, Any]:
+    """Encrypt + persist fresh tokens onto ``conn`` (keeps the old refresh token when none is returned)."""
     refresh = str(body.get("refresh_token") or "")
     if refresh:
-        refresh_enc = token_vault.encrypt(refresh, _aad(tenant, provider, "refresh"))
-    else:  # providers like Google omit it on refresh: keep the old one
-        refresh_enc = previous["refresh_enc"] if previous else ""
-    expires_in = int(body.get("expires_in") or 3600)
-    get_store().put_conn({
-        "tenant_id": tenant, "provider": provider, "connected_by": user_id,
-        "account_id": str(body.get("open_id") or (previous or {}).get("account_id") or ""),
-        "scope": str(body.get("scope") or (previous or {}).get("scope") or ""),
-        "access_enc": token_vault.encrypt(str(body["access_token"]), _aad(tenant, provider, "access")),
-        "refresh_enc": refresh_enc,
-        "expires_at": int(time.time()) + expires_in,
-        "status": "connected",
-        "connected_at": (previous or {}).get("connected_at") or int(time.time()),
-    })
+        conn["refresh_enc"] = token_vault.encrypt(refresh, _aad(conn, "refresh"))
+    conn["access_enc"] = token_vault.encrypt(str(body["access_token"]), _aad(conn, "access"))
+    conn["expires_at"] = int(time.time()) + int(body.get("expires_in") or 3600)
+    conn["scope"] = str(body.get("scope") or conn.get("scope") or "")
+    conn["status"] = "connected"
+    get_store().put_conn(conn)
+    return conn
 
 
 def handle_callback(provider: str, params: dict[str, str]) -> str:
@@ -380,11 +377,11 @@ def handle_callback(provider: str, params: dict[str, str]) -> str:
         return "denied"
     if not is_configured(provider):
         return "provider_not_configured"
-    # The initiator must still be an owner/admin of that tenant.
+    # The initiator must still be a (non read-only) member of that workspace.
     import tenancy
 
     member = tenancy.get_store().get_member(rec["tenant_id"], rec["user_id"])
-    if not member or member.get("role") not in MANAGE_ROLES:
+    if not member or member.get("role") not in CONNECT_ROLES:
         return "forbidden"
     _, _, redirect = _creds(provider)
     body = _token_request(provider, {
@@ -393,92 +390,112 @@ def handle_callback(provider: str, params: dict[str, str]) -> str:
     })
     if not body:
         return "token_exchange_failed"
-    _store_tokens(rec["tenant_id"], provider, rec["user_id"], body, get_store().get_conn(rec["tenant_id"], provider))
+    # Who did the user just link? (stable account id + display name)
+    client = social_providers.get_client(provider)
+    prof = {"account_id": str(body.get("open_id") or ""), "name": "", "avatar": ""}
+    if client:
+        try:
+            prof = client.profile(str(body["access_token"]), _transport)
+        except PublishError as exc:
+            return exc.code if exc.code == "no_youtube_channel" else "profile_failed"
+    if not prof.get("account_id"):
+        return "profile_failed"
+    store = get_store()
+    existing = store.find_conn(rec["tenant_id"], rec["user_id"], provider, prof["account_id"])  # re-linking updates, never duplicates
+    conn = existing or {
+        "id": uuid.uuid4().hex, "tenant_id": rec["tenant_id"], "user_id": rec["user_id"], "provider": provider,
+        "account_id": prof["account_id"], "connected_at": int(time.time()), "refresh_enc": "", "auto_publish": False,
+        "defaults": "{}",
+    }
+    conn["account_name"], conn["avatar_url"] = prof.get("name", ""), prof.get("avatar", "")
+    _save_tokens(conn, body)
     return "connected"
 
 
-def _refresh(tenant: str, provider: str, conn: dict[str, Any]) -> dict[str, Any] | None:
+def _refresh(conn: dict[str, Any]) -> dict[str, Any] | None:
     if not conn["refresh_enc"]:
-        return None
-    refresh = token_vault.decrypt(conn["refresh_enc"], _aad(tenant, provider, "refresh"))
-    body = _token_request(provider, {"grant_type": "refresh_token", "refresh_token": refresh})
-    if not body:
-        conn = dict(conn, status="needs_reauth")  # refresh token rejected/revoked: ask the user to reconnect
+        conn["status"] = "needs_reauth"
         get_store().put_conn(conn)
         return None
-    _store_tokens(tenant, provider, conn["connected_by"], body, conn)
-    return get_store().get_conn(tenant, provider)
+    refresh = token_vault.decrypt(conn["refresh_enc"], _aad(conn, "refresh"))
+    body = _token_request(conn["provider"], {"grant_type": "refresh_token", "refresh_token": refresh})
+    if not body:
+        conn["status"] = "needs_reauth"  # refresh token rejected/revoked: ask the user to reconnect
+        get_store().put_conn(conn)
+        return None
+    return _save_tokens(conn, body)
 
 
-def get_access_token(tenant_id: str, provider: str) -> str | None:
+def get_access_token(conn_id: str) -> str | None:
     """SERVER-SIDE ONLY (publishers). Returns a valid access token, refreshing if needed."""
-    lock = _refresh_locks.setdefault((tenant_id, provider), threading.Lock())
+    lock = _refresh_locks.setdefault(conn_id, threading.Lock())
     with lock:
-        conn = get_store().get_conn(tenant_id, provider)
+        conn = get_store().get_conn(conn_id)
         if not conn or conn["status"] != "connected":
             return None
         if conn["expires_at"] - REFRESH_SKEW_SECONDS <= time.time():
-            conn = _refresh(tenant_id, provider, conn)
+            conn = _refresh(conn)
             if not conn:
                 return None
-        return token_vault.decrypt(conn["access_enc"], _aad(tenant_id, provider, "access"))
+        return token_vault.decrypt(conn["access_enc"], _aad(conn, "access"))
 
 
-def disconnect(user: dict[str, Any], provider: str) -> tuple[int, dict[str, Any]]:
+def mark_needs_reauth(conn_id: str) -> None:
+    conn = get_store().get_conn(conn_id)
+    if conn:
+        conn["status"] = "needs_reauth"
+        get_store().put_conn(conn)
+
+
+def update_settings(user: dict[str, Any], conn_id: str, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    """Toggle auto-publish and set the default title/description/tags/privacy for this account."""
+    conn = own_conn(user, conn_id)
+    if not conn:
+        return _err(404, "not_found")
+    if "autoPublish" in body:
+        conn["auto_publish"] = bool(body["autoPublish"])
+    if isinstance(body.get("defaults"), dict):
+        d = body["defaults"]
+        clean = {
+            "privacy": d.get("privacy") if d.get("privacy") in ("public", "friends", "private") else "private",
+            "description": str(d.get("description") or "")[:5000],
+            "tags": [str(t)[:60] for t in (d.get("tags") or [])][:30] if isinstance(d.get("tags"), list) else [],
+        }
+        conn["defaults"] = json.dumps(clean, ensure_ascii=False)
+    get_store().put_conn(conn)
+    return 200, {"ok": True, "data": public_view(conn)}
+
+
+def disconnect(user: dict[str, Any], conn_id: str) -> tuple[int, dict[str, Any]]:
     if not user.get("saas") or not user.get("tenantId"):
         return _err(401, "login required")
-    cfg = _providers().get(provider)
-    if not cfg:
-        return _err(404, "unknown_provider")
-    if not _can_manage(user):
-        return _err(403, "forbidden")
-    tenant = _tenant_of(user)
-    conn = get_store().get_conn(tenant, provider)
+    conn = own_conn(user, conn_id)
     if not conn:
         return _err(404, "not_connected")
+    provider = conn["provider"]
+    cfg = _providers().get(provider) or {}
     revoked = False
     if cfg.get("revokeUrl") and is_configured(provider):
         try:
-            token = token_vault.decrypt(conn["access_enc"], _aad(tenant, provider, "access"))
+            token = token_vault.decrypt(conn["access_enc"], _aad(conn, "access"))
             client_id, secret, _ = _creds(provider)
             status, _body = _transport.post_form(cfg["revokeUrl"], {
                 cfg.get("clientIdParam", "client_id"): client_id, "client_secret": secret, "token": token,
             })
             revoked = 200 <= status < 300
             if conn["refresh_enc"]:  # revoke the refresh token too (Google revokes both with either; TikTok does not)
-                rtoken = token_vault.decrypt(conn["refresh_enc"], _aad(tenant, provider, "refresh"))
+                rtoken = token_vault.decrypt(conn["refresh_enc"], _aad(conn, "refresh"))
                 status, _body = _transport.post_form(cfg["revokeUrl"], {
                     cfg.get("clientIdParam", "client_id"): client_id, "client_secret": secret, "token": rtoken,
                 })
                 revoked = revoked and (200 <= status < 300 or status == 400)  # 400: already revoked via access token
         except Exception:
             log.warning("social revoke failed provider=%s", provider)
-    get_store().del_conn(tenant, provider)  # always forget locally, even if revoke failed
+    get_store().del_conn(conn_id)  # always forget locally, even if revoke failed
+    try:
+        import social_publish
+
+        social_publish.cancel_for_account(conn_id)
+    except Exception:  # noqa: BLE001
+        pass
     return 200, {"ok": True, "data": {"provider": provider, "revoked": revoked}}
-
-
-# --------------------------------------------------------------------------- publisher interface
-
-
-class SocialPublisher(ABC):
-    """Future auto-posting hook. Implementations obtain tokens via ``get_access_token``."""
-
-    provider: str = ""
-
-    @abstractmethod
-    def publish(self, video: dict[str, Any], meta: dict[str, Any]) -> dict[str, Any]:
-        """Publish ``video`` (e.g. ``{"path"|"url": ...}``) with ``meta`` (title, description, tags, privacy)."""
-
-
-class StubPublisher(SocialPublisher):
-    """Placeholder until the owner implements real TikTok/YouTube posting."""
-
-    def __init__(self, provider: str) -> None:
-        self.provider = provider
-
-    def publish(self, video: dict[str, Any], meta: dict[str, Any]) -> dict[str, Any]:
-        return {"ok": False, "provider": self.provider, "error": "not_implemented"}
-
-
-def get_publisher(provider: str) -> SocialPublisher:
-    return StubPublisher(provider)
