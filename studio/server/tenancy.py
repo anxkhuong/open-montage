@@ -151,6 +151,20 @@ class MemoryStore:
             self.users[u["id"]] = u
             return dict(u)
 
+    # --- TOTP second factor (secret is stored encrypted by account_security)
+    def get_totp(self, uid: str) -> dict[str, Any] | None:
+        t = getattr(self, "totp", {}).get(uid)
+        return dict(t) if t else None
+
+    def put_totp(self, uid: str, secret: str, enabled: bool) -> None:
+        with self._lock:
+            self.totp = getattr(self, "totp", {})
+            self.totp[uid] = {"secret": secret, "enabled": enabled}
+
+    def delete_totp(self, uid: str) -> None:
+        with self._lock:
+            getattr(self, "totp", {}).pop(uid, None)
+
     # --- one-time account tokens (password reset / email verification) + verified flag
     def put_account_token(self, token_hash: str, uid: str, purpose: str, expires: int) -> None:
         with self._lock:
@@ -295,6 +309,11 @@ CREATE TABLE IF NOT EXISTS saas_account_tokens (
     purpose TEXT NOT NULL CHECK (purpose IN ('reset','verify')),
     expires BIGINT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS saas_totp (
+    user_id TEXT PRIMARY KEY REFERENCES saas_users(id) ON DELETE CASCADE,
+    secret TEXT NOT NULL,
+    enabled BOOLEAN NOT NULL DEFAULT FALSE
+);
 CREATE TABLE IF NOT EXISTS saas_verified_emails (
     user_id TEXT PRIMARY KEY REFERENCES saas_users(id) ON DELETE CASCADE
 );
@@ -351,6 +370,20 @@ class PgStore:
             cur.execute("INSERT INTO saas_orgs (id,name) VALUES (%s,%s)", (oid, org_name))
             cur.execute("INSERT INTO saas_members (org_id,user_id,role) VALUES (%s,%s,'owner')", (oid, uid))
         return self.get_user(uid), {"id": oid, "name": org_name}
+
+    # --- TOTP second factor (secret is stored encrypted by account_security)
+    def get_totp(self, uid: str) -> dict[str, Any] | None:
+        return self._one("SELECT secret, enabled FROM saas_totp WHERE user_id=%s", (uid,), ["secret", "enabled"])
+
+    def put_totp(self, uid: str, secret: str, enabled: bool) -> None:
+        self._exec(
+            "INSERT INTO saas_totp (user_id,secret,enabled) VALUES (%s,%s,%s) "
+            "ON CONFLICT (user_id) DO UPDATE SET secret=EXCLUDED.secret, enabled=EXCLUDED.enabled",
+            (uid, secret, enabled),
+        )
+
+    def delete_totp(self, uid: str) -> None:
+        self._exec("DELETE FROM saas_totp WHERE user_id=%s", (uid,))
 
     # --- one-time account tokens (password reset / email verification) + verified flag
     def put_account_token(self, token_hash: str, uid: str, purpose: str, expires: int) -> None:
@@ -582,6 +615,14 @@ def login(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
     if not user or not ok or user.get("disabled"):
         _note_failure(email)
         return _err(401, "invalid email or password")
+    mfa = store.get_totp(user["id"]) if hasattr(store, "get_totp") else None
+    if mfa and mfa.get("enabled"):
+        import account_security
+
+        if not account_security.check_totp(user["id"], str(body.get("code") or "")):
+            if body.get("code"):
+                _note_failure(email)  # wrong codes count towards the lockout
+            return 401, {"ok": False, "error": "second factor required", "mfaRequired": True}
     if hasattr(store, "clear_failures"):
         store.clear_failures(email)
     with _failed_lock:

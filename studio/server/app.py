@@ -1662,6 +1662,24 @@ async def saas_email_verify(request: Request) -> JSONResponse:
     return _auth_json(*account_security.verify_email(await _json_body(request)))
 
 
+@app.post("/api/saas/2fa/enroll")
+async def saas_2fa_enroll() -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*account_security.totp_enroll(_saas_user()))
+
+
+@app.post("/api/saas/2fa/confirm")
+async def saas_2fa_confirm(request: Request) -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*account_security.totp_confirm(_saas_user(), await _json_body(request)))
+
+
+@app.post("/api/saas/2fa/disable")
+async def saas_2fa_disable(request: Request) -> JSONResponse:
+    _saas_guard()
+    return _auth_json(*account_security.totp_disable(_saas_user(), await _json_body(request)))
+
+
 @app.post("/api/saas/orgs/switch")
 async def saas_switch_org(request: Request) -> JSONResponse:
     _saas_guard()

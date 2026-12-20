@@ -8,8 +8,13 @@ existing sessions (token_version bump).
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
 import secrets
+import struct
 import time
+from urllib.parse import quote
 from typing import Any, Callable
 
 import tenancy
@@ -82,3 +87,70 @@ def verify_email(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         return tenancy._err(400, "invalid or expired token")
     store.set_email_verified(uid)
     return 200, {"ok": True, "data": {"verified": True}}
+
+
+# ---------------------------------------------------------------- TOTP (RFC 6238, stdlib only)
+def _totp_at(secret_b32: str, t: float, step: int = 30, digits: int = 6) -> str:
+    key = base64.b32decode(secret_b32.upper() + "=" * (-len(secret_b32) % 8))
+    mac = hmac.new(key, struct.pack(">Q", int(t // step)), hashlib.sha1).digest()
+    o = mac[-1] & 0x0F
+    code = (struct.unpack(">I", mac[o:o + 4])[0] & 0x7FFFFFFF) % (10 ** digits)
+    return str(code).zfill(digits)
+
+
+def _vault(secret: str, uid: str, decrypt: bool = False) -> str:
+    try:
+        import secret_crypto
+
+        f = secret_crypto.decrypt_text if decrypt else secret_crypto.encrypt_text
+        return f(secret, f"totp:{uid}")
+    except Exception:
+        return secret
+
+
+def _valid_code(secret_b32: str, code: str, now: float | None = None) -> bool:
+    code = "".join(ch for ch in code if ch.isdigit())
+    if len(code) != 6:
+        return False
+    now = time.time() if now is None else now
+    return any(hmac.compare_digest(_totp_at(secret_b32, now + d * 30), code) for d in (-1, 0, 1))
+
+
+def check_totp(uid: str, code: str) -> bool:
+    row = tenancy.get_store().get_totp(uid)
+    return bool(row and row["enabled"] and _valid_code(_vault(row["secret"], uid, True), code))
+
+
+def totp_enroll(user: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    """Start enrollment: returns the secret + otpauth URI once. Not active until confirmed."""
+    store = tenancy.get_store()
+    cur = store.get_totp(user["id"])
+    if cur and cur["enabled"]:
+        return tenancy._err(409, "two-factor already enabled")
+    secret = base64.b32encode(secrets.token_bytes(20)).decode().rstrip("=")
+    store.put_totp(user["id"], _vault(secret, user["id"]), False)
+    uri = f"otpauth://totp/OpenMontage:{quote(user['email'])}?secret={secret}&issuer=OpenMontage"
+    return 200, {"ok": True, "data": {"secret": secret, "otpauthUri": uri}}
+
+
+def totp_confirm(user: dict[str, Any], body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    store = tenancy.get_store()
+    row = store.get_totp(user["id"])
+    if not row or row["enabled"]:
+        return tenancy._err(400, "no pending enrollment")
+    if not _valid_code(_vault(row["secret"], user["id"], True), str(body.get("code") or "")):
+        return tenancy._err(400, "invalid code")
+    store.put_totp(user["id"], row["secret"], True)
+    return 200, {"ok": True, "data": {"enabled": True}}
+
+
+def totp_disable(user: dict[str, Any], body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    """Needs the current password AND a valid code, so a stolen session cannot switch 2FA off."""
+    store = tenancy.get_store()
+    row = store.get_user(user["id"])
+    if not tenancy.verify_password(str(body.get("password") or ""), row["password_hash"]):
+        return tenancy._err(403, "password is incorrect")
+    if not check_totp(user["id"], str(body.get("code") or "")):
+        return tenancy._err(403, "invalid code")
+    store.delete_totp(user["id"])
+    return 200, {"ok": True, "data": {"enabled": False}}

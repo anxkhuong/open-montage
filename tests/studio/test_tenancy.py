@@ -35,7 +35,7 @@ def _fresh() -> None:
     pg_backend.init_schema()
     store = tenancy.PgStore()
     with store._pg.connection() as conn, conn.cursor() as cur:
-        cur.execute("TRUNCATE saas_login_failures, saas_invites, saas_members, saas_orgs, saas_users CASCADE")
+        cur.execute("TRUNCATE saas_totp, saas_account_tokens, saas_verified_emails, saas_login_failures, saas_invites, saas_members, saas_orgs, saas_users CASCADE")
     tenancy.set_store(store)
 
 

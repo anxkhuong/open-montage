@@ -31,7 +31,7 @@ def env(tmp_path, monkeypatch):
         pg_backend.init_schema()
         store = tenancy.PgStore()
         with store._pg.connection() as conn, conn.cursor() as cur:
-            cur.execute("TRUNCATE saas_account_tokens, saas_verified_emails, saas_login_failures, saas_invites, saas_members, saas_orgs, saas_users CASCADE")
+            cur.execute("TRUNCATE saas_totp, saas_account_tokens, saas_verified_emails, saas_login_failures, saas_invites, saas_members, saas_orgs, saas_users CASCADE")
         tenancy.set_store(store)
     else:
         tenancy.set_store(tenancy.MemoryStore())
@@ -150,3 +150,29 @@ def test_password_reset_and_email_verification(env):
         assert c.post("/api/saas/email/send-verification", headers=h).json()["data"]["verified"] is True
     finally:
         account_security.set_mailer(None)
+
+
+def test_totp_two_factor_flow(env):
+    import account_security as acc
+
+    c = env
+    h = _signup(c, "alice@a.test")
+    r = c.post("/api/saas/2fa/enroll", headers=h).json()["data"]
+    secret = r["secret"]
+    assert r["otpauthUri"].startswith("otpauth://totp/")
+    # RFC 6238 test vector (SHA1, secret "12345678901234567890", T=59 -> 94287082 -> last 6 digits)
+    import base64
+    assert acc._totp_at(base64.b32encode(b"12345678901234567890").decode(), 59) == "287082"
+    # not active until confirmed: password-only login still works
+    assert c.post("/api/saas/login", json={"email": "alice@a.test", "password": "correct-horse-battery"}).status_code == 200
+    import time
+    code = acc._totp_at(secret, time.time())
+    assert c.post("/api/saas/2fa/confirm", json={"code": "000000"}, headers=h).status_code == 400
+    assert c.post("/api/saas/2fa/confirm", json={"code": code}, headers=h).status_code == 200
+    bad = c.post("/api/saas/login", json={"email": "alice@a.test", "password": "correct-horse-battery"})
+    assert bad.status_code == 401 and bad.json().get("mfaRequired") is True
+    ok = c.post("/api/saas/login", json={"email": "alice@a.test", "password": "correct-horse-battery", "code": acc._totp_at(secret, time.time())})
+    assert ok.status_code == 200
+    # a stolen session cannot switch 2FA off without password + code
+    assert c.post("/api/saas/2fa/disable", json={"password": "correct-horse-battery", "code": "000000"}, headers=h).status_code == 403
+    assert c.post("/api/saas/2fa/disable", json={"password": "correct-horse-battery", "code": acc._totp_at(secret, time.time())}, headers=h).status_code == 200
