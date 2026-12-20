@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from providers.llm_catalog import LLM_PROVIDERS, all_secret_envs, provider_by_id
+from secret_crypto import decrypt_map as _dec_map, encrypt_map as _enc_map  # security-compliance
 
 SECRET_KEYS = all_secret_envs()
 
@@ -83,7 +84,7 @@ def _load_file(path: Path) -> dict[str, str]:
         val = data.get(key)
         if isinstance(val, str) and val.strip():
             out[key] = val.strip()
-    return out
+    return _dec_map(out, "byok")  # security-compliance: decrypt at rest
 
 
 def _normalize_secret_map(data: Any) -> dict[str, str]:
@@ -94,7 +95,7 @@ def _normalize_secret_map(data: Any) -> dict[str, str]:
         val = data.get(key)
         if isinstance(val, str) and val.strip():
             out[key] = val.strip()
-    return out
+    return _dec_map(out, "byok")  # security-compliance: decrypt at rest
 
 
 def _load_pg_map(path: Path) -> dict[str, str] | None:
@@ -115,11 +116,12 @@ def _load_pg_map(path: Path) -> dict[str, str] | None:
 def _write_pg_map(path: Path, data: dict[str, str]) -> None:
     import pg_backend as _pg
 
-    _pg.upsert_kv(_kv_key_for_path(path), data)
+    _pg.upsert_kv(_kv_key_for_path(path), _enc_map(data, "byok"))  # security-compliance
 
 
 def _write_disk_map(path: Path, data: dict[str, str]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
+    data = _enc_map(data, "byok")  # security-compliance: encrypt at rest
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     try:
         path.chmod(0o600)

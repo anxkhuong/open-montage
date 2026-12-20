@@ -83,6 +83,8 @@ import prompt_library  # noqa: E402
 from ui_messages import set_request_locale, ui_msg  # noqa: E402
 from providers import provider_status  # noqa: E402
 from settings_store import load_and_apply, public_status, save_secrets  # noqa: E402
+from security_middleware import cors_kwargs, install_security  # noqa: E402
+from privacy_routes import build_router as build_privacy_router  # noqa: E402
 from store import ProjectStore, ensure_seed_projects  # noqa: E402
 from usage_store import init_usage, query_usage, seed_demo_if_empty  # noqa: E402
 from credits_store import (  # noqa: E402
@@ -115,6 +117,7 @@ CORS_ORIGINS = [
     if o.strip()
 ]
 AUTH_PUBLIC_PREFIXES = (
+    "/api/legal/",  # terms / privacy (security-compliance)
     "/api/health",
     "/api/config",
     "/api/auth/",
@@ -247,10 +250,7 @@ SEEDANCE_MODELS = seedance_models()
 app = FastAPI(title="OpenMontage Drama Studio", version="0.2.0")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=CORS_ORIGINS if CORS_ORIGINS != ["*"] else ["*"],
-    allow_credentials=True,
-    allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
-    allow_headers=["*"],
+    **cors_kwargs(CORS_ORIGINS),  # security-compliance: no wildcard+credentials
 )
 
 
@@ -334,6 +334,8 @@ class AuthContextMiddleware(BaseHTTPMiddleware):
 
 
 app.add_middleware(AuthContextMiddleware)
+install_security(app, allowed_origins=CORS_ORIGINS)  # security-compliance: rate limit/CSRF/headers
+app.include_router(build_privacy_router(STORE, PROJECTS_ROOT))
 
 
 @app.middleware("http")
