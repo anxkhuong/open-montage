@@ -24,7 +24,19 @@ PW = "correct-horse-battery"
 
 
 def _fresh() -> None:
-    tenancy.set_store(tenancy.MemoryStore())
+    """MemoryStore by default; PgStore when TEST_DATABASE_URL is set (run the same suite on Postgres)."""
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        tenancy.set_store(tenancy.MemoryStore())
+        return
+    os.environ["DATABASE_URL"] = url
+    import pg_backend
+
+    pg_backend.init_schema()
+    store = tenancy.PgStore()
+    with store._pg.connection() as conn, conn.cursor() as cur:
+        cur.execute("TRUNCATE saas_login_failures, saas_invites, saas_members, saas_orgs, saas_users CASCADE")
+    tenancy.set_store(store)
 
 
 def _signup(email: str, name: str = "") -> dict:
@@ -111,7 +123,14 @@ def test_invite_flow_roles_and_single_use():
     st, inv = tenancy.invite(ou, {"email": "g@example.com", "role": "viewer"})
     assert st == 201
     raw = inv["data"]["inviteToken"]
-    assert raw not in str(tenancy.get_store().invites)  # only the hash is stored
+    store = tenancy.get_store()
+    if hasattr(store, "invites"):
+        dump = str(store.invites)
+    else:  # PgStore
+        with store._pg.connection() as conn, conn.cursor() as cur:
+            cur.execute("SELECT * FROM saas_invites")
+            dump = str(cur.fetchall())
+    assert raw not in dump  # only the hash is stored
     # Wrong person cannot accept (and the failed attempt does not burn the invite for the right one? it does consume:
     # a stolen token is single-use either way).
     st, acc = tenancy.accept_invite(guest["token"], {"inviteToken": raw})
@@ -205,3 +224,16 @@ def test_store_project_listing_isolated_between_tenants():
         tok = tenancy.accept_invite(b["token"], {"inviteToken": raw})[1]["data"]["token"]
         seen_shared = [p["id"] for p in as_user(tok, store.list_items)]
         assert pa["id"] in seen_shared and pb["id"] not in seen_shared  # active tenant is A now
+
+
+def test_register_is_atomic_and_lockout_is_shared_across_store_instances():
+    _fresh()
+    s1 = _signup("atomic@example.com")
+    assert tenancy.register({"email": "atomic@example.com", "password": PW})[0] == 409
+    assert tenancy.get_store().list_user_orgs(_user(s1["token"])["id"])  # always has a workspace
+    for _ in range(tenancy.MAX_FAILED_LOGINS):
+        tenancy.login({"email": "atomic@example.com", "password": "wrong-password-1"})
+    # a second "replica" sees the same lockout when the store is shared (Postgres); memory is per process
+    if os.environ.get("TEST_DATABASE_URL"):
+        tenancy._failed_logins.clear()  # simulate a different process: no local state
+    assert tenancy.login({"email": "atomic@example.com", "password": PW})[0] == 429

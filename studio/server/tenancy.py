@@ -151,6 +151,16 @@ class MemoryStore:
             self.users[u["id"]] = u
             return dict(u)
 
+    def register_account(self, email: str, pw_hash: str, name: str, org_name: str):
+        """Create user + workspace + owner membership as one unit. Returns (user, org) or None if email taken."""
+        with self._lock:
+            user = self.create_user(email, pw_hash, name)
+            if not user:
+                return None
+            org = self.create_org(org_name)
+            self.add_member(org["id"], user["id"], "owner")
+            return user, org
+
     def get_user(self, uid: str) -> dict[str, Any] | None:
         u = self.users.get(uid)
         return dict(u) if u else None
@@ -252,6 +262,11 @@ CREATE TABLE IF NOT EXISTS saas_members (
     PRIMARY KEY (org_id, user_id)
 );
 CREATE INDEX IF NOT EXISTS idx_saas_members_user ON saas_members (user_id);
+CREATE TABLE IF NOT EXISTS saas_login_failures (
+    email TEXT PRIMARY KEY,
+    n INTEGER NOT NULL,
+    first_ts DOUBLE PRECISION NOT NULL
+);
 CREATE TABLE IF NOT EXISTS saas_invites (
     token_hash TEXT PRIMARY KEY,
     org_id TEXT NOT NULL REFERENCES saas_orgs(id) ON DELETE CASCADE,
@@ -265,7 +280,7 @@ CREATE TABLE IF NOT EXISTS saas_invites (
 
 
 class PgStore:
-    """PostgreSQL store (psycopg2 via pg_backend.connection()). Not exercised by unit tests."""
+    """PostgreSQL store (psycopg2 via pg_backend.connection()).."""
 
     def __init__(self) -> None:
         import pg_backend
@@ -291,6 +306,35 @@ class PgStore:
             return cur.rowcount
 
     _U = ["id", "email", "password_hash", "name", "token_version", "disabled"]
+
+    def register_account(self, email: str, pw_hash: str, name: str, org_name: str):
+        """User + workspace + owner membership in ONE transaction (no orphan users on failure)."""
+        uid, oid = uuid.uuid4().hex, uuid.uuid4().hex
+        with self._pg.connection() as conn, conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO saas_users (id,email,password_hash,name) VALUES (%s,%s,%s,%s) ON CONFLICT (email) DO NOTHING",
+                (uid, email, pw_hash, name),
+            )
+            if not cur.rowcount:
+                return None
+            cur.execute("INSERT INTO saas_orgs (id,name) VALUES (%s,%s)", (oid, org_name))
+            cur.execute("INSERT INTO saas_members (org_id,user_id,role) VALUES (%s,%s,'owner')", (oid, uid))
+        return self.get_user(uid), {"id": oid, "name": org_name}
+
+    # --- login failures (shared across workers/replicas)
+    def failures(self, email: str) -> tuple[int, float]:
+        row = self._one("SELECT n, first_ts FROM saas_login_failures WHERE email=%s", (email,), ["n", "first_ts"])
+        return (int(row["n"]), float(row["first_ts"])) if row else (0, 0.0)
+
+    def note_failure(self, email: str, now: float) -> None:
+        self._exec(
+            "INSERT INTO saas_login_failures (email,n,first_ts) VALUES (%s,1,%s) "
+            "ON CONFLICT (email) DO UPDATE SET n = saas_login_failures.n + 1",
+            (email, now),
+        )
+
+    def clear_failures(self, email: str) -> None:
+        self._exec("DELETE FROM saas_login_failures WHERE email=%s", (email,))
 
     def create_user(self, email: str, pw_hash: str, name: str) -> dict[str, Any] | None:
         uid = uuid.uuid4().hex
@@ -401,6 +445,13 @@ _failed_lock = threading.Lock()
 
 
 def _locked(email: str) -> bool:
+    store = get_store()
+    if hasattr(store, "failures"):  # shared (Postgres) state
+        n, first = store.failures(email)
+        if n and time.time() - first >= LOCKOUT_SECONDS:
+            store.clear_failures(email)
+            return False
+        return n >= MAX_FAILED_LOGINS
     with _failed_lock:
         n, first = _failed_logins.get(email, (0, 0.0))
         if n >= MAX_FAILED_LOGINS and time.time() - first < LOCKOUT_SECONDS:
@@ -414,6 +465,10 @@ MAX_TRACKED_FAILURES = 10000
 
 
 def _note_failure(email: str) -> None:
+    store = get_store()
+    if hasattr(store, "note_failure"):
+        store.note_failure(email, time.time())
+        return
     with _failed_lock:
         if email not in _failed_logins and len(_failed_logins) >= MAX_TRACKED_FAILURES:
             now = time.time()  # bound memory: drop expired entries, then the oldest
@@ -456,11 +511,11 @@ def register(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         return _err(400, "invalid email")
     if len(password) < MIN_PASSWORD_LEN:
         return _err(400, f"password must be at least {MIN_PASSWORD_LEN} characters")
-    user = store.create_user(email, hash_password(password), name)
-    if not user:
+    org_name = str(body.get("orgName") or "").strip()[:80] or f"{name or email.split('@')[0]}'s workspace"
+    created = store.register_account(email, hash_password(password), name, org_name)
+    if not created:
         return _err(409, "email already registered")
-    org = store.create_org(str(body.get("orgName") or "").strip()[:80] or f"{name or email.split('@')[0]}'s workspace")
-    store.add_member(org["id"], user["id"], "owner")
+    user, org = created
     return 201, {"ok": True, "data": _session(store, user, org["id"]), "msg": "ok"}
 
 
@@ -476,6 +531,8 @@ def login(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
     if not user or not ok or user.get("disabled"):
         _note_failure(email)
         return _err(401, "invalid email or password")
+    if hasattr(store, "clear_failures"):
+        store.clear_failures(email)
     with _failed_lock:
         _failed_logins.pop(email, None)
     orgs = store.list_user_orgs(user["id"])
