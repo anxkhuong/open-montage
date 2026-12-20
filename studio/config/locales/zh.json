@@ -1595,5 +1595,20 @@
   "quota_metric_video_seconds": "视频秒数",
   "quota_panel_unlimited": "不限",
   "quota_panel_exhausted": "额度已用完",
-  "quota_panel_load_failed": "无法加载额度"
+  "quota_panel_load_failed": "无法加载额度",
+  "ui_social_eyebrow": "社交",
+  "ui_social_title": "连接社交账号",
+  "ui_social_description": "绑定工作区的 TikTok 与 YouTube 账号。令牌在服务器端加密保存，不会显示。仅所有者和管理员可连接或断开。",
+  "ui_social_connect": "连接",
+  "ui_social_reconnect": "重新连接",
+  "ui_social_disconnect": "断开连接",
+  "ui_social_status_connected": "已连接",
+  "ui_social_status_disconnected": "未连接",
+  "ui_social_status_needs_reauth": "授权已失效，需要重新连接",
+  "ui_social_not_configured": "服务器尚未配置该平台",
+  "ui_social_admin_only": "仅工作区所有者/管理员可管理连接",
+  "ui_social_connected": "{provider} 已连接",
+  "ui_social_failed": "连接失败（{reason}）",
+  "ui_social_disconnected": "{provider} 已断开",
+  "ui_social_disconnected_revoked": "{provider} 已断开并撤销令牌"
 }

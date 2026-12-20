@@ -1595,5 +1595,20 @@
   "quota_metric_video_seconds": "Video seconds",
   "quota_panel_unlimited": "Unlimited",
   "quota_panel_exhausted": "Limit reached",
-  "quota_panel_load_failed": "Failed to load quota"
+  "quota_panel_load_failed": "Failed to load quota",
+  "ui_social_eyebrow": "Social",
+  "ui_social_title": "Connect social accounts",
+  "ui_social_description": "Link your workspace's TikTok and YouTube accounts. Tokens are stored encrypted on the server and are never shown. Only owners and admins can connect or disconnect.",
+  "ui_social_connect": "Connect",
+  "ui_social_reconnect": "Reconnect",
+  "ui_social_disconnect": "Disconnect",
+  "ui_social_status_connected": "Connected",
+  "ui_social_status_disconnected": "Not connected",
+  "ui_social_status_needs_reauth": "Authorization expired — reconnect required",
+  "ui_social_not_configured": "This platform is not configured on the server yet",
+  "ui_social_admin_only": "Only workspace owners/admins can manage connections",
+  "ui_social_connected": "{provider} connected",
+  "ui_social_failed": "Connection failed ({reason})",
+  "ui_social_disconnected": "{provider} disconnected",
+  "ui_social_disconnected_revoked": "{provider} disconnected and token revoked"
 }
