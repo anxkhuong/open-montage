@@ -65,3 +65,9 @@ Rà route: mọi route có `{project_id}` hoặc `projectId` đọc từ body na
 ## 6. Cách chạy test
 
 `pytest tests/studio/test_tenancy.py tests/studio/test_tenancy_review.py tests/studio/test_route_guards.py`. Các test này chỉ dùng thư viện chuẩn (không cần fastapi/psycopg2). Khi có môi trường đủ, nên thêm test HTTP (TestClient) cho: media 404 khác tenant, `mt` hợp lệ trả 200, token demo bị 401 ở SaaS mode.
+
+## Cập nhật trên `saas/integration`
+- Đã vá (chế độ SaaS): `/api/settings/usage`, `POST /api/settings/jobs/purge-satisfied-stills` và `POST /api/platform/assets/upload` chỉ dành cho admin nền tảng (`STUDIO_PLATFORM_ADMINS`), vì dữ liệu/hàng đợi/thư viện đó dùng chung cho mọi tenant. Self-hosted không đổi.
+- Đã có test tầng HTTP thật (`tests/studio/test_saas_http.py`): hai tenant không đọc/xóa dự án của nhau, khách ẩn danh không thấy.
+- Prompt library hiện chỉ có route GET nên không có nguy cơ ghi như phản biện lo ngại.
+- Vẫn còn: khóa BYOK/tín dụng theo user chứ chưa theo tenant, `register` không nguyên tử trên Postgres, khóa đăng nhập theo từng process, chưa có xác minh email / quên mật khẩu / 2FA.

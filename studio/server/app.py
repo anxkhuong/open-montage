@@ -751,6 +751,19 @@ async def test_keys() -> dict[str, Any]:
     return {"results": results, "keys": public_status()}
 
 
+def _require_platform_admin_in_saas(what: str) -> None:
+    """SaaS mode: platform-wide resources (shared library, global usage/queue) are admin-only.
+
+    Self-hosted (tenancy disabled) behaviour is unchanged.
+    """
+    if not tenancy.enabled():
+        return
+    import admin_console
+
+    if not admin_console.is_admin(get_current_user()):
+        raise _http_error(403, f"{what}: platform admin only in SaaS mode")
+
+
 @app.get("/api/settings/usage")
 def get_usage(
     range: str = Query("7d"),
@@ -763,6 +776,7 @@ def get_usage(
     log_limit: int = Query(20, ge=1, le=500),
     log_offset: int = Query(0, ge=0),
 ) -> dict[str, Any]:
+    _require_platform_admin_in_saas("usage")  # usage log is global, not per tenant
     return query_usage(
         range_key=range,
         date_from=date_from,
@@ -931,6 +945,7 @@ def purge_satisfied_stills() -> dict[str, Any]:
     """Drop queued entity_image jobs that already have a QA-passed still (no quality drop)."""
     if not current_user_id():
         raise _http_error(401, "login required")
+    _require_platform_admin_in_saas("global queue purge")  # queue is shared across tenants
     from job_queue import purge_satisfied_entity_image_jobs, queue_stats
 
     result = purge_satisfied_entity_image_jobs()
@@ -1056,6 +1071,7 @@ def platform_assets(
 @app.post("/api/platform/assets/upload")
 async def platform_assets_upload(request: Request) -> dict[str, Any]:
     """Upload personal reference media into the shared library (有彩-style 个人素材)."""
+    _require_platform_admin_in_saas("shared library upload")  # one folder for all tenants
     body = await request.json()
     data_url = str(body.get("dataUrl") or "")
     filename = str(body.get("filename") or "upload.bin")
