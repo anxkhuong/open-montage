@@ -81,6 +81,7 @@ import asset_library as assetlib  # noqa: E402
 from pinterest_feed import fetch_pins, fetch_remote_image  # noqa: E402
 import inspire_store  # noqa: E402
 import prompt_library  # noqa: E402
+import growth  # noqa: E402
 from ui_messages import set_request_locale, ui_msg  # noqa: E402
 from providers import provider_status  # noqa: E402
 from settings_store import load_and_apply, public_status, save_secrets  # noqa: E402
@@ -137,6 +138,7 @@ AUTH_PUBLIC_GET_PREFIXES = (
     "/api/platform/skills",
     "/api/platform/assets",
     "/api/platform/prompts",
+    "/api/growth/pricing",  # landing / pricing table (public)
     "/api/platform/exports",
     "/api/projects",
     "/api/settings/keys",  # public status only; POST still gated for anon writes
@@ -1199,6 +1201,7 @@ def platform_prompts_delete(prompt_id: str) -> dict[str, Any]:
 # Read-only prompt library (提示词库) for the Assets page; GET is public via the
 # "/api/platform/prompts" prefix, saving reuses POST /api/platform/prompts.
 app.include_router(prompt_library.router)
+app.include_router(growth.router)
 
 
 def _parse_skill_md(text: str, fallback_id: str) -> dict[str, Any]:
