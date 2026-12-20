@@ -18,6 +18,7 @@ import {
 import { api } from "../../api";
 import { toast } from "../../lib/toast";
 import { PageShell } from "./PageShell";
+import { QuotaPanel } from "./QuotaPanel";
 
 import { tr, useLocale } from "../../lib/i18n";
 
@@ -1469,6 +1470,7 @@ export function UsageSettings() {
   return (
     <PageShell eyebrow="Settings" title={tr("ui_keys_settings_usage")} description={tr("ui_keys_settings_see_call_counts_tokens_cost_and")}>
       <div className="space-y-5">
+      <QuotaPanel />
       <div className="flex flex-wrap items-center gap-3">
         <div className="usage-seg">
           {[

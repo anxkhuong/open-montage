@@ -249,7 +249,11 @@ def assert_github_star_or_raise(kind: str | None = None) -> None:
     """
     import visitor_quota
 
-    visitor_quota.consume(kind or _caller_kind())
+    kind = kind or _caller_kind()
+    visitor_quota.consume(kind)
+    import metering
+
+    metering.enforce(kind or "text")
 
 
 def attach_star_status(status: dict[str, Any]) -> dict[str, Any]:

@@ -1584,5 +1584,16 @@
   "billing_plan_team_name": "团队版",
   "billing_plan_team_desc": "多席位共享工作区与大额积分池。",
   "billing_balance_insufficient": "积分不足",
-  "billing_checkout_failed": "结账失败"
+  "billing_checkout_failed": "结账失败",
+  "quota_panel_title": "套餐额度",
+  "quota_panel_plan": "当前套餐：{0}",
+  "quota_panel_disabled": "额度限制未启用（自部署不受限）",
+  "quota_panel_day": "今日（UTC）",
+  "quota_panel_month": "本月（UTC）",
+  "quota_metric_tokens": "Token",
+  "quota_metric_images": "图片",
+  "quota_metric_video_seconds": "视频秒数",
+  "quota_panel_unlimited": "不限",
+  "quota_panel_exhausted": "额度已用完",
+  "quota_panel_load_failed": "无法加载额度"
 }

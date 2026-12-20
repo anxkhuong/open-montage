@@ -71,6 +71,15 @@ MESSAGES: dict[str, dict[str, str]] = {
         "zh": "未配置出片后端，或顶部所选后端不可用。请在顶部模型切换选择 ComfyUI / Seedance，并确认 Key 或租机地址。",
         "en": "No video backend configured, or the backend selected at the top is unavailable. Pick ComfyUI / Seedance in the model switcher at the top and check your key or rented GPU URL.",
     },
+    "quota_exceeded": {
+        "zh": "已超出{plan}套餐的{period}{metric}额度（上限 {limit}）。请升级套餐或等待额度重置。",
+        "en": "You have reached the {period} {metric} limit of the {plan} plan ({limit}). Upgrade your plan or wait for the reset.",
+    },
+    "quota_metric_tokens": {"zh": "Token", "en": "token"},
+    "quota_metric_images": {"zh": "图片", "en": "image"},
+    "quota_metric_video_seconds": {"zh": "视频秒数", "en": "video-second"},
+    "quota_period_day": {"zh": "每日", "en": "daily"},
+    "quota_period_month": {"zh": "每月", "en": "monthly"},
     "auto_produce_missing_brief": {
         "zh": "请输入一句话想法或粘贴剧本",
         "en": "Enter a one-line idea or paste a script",

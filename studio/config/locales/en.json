@@ -1584,5 +1584,16 @@
   "billing_plan_team_name": "Team",
   "billing_plan_team_desc": "Shared workspace with multiple seats and a large credit pool.",
   "billing_balance_insufficient": "Insufficient credits",
-  "billing_checkout_failed": "Checkout failed"
+  "billing_checkout_failed": "Checkout failed",
+  "quota_panel_title": "Plan quota",
+  "quota_panel_plan": "Current plan: {0}",
+  "quota_panel_disabled": "Quota limits are not enabled (self-hosted is unlimited)",
+  "quota_panel_day": "Today (UTC)",
+  "quota_panel_month": "This month (UTC)",
+  "quota_metric_tokens": "Tokens",
+  "quota_metric_images": "Images",
+  "quota_metric_video_seconds": "Video seconds",
+  "quota_panel_unlimited": "Unlimited",
+  "quota_panel_exhausted": "Limit reached",
+  "quota_panel_load_failed": "Failed to load quota"
 }
