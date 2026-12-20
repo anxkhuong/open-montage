@@ -88,12 +88,13 @@ MESSAGES: dict[str, dict[str, str]] = {
     "quota_exceeded": {
         "zh": "已超出{plan}套餐的{period}{metric}额度（上限 {limit}）。请升级套餐或等待额度重置。",
         "en": "You have reached the {period} {metric} limit of the {plan} plan ({limit}). Upgrade your plan or wait for the reset.",
+        "vi": "Bạn đã đạt giới hạn {metric} {period} của gói {plan} ({limit}). Hãy nâng cấp gói hoặc chờ đặt lại hạn mức.",
     },
-    "quota_metric_tokens": {"zh": "Token", "en": "token"},
-    "quota_metric_images": {"zh": "图片", "en": "image"},
-    "quota_metric_video_seconds": {"zh": "视频秒数", "en": "video-second"},
-    "quota_period_day": {"zh": "每日", "en": "daily"},
-    "quota_period_month": {"zh": "每月", "en": "monthly"},
+    "quota_metric_tokens": {"zh": "Token", "en": "token", "vi": "token"},
+    "quota_metric_images": {"zh": "图片", "en": "image", "vi": "ảnh"},
+    "quota_metric_video_seconds": {"zh": "视频秒数", "en": "video-second", "vi": "giây video"},
+    "quota_period_day": {"zh": "每日", "en": "daily", "vi": "hằng ngày"},
+    "quota_period_month": {"zh": "每月", "en": "monthly", "vi": "hằng tháng"},
     "auto_produce_missing_brief": {
         "zh": "请输入一句话想法或粘贴剧本",
         "en": "Enter a one-line idea or paste a script",

@@ -14,7 +14,7 @@ Branch `saas/metering-quota`. Per-tenant usage metering and plan quotas, extendi
 - Strings: server messages in `ui_messages.py` (zh/en); UI keys `quota_*` in `locales/zh.json`, `en.json`.
 
 ## Not done / notes
-- **Vietnamese**: this worktree has no `vi` locale (`SUPPORTED = ["zh","en"]`, no `vi.json`). The `vi` strings for UI are staged in `studio/config/locales/metering.vi.json` (merge into `vi.json` when it lands); plan labels in `platform.yaml` already carry `vi`. Server messages in `ui_messages.py` have no `vi` yet.
+- **Vietnamese**: merged into `studio/config/locales/vi.json` and `ui_messages.py` on `saas/integration`.
 - **Durability**: without Redis, counters reset on restart and are per-process. A persistent ledger (PG) is a follow-up; billing's credit ledger may supersede this.
 - Video seconds are an estimate per shot (config), not the real clip duration; failed generations are not refunded. Pass `video_seconds=` to `enforce` when the real duration is known.
 - Token overshoot: one request can exceed the cap by its own size (blocked from the next call).
