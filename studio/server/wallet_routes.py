@@ -66,7 +66,7 @@ def overview() -> JSONResponse:
         "bankInfo": str(cfg.get("bankInfo") or ""),
         "topups": [
             {**t, "qrUrl": bank_payments.qr_url(t["amount"], t["ref_code"]) if t["status"] == "pending" else ""}
-            for t in wallet.store().list_topups(org=org, limit=10)
+            for t in wallet.store().list_topups(org=org, limit=50)
         ],
         "usage": metering.summary()["periods"],
     })
@@ -94,6 +94,26 @@ async def create_topup(request: Request) -> JSONResponse:
     except wallet.WalletError as e:
         return _fail(400, e.code)
     return JSONResponse({"ok": True, "topup": row})
+
+
+@router.get("/topups/{tid}")
+def topup_status(tid: int) -> JSONResponse:
+    """What the payment screen polls. ``state``: waiting, review, paid, cancelled or rejected."""
+    _, org, err = _who()
+    if err:
+        return err
+    topup = next((t for t in wallet.store().list_topups(org=org, limit=50) if t["id"] == tid), None)
+    if not topup:
+        return _fail(404, "topup_not_pending")
+    state = {"approved": "paid", "pending": "waiting"}.get(topup["status"], topup["status"])
+    if state != "paid":
+        seen = bank_payments.payment_states(topup["ref_code"])
+        if "credited" in seen or "manual" in seen:
+            state = "paid"  # money for a cancelled request still reaches the wallet
+        elif "held" in seen or "unmatched" in seen:
+            state = "review"
+    return JSONResponse({"ok": True, "topup": topup, "state": state, "balance": wallet.info(org)["balance"],
+                         "qrUrl": bank_payments.qr_url(topup["amount"], topup["ref_code"]) if state in ("waiting", "review") else ""})
 
 
 @router.delete("/topups/{tid}")

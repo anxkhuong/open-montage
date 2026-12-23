@@ -325,3 +325,24 @@ def test_storage_quota_follows_plan_and_admin_override(env, tmp_path, monkeypatc
     assert c.delete(f"/api/projects/{pid}", headers=a).status_code == 200
     activity.flush()
     assert upload(a).status_code == 200  # deleting the film freed the space
+
+
+def test_payment_screen_reports_waiting_review_and_paid(env):
+    import bank_payments
+    import wallet
+
+    c = env
+    a, b = _signup(c, "alice@a.test"), _signup(c, "bob@b.test")
+    made = c.post("/api/wallet/topups", json={"amount": 100_000}, headers=a)
+    assert made.status_code == 200, made.text
+    topup = made.json()["topup"]
+    state = lambda h=a: c.get(f"/api/wallet/topups/{topup['id']}", headers=h)
+    assert state().json()["state"] == "waiting"
+    assert state(b).status_code == 404  # someone else's request
+    event = {"id": "FT00000000000077-abc", "direction": "in", "amount": 100_000, "balance": 1, "occurredAt": 1, "memo": topup["ref_code"],
+             "code": topup["ref_code"], "balanceOk": True}
+    assert bank_payments.receive(bank_payments.parse_event(event)) == "held"  # automatic approval is off
+    assert state().json()["state"] == "review"
+    wallet.decide_topup(topup["id"], True, "admin")
+    paid = state().json()
+    assert paid["state"] == "paid" and paid["balance"] == 100_000 and paid["qrUrl"] == ""

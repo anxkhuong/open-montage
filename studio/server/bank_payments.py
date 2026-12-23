@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS saas_bank_tx (
     decided_at BIGINT NOT NULL DEFAULT 0,
     decided_by TEXT NOT NULL DEFAULT ''
 );
+CREATE INDEX IF NOT EXISTS idx_bank_tx_code ON saas_bank_tx (code);
 CREATE INDEX IF NOT EXISTS idx_bank_tx_status ON saas_bank_tx (status, received_at DESC);
 CREATE INDEX IF NOT EXISTS idx_bank_tx_auto ON saas_bank_tx (decided_at) WHERE status = 'credited';
 CREATE TABLE IF NOT EXISTS saas_bank_blocks (
@@ -278,6 +279,20 @@ def transaction() -> Iterator[Any]:
             if not hasattr(ws, "bank_rows"):
                 ws.bank_rows, ws.bank_blocks = {}, set()
             yield _MemoryTx(ws.bank_rows, ws.bank_blocks, ws)
+
+
+def payment_states(code: str) -> list[str]:
+    """Statuses of the transfers carrying this order code.
+
+    Waiting customers ask every few seconds, so this reads without the decision lock.
+    """
+    ws = wallet.store()
+    if isinstance(ws, wallet.PgStore) and getattr(ws, "bank_schema_ready", False):
+        with ws._pg.connection() as conn, conn.cursor() as cur:  # noqa: SLF001
+            cur.execute("SELECT status FROM saas_bank_tx WHERE code=%s", (code,))
+            return [r[0] for r in cur.fetchall()]
+    with transaction() as tx:
+        return [r["status"] for r in tx.by_codes([code])]
 
 
 def _with_orders(tx: Any, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:

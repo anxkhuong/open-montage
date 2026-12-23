@@ -5,6 +5,7 @@ import { getLocale, tr, useLocale } from "../../lib/i18n";
 import { formatBytes } from "../../lib/bytes.js";
 import { toast } from "../../lib/toast";
 import { formatMoney } from "../../lib/money";
+import { PaymentModal } from "./PaymentModal.jsx";
 
 const J = { "Content-Type": "application/json" };
 
@@ -23,6 +24,8 @@ export function WalletPage() {
   const [error, setError] = useState("");
   const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState(false);
+  const [paying, setPaying] = useState(0);
+  const [historyTab, setHistoryTab] = useState("ledger");
   const [tx, setTx] = useState({ items: [], nextBefore: 0 });
 
   const loadTx = async (before = 0) => {
@@ -44,10 +47,10 @@ export function WalletPage() {
     void load();
   }, []);
 
-  // While a QR code is on screen, look for the bank's confirmation every few seconds.
-  const waiting = (data?.topups || []).filter((t) => t.qrUrl).map((t) => t.id).join(",");
+  // With the payment window closed, still notice when a pending request is paid.
+  const waiting = (data?.topups || []).filter((t) => t.status === "pending").map((t) => t.id).join(",");
   useEffect(() => {
-    if (!waiting) return undefined;
+    if (!waiting || paying) return undefined;
     const id = window.setInterval(async () => {
       try {
         const next = await api("/api/wallet");
@@ -62,7 +65,7 @@ export function WalletPage() {
       }
     }, 5000);
     return () => window.clearInterval(id);
-  }, [waiting]);
+  }, [waiting, paying]);
 
   const act = async (fn, okKey) => {
     setBusy(true);
@@ -83,9 +86,11 @@ export function WalletPage() {
   const money = (v) => formatMoney(v, data.currency);
   const locale = getLocale();
   const topup = () => act(async () => {
-    await api("/api/wallet/topups", { method: "POST", headers: J, body: JSON.stringify({ amount: Number(amount) || 0 }) });
+    const made = await api("/api/wallet/topups", { method: "POST", headers: J, body: JSON.stringify({ amount: Number(amount) || 0 }) });
     setAmount("");
-  }, "wallet_topup_sent");
+    setPaying(made.topup.id);
+  });
+  const pending = data.topups.filter((t) => t.status === "pending");
   const subscribe = (p) => {
     if (!window.confirm(tr("wallet_confirm_plan", { plan: p.name?.[locale] || p.id, price: money(p.priceMonthly) }))) return;
     void act(() => api("/api/wallet/subscribe", { method: "POST", headers: J, body: JSON.stringify({ plan: p.id }) }), "wallet_plan_changed");
@@ -136,32 +141,23 @@ export function WalletPage() {
           </div>
         ) : <p className="text-sm text-[var(--muted)]">{tr("wallet_owner_only")}</p>}
         <p className="text-xs text-[var(--muted)]">{tr("wallet_topup_how", { min: money(data.minTopup) })}</p>
-        {data.bankInfo ? <p className="whitespace-pre-line rounded-lg border border-[var(--line)] p-3 text-sm">{data.bankInfo}</p> : null}
-        {data.topups.filter((t) => t.qrUrl).slice(0, 1).map((t) => (
-          <div key={t.id} className="flex flex-wrap items-center gap-4 rounded-lg border border-[var(--line)] p-3">
-            <img src={t.qrUrl} alt={tr("wallet_qr_alt", { code: t.ref_code })} className="w-56 rounded-lg bg-white" />
-            <div className="space-y-1 text-sm">
-              <p className="font-semibold">{tr("wallet_qr_title")}</p>
-              <p>{tr("wallet_amount")}: <b>{money(t.amount)}</b></p>
-              <p>{tr("wallet_qr_content")}: <code className="rounded bg-white/10 px-1 text-base">{t.ref_code}</code></p>
-              <p className="max-w-sm text-xs text-[var(--muted)]">{tr("wallet_qr_hint")}</p>
-            </div>
+        {pending.length ? (
+          <div>
+            <h3 className="text-xs font-semibold text-[var(--muted)]">{tr("wallet_pending_title")}</h3>
+            <ul className="divide-y divide-[var(--line)] text-sm">
+              {pending.map((t) => (
+                <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <span><b>{money(t.amount)}</b> · {tr("wallet_ref")} <code className="rounded bg-white/10 px-1">{t.ref_code}</code> · {when(t.created_at)}</span>
+                  <span className="flex items-center gap-2">
+                    <button type="button" className="btn-secondary !min-h-7 text-xs" onClick={() => setPaying(t.id)}>{tr("wallet_show_qr")}</button>
+                    {data.canManage ? (
+                      <button type="button" className="btn-ghost !min-h-7 text-xs" disabled={busy} onClick={() => act(() => api(`/api/wallet/topups/${t.id}`, { method: "DELETE" }))}>{tr("wallet_cancel")}</button>
+                    ) : null}
+                  </span>
+                </li>
+              ))}
+            </ul>
           </div>
-        ))}
-        {data.topups.length ? (
-          <ul className="divide-y divide-[var(--line)] text-sm">
-            {data.topups.map((t) => (
-              <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <span><b>{money(t.amount)}</b> · {tr("wallet_ref")} <code className="rounded bg-white/10 px-1">{t.ref_code}</code> · {when(t.created_at)}</span>
-                <span className="flex items-center gap-2 text-xs">
-                  <span className="text-[var(--muted)]">{tr(`wallet_status_${t.status}`)}</span>
-                  {t.status === "pending" && data.canManage ? (
-                    <button type="button" className="btn-ghost !min-h-7 text-xs" disabled={busy} onClick={() => act(() => api(`/api/wallet/topups/${t.id}`, { method: "DELETE" }))}>{tr("wallet_cancel")}</button>
-                  ) : null}
-                </span>
-              </li>
-            ))}
-          </ul>
         ) : null}
       </section>
 
@@ -193,8 +189,35 @@ export function WalletPage() {
       </section>
 
       <section className="panel p-4">
-        <h2 className="mb-2 text-sm font-semibold">{tr("wallet_history")}</h2>
-        {tx.items.length ? (
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">{tr("wallet_history")}</h2>
+          <div className="flex gap-1">
+            {["ledger", "requests"].map((tab) => (
+              <button key={tab} type="button" aria-pressed={historyTab === tab} className={`btn-ghost !min-h-7 text-xs ${historyTab === tab ? "!border-[var(--accent)] !text-[var(--accent)]" : ""}`} onClick={() => setHistoryTab(tab)}>{tr(`wallet_tab_${tab}`)}</button>
+            ))}
+          </div>
+        </div>
+        {historyTab === "requests" ? (
+          data.topups.length ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="text-left text-xs text-[var(--muted)]">
+                  <tr><th className="py-1">{tr("wallet_time")}</th><th>{tr("wallet_ref")}</th><th>{tr("wallet_status")}</th><th className="text-right">{tr("wallet_amount")}</th></tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--line)]">
+                  {data.topups.map((t) => (
+                    <tr key={t.id}>
+                      <td className="py-1.5 whitespace-nowrap">{when(t.created_at)}</td>
+                      <td><code className="rounded bg-white/10 px-1">{t.ref_code}</code></td>
+                      <td>{tr(`wallet_status_${t.status}`)}</td>
+                      <td className="text-right">{money(t.amount)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : <p className="text-sm text-[var(--muted)]">{tr("wallet_empty")}</p>
+        ) : tx.items.length ? (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="text-left text-xs text-[var(--muted)]">
@@ -214,8 +237,12 @@ export function WalletPage() {
             </table>
           </div>
         ) : <p className="text-sm text-[var(--muted)]">{tr("wallet_empty")}</p>}
-        {tx.nextBefore ? <button type="button" className="btn-ghost mt-2 text-xs" onClick={() => void loadTx(tx.nextBefore).catch(fail)}>{tr("wallet_more")}</button> : null}
+        {historyTab === "ledger" && tx.nextBefore ? <button type="button" className="btn-ghost mt-2 text-xs" onClick={() => void loadTx(tx.nextBefore).catch(fail)}>{tr("wallet_more")}</button> : null}
       </section>
+
+      {paying ? (
+        <PaymentModal id={paying} money={money} bankInfo={data.bankInfo} onPaid={() => void load()} onClose={() => { setPaying(0); void load(); }} />
+      ) : null}
     </div>
   );
 }
