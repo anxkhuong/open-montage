@@ -7,6 +7,7 @@ step() { echo "== $1"; shift; "$@" || { echo "FAIL: $*"; rc=1; }; }
 step "py_compile studio/server" python3 -m compileall -q studio/server
 step "migrations lint" python3 studio/server/migrate.py --check
 step "ops tests" python3 -m unittest tests/studio/test_ops.py
+# shellcheck disable=SC2016  # $f must expand in the inner bash, not here
 step "bash -n scripts" bash -c 'for f in scripts/ops/*.sh studio/deploy/entrypoint.sh; do bash -n "$f" || exit 1; done'
 step "json validity" python3 -c "import json;json.load(open('studio/deploy/observability/signoz-dashboard.json'))"
 if command -v shellcheck >/dev/null; then step shellcheck shellcheck scripts/ops/*.sh; else echo "skip shellcheck (not installed)"; fi
