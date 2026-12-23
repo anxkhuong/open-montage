@@ -1,0 +1,11 @@
+{
+  "name": "bank-payment-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.mjs",
+    "keys": "node scripts/gen-keys.mjs",
+    "db": "npx wrangler d1 execute bank-payments --remote --file=schema.sql",
+    "deploy": "npx wrangler deploy"
+  }
+}

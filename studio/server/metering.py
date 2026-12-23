@@ -255,6 +255,17 @@ def _no_money(metric: str) -> MeteringError:
     return err
 
 
+def _require_storage(org: str, kind: str) -> None:
+    """A full workspace cannot create more media; text generation stays available."""
+    if not org or kind not in _KIND_METRIC:
+        return
+    import storage_quota
+    from ui_messages import ui_msg
+
+    if not storage_quota.fits(org, storage_quota.default_root()):
+        raise MeteringError(ui_msg("storage_full"), metric=_KIND_METRIC[kind])
+
+
 def enforce(kind: str, *, video_seconds: int | None = None) -> None:
     """Admit one generation or raise MeteringError.
 
@@ -268,6 +279,7 @@ def enforce(kind: str, *, video_seconds: int | None = None) -> None:
         return
     import wallet
 
+    _require_storage(org, kind)
     plan = wallet.effective_plan(org) if org else current_plan(tenant)
     limits = plan_limits(plan)
     payg = bool(org) and wallet.is_payg(plan)

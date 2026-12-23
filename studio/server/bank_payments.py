@@ -1,0 +1,483 @@
+"""Bank transfers reported by the payment Worker (``payment-worker/``) -> wallet credits.
+
+The Worker proves the e-mail came from the bank and signs what it read; this module decides
+whether money is credited.  Rules:
+
+* one bank transaction (``event_id``) is stored once, and storing it and crediting the wallet
+  happen in one database transaction;
+* nothing is credited automatically unless ``wallet.autoApprove`` is on, the balance chain is
+  intact, the amount and daily totals are under their limits and the order code is known;
+* everything else waits in the admin console ("held" / "unmatched");
+* an administrator can reverse a wrong credit (even if already spent: it becomes debt), reopen it,
+  and stop automatic approval for one workspace.
+"""
+
+from __future__ import annotations
+
+import base64
+import binascii
+import json
+import os
+import re
+import threading
+import time
+import urllib.request
+from contextlib import contextmanager
+from typing import Any, Iterator
+from urllib.parse import quote, urlencode
+
+import wallet
+
+SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS saas_bank_tx (
+    event_id TEXT PRIMARY KEY,
+    received_at BIGINT NOT NULL,
+    occurred_at BIGINT NOT NULL,
+    amount BIGINT NOT NULL,
+    bank_balance BIGINT NOT NULL,
+    balance_ok BOOLEAN NOT NULL,
+    memo TEXT NOT NULL DEFAULT '',
+    code TEXT NOT NULL DEFAULT '',
+    org_id TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL,
+    reason TEXT NOT NULL DEFAULT '',
+    decided_at BIGINT NOT NULL DEFAULT 0,
+    decided_by TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_bank_tx_status ON saas_bank_tx (status, received_at DESC);
+CREATE INDEX IF NOT EXISTS idx_bank_tx_auto ON saas_bank_tx (decided_at) WHERE status = 'credited';
+CREATE TABLE IF NOT EXISTS saas_bank_blocks (
+    org_id TEXT PRIMARY KEY,
+    note TEXT NOT NULL DEFAULT '',
+    actor TEXT NOT NULL DEFAULT '',
+    ts BIGINT NOT NULL
+);
+"""
+
+COLUMNS = ["event_id", "received_at", "occurred_at", "amount", "bank_balance", "balance_ok", "memo", "code",
+           "org_id", "status", "reason", "decided_at", "decided_by"]
+OPEN = ("held", "unmatched")
+SIGNATURE_WINDOW = 300
+
+
+# --------------------------------------------------------------------------- settings
+
+
+def _cfg() -> dict[str, Any]:
+    return wallet._cfg()  # noqa: SLF001
+
+
+def _num(key: str, default: int) -> int:
+    try:
+        return int(_cfg().get(key, default))
+    except (TypeError, ValueError):
+        return default
+
+
+def site_id() -> str:
+    return str(_cfg().get("bankSiteId") or "").strip()
+
+
+def public_key() -> str:
+    return (os.environ.get("BANK_WEBHOOK_PUBLIC_KEY") or "").strip()
+
+
+def qr_url(amount: int, code: str) -> str:
+    """VietQR image with amount and content filled in; empty until the account is configured."""
+    bank, account = str(_cfg().get("bankBin") or "").strip(), str(_cfg().get("bankAccount") or "").strip()
+    if not bank or not account:
+        return ""
+    query = {"amount": int(amount), "addInfo": code}
+    name = str(_cfg().get("bankAccountName") or "").strip()
+    if name:
+        query["accountName"] = name
+    return f"https://img.vietqr.io/image/{quote(bank)}-{quote(account)}-compact2.png?{urlencode(query)}"
+
+
+def verify_signature(body: bytes, timestamp: str, signature: str, now: float | None = None) -> bool:
+    """Ed25519 over ``<timestamp>.<site>.<body>``; the site name stops replay across websites."""
+    from cryptography.exceptions import InvalidSignature
+    from cryptography.hazmat.primitives.serialization import load_der_public_key
+
+    key, site = public_key(), site_id()
+    if not key or not site:
+        return False
+    try:
+        if abs((now or time.time()) - int(timestamp)) > SIGNATURE_WINDOW:
+            return False
+        load_der_public_key(base64.b64decode(key)).verify(
+            base64.b64decode(signature), f"{timestamp}.{site}.".encode() + body)
+        return True
+    except (InvalidSignature, ValueError, TypeError, binascii.Error):
+        return False
+
+
+# --------------------------------------------------------------------------- stores
+
+
+class _MemoryTx:
+    def __init__(self, rows: dict[str, dict[str, Any]], blocks: set[str], ws: Any) -> None:
+        self.rows, self.blocks, self.ws = rows, blocks, ws
+
+    def blocked(self, org: str) -> bool:
+        return org in self.blocks
+
+    def set_blocked(self, org: str, on: bool, actor: str, note: str) -> None:
+        (self.blocks.add if on else self.blocks.discard)(org)
+
+    def all_rows(self) -> list[dict[str, Any]]:
+        return [dict(r) for r in self.rows.values()]
+
+    def search(self, statuses: tuple[str, ...], q: str, before: int, limit: int) -> list[dict[str, Any]]:
+        def hit(r: dict[str, Any]) -> bool:
+            order = self.topup(r["code"]) if r["code"] else None
+            text = f"{r['event_id']} {r['code']} {r['memo']} {(order or {}).get('email', '')}".lower()
+            return (not statuses or r["status"] in statuses) and (not before or r["received_at"] < before) and q.lower() in text
+
+        rows = sorted(self.all_rows(), key=lambda r: r["received_at"], reverse=True)
+        return [r for r in rows if hit(r)][:limit]
+
+    def count(self, statuses: tuple[str, ...]) -> int:
+        return sum(1 for r in self.rows.values() if r["status"] in statuses)
+
+    def by_ids_prefix(self, refs: list[str]) -> list[dict[str, Any]]:
+        return [r for r in self.all_rows() if r["event_id"].split("-")[0] in refs]
+
+    def between(self, start: int, end: int) -> list[dict[str, Any]]:
+        return [r for r in self.all_rows() if start <= r["occurred_at"] <= end]
+
+    def debit(self, org: str, amount: int, note: str, actor: str) -> None:
+        self.ws.apply(org, -amount, "adjust", note, actor, True)
+
+    def insert(self, row: dict[str, Any]) -> bool:
+        if row["event_id"] in self.rows:
+            return False
+        self.rows[row["event_id"]] = dict(row)
+        return True
+
+    def get(self, event_id: str) -> dict[str, Any] | None:
+        row = self.rows.get(event_id)
+        return dict(row) if row else None
+
+    def update(self, event_id: str, **fields: Any) -> None:
+        self.rows[event_id].update(fields)
+
+    def auto_total(self, since: int, org: str = "") -> int:
+        return sum(r["amount"] for r in self.rows.values()
+                   if r["status"] == "credited" and r["decided_at"] >= since and (not org or r["org_id"] == org))
+
+    def topup(self, code: str) -> dict[str, Any] | None:
+        return next((dict(t) for t in self.ws.topups if t["ref_code"] == code), None)
+
+    def close_topup(self, tid: int, by: str, amount: int) -> bool:
+        return bool(self.ws.close_topup(tid, "approved", by, amount=amount))
+
+    def credit(self, org: str, amount: int, note: str, actor: str) -> None:
+        self.ws.apply(org, amount, "topup", note, actor, True)
+
+
+class _PgTx:
+    def __init__(self, cur: Any, ws: Any) -> None:
+        self.cur, self.ws = cur, ws
+
+    def blocked(self, org: str) -> bool:
+        self.cur.execute("SELECT 1 FROM saas_bank_blocks WHERE org_id=%s", (org,))
+        return self.cur.fetchone() is not None
+
+    def set_blocked(self, org: str, on: bool, actor: str, note: str) -> None:
+        if on:
+            self.cur.execute("INSERT INTO saas_bank_blocks (org_id,note,actor,ts) VALUES (%s,%s,%s,%s) "
+                             "ON CONFLICT (org_id) DO NOTHING", (org, note, actor, int(time.time())))
+        else:
+            self.cur.execute("DELETE FROM saas_bank_blocks WHERE org_id=%s", (org,))
+
+    def _many(self, where: str, args: tuple, limit: int = 1000) -> list[dict[str, Any]]:
+        self.cur.execute(f"SELECT {','.join('b.' + c for c in COLUMNS)} FROM saas_bank_tx b "
+                         f"LEFT JOIN saas_topups t ON b.code <> '' AND t.ref_code = b.code WHERE {where} "
+                         "ORDER BY b.received_at DESC LIMIT %s", (*args, limit))
+        return [dict(zip(COLUMNS, r)) for r in self.cur.fetchall()]
+
+    def search(self, statuses: tuple[str, ...], q: str, before: int, limit: int) -> list[dict[str, Any]]:
+        where, args = ["TRUE"], []
+        if statuses:
+            where.append("b.status = ANY(%s)")
+            args.append(list(statuses))
+        if before:
+            where.append("b.received_at < %s")
+            args.append(before)
+        if q:
+            where.append("position(lower(%s) in lower(concat_ws(' ', b.event_id, b.code, b.memo, t.email))) > 0")
+            args.append(q)
+        return self._many(" AND ".join(where), tuple(args), limit)
+
+    def count(self, statuses: tuple[str, ...]) -> int:
+        self.cur.execute("SELECT count(*) FROM saas_bank_tx WHERE status = ANY(%s)", (list(statuses),))
+        return int(self.cur.fetchone()[0])
+
+    def by_ids_prefix(self, refs: list[str]) -> list[dict[str, Any]]:
+        return self._many("split_part(b.event_id, '-', 1) = ANY(%s)", (refs,), 5000)
+
+    def between(self, start: int, end: int) -> list[dict[str, Any]]:
+        return self._many("b.occurred_at BETWEEN %s AND %s", (start, end), 5000)
+
+    def debit(self, org: str, amount: int, note: str, actor: str) -> None:
+        self.ws.apply_cur(self.cur, org, -amount, "adjust", note, actor, True)
+
+    def insert(self, row: dict[str, Any]) -> bool:
+        self.cur.execute(f"INSERT INTO saas_bank_tx ({','.join(COLUMNS)}) VALUES ({','.join(['%s'] * len(COLUMNS))}) "
+                         "ON CONFLICT (event_id) DO NOTHING", tuple(row[c] for c in COLUMNS))
+        return self.cur.rowcount == 1
+
+    def _one(self, sql: str, args: tuple, cols: list[str]) -> dict[str, Any] | None:
+        self.cur.execute(sql, args)
+        r = self.cur.fetchone()
+        return dict(zip(cols, r)) if r else None
+
+    def get(self, event_id: str) -> dict[str, Any] | None:
+        return self._one(f"SELECT {','.join(COLUMNS)} FROM saas_bank_tx WHERE event_id=%s FOR UPDATE", (event_id,), COLUMNS)
+
+    def update(self, event_id: str, **fields: Any) -> None:
+        cols = [c for c in COLUMNS if c in fields]
+        self.cur.execute(f"UPDATE saas_bank_tx SET {','.join(f'{c}=%s' for c in cols)} WHERE event_id=%s",
+                         (*[fields[c] for c in cols], event_id))
+
+    def auto_total(self, since: int, org: str = "") -> int:
+        self.cur.execute("SELECT COALESCE(SUM(amount),0) FROM saas_bank_tx WHERE status='credited' AND decided_at>=%s "
+                         "AND (%s='' OR org_id=%s)", (since, org, org))
+        return int(self.cur.fetchone()[0])
+
+    def topup(self, code: str) -> dict[str, Any] | None:
+        return self._one(f"SELECT {','.join(self.ws._U)} FROM saas_topups WHERE ref_code=%s FOR UPDATE", (code,), self.ws._U)  # noqa: SLF001
+
+    def close_topup(self, tid: int, by: str, amount: int) -> bool:
+        self.cur.execute("UPDATE saas_topups SET status='approved', decided_at=%s, decided_by=%s, amount=%s "
+                         "WHERE id=%s AND status='pending'", (int(time.time()), by, amount, tid))
+        return self.cur.rowcount == 1
+
+    def credit(self, org: str, amount: int, note: str, actor: str) -> None:
+        self.ws.apply_cur(self.cur, org, amount, "topup", note, actor, True)
+
+
+_lock = threading.RLock()
+
+
+@contextmanager
+def transaction() -> Iterator[Any]:
+    """One atomic unit: bank row, top-up request and wallet change together or not at all."""
+    ws = wallet.store()
+    if isinstance(ws, wallet.PgStore):
+        with ws._pg.connection() as conn, conn.cursor() as cur:  # noqa: SLF001
+            if not getattr(ws, "bank_schema_ready", False):
+                cur.execute(SCHEMA_SQL)
+            # Serialise decisions so two transfers cannot both slip under a daily cap.
+            cur.execute("SELECT pg_advisory_xact_lock(hashtext('saas_bank_tx'))")
+            yield _PgTx(cur, ws)
+        ws.bank_schema_ready = True  # only after the commit that created the table
+    else:
+        with _lock:
+            if not hasattr(ws, "bank_rows"):
+                ws.bank_rows, ws.bank_blocks = {}, set()
+            yield _MemoryTx(ws.bank_rows, ws.bank_blocks, ws)
+
+
+def _with_orders(tx: Any, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    for row in rows:
+        order = tx.topup(row["code"]) if row["code"] else None
+        row["order"] = {"status": order["status"], "amount": order["amount"], "email": order["email"]} if order else None
+    return rows
+
+
+def list_rows(status: str = "", limit: int = 50, q: str = "", before: int = 0) -> list[dict[str, Any]]:
+    """``status``: "open" (waiting for a person), one status, or "" for the whole history."""
+    wanted = OPEN if status == "open" else (status,) if status else ()
+    with transaction() as tx:
+        return _with_orders(tx, tx.search(wanted, q.strip(), before, limit))
+
+
+def summary(now: int | None = None) -> dict[str, Any]:
+    now = now or int(time.time())
+    with transaction() as tx:
+        return {"open": tx.count(OPEN), "autoToday": tx.auto_total(_day_start(now)),
+                "autoDailyCap": _num("autoDailyCap", 0), "autoApprove": bool(_cfg().get("autoApprove"))}
+
+
+def is_blocked(org: str) -> bool:
+    with transaction() as tx:
+        return tx.blocked(org)
+
+
+def set_blocked(org: str, on: bool, actor: str, note: str = "") -> None:
+    with transaction() as tx:
+        tx.set_blocked(org, on, actor, note[:200])
+
+
+def reconcile(statement: str) -> dict[str, Any]:
+    """Compare bank references pasted from a statement with what was recorded (money in only)."""
+    refs = sorted(set(re.findall(r"FT\d{11,}", statement.upper())))
+    if not refs:
+        raise wallet.WalletError("bank_statement_empty")
+    if len(refs) > 2000:
+        raise wallet.WalletError("bank_statement_too_long")
+    with transaction() as tx:
+        matched = tx.by_ids_prefix(refs)
+        found = {r["event_id"].split("-")[0] for r in matched}
+        extra: list[dict[str, Any]] = []
+        if matched:  # recorded inside the statement's period, yet the statement does not list it
+            times = [r["occurred_at"] for r in matched]
+            extra = [r for r in tx.between(min(times), max(times)) if r["event_id"].split("-")[0] not in refs]
+        extra = _with_orders(tx, extra)
+    return {"checked": len(refs), "matched": len(found), "missing": [r for r in refs if r not in found], "extra": extra}
+
+
+def alert(text: str) -> None:
+    """Optional chat notification (Slack / Discord incoming webhook); never blocks or fails a payment."""
+    url = (os.environ.get("BANK_ALERT_WEBHOOK") or "").strip()
+    if not url.startswith("https://"):
+        return
+
+    def send() -> None:
+        body = json.dumps({"text": text, "content": text}).encode()
+        try:
+            urllib.request.urlopen(urllib.request.Request(url, data=body, headers={"content-type": "application/json"}), timeout=10)
+        except Exception as exc:  # noqa: BLE001
+            print(f"[bank] alert failed: {type(exc).__name__}", flush=True)
+
+    threading.Thread(target=send, daemon=True).start()
+
+
+def worker_call(path: str, method: str = "GET") -> dict[str, Any]:
+    """Status / retry on the payment Worker (quarantined mails and failed deliveries live there)."""
+    base = (os.environ.get("BANK_WORKER_URL") or "").strip().rstrip("/")
+    token = (os.environ.get("BANK_WORKER_TOKEN") or "").strip()
+    if not base or not token:
+        return {"configured": False}
+    req = urllib.request.Request(base + path, method=method,
+                                 headers={"authorization": f"Bearer {token}", "user-agent": "studio-admin"})
+    try:
+        with urllib.request.urlopen(req, timeout=10) as res:  # noqa: S310 - operator-configured https URL
+            return {"configured": True, "ok": True, **json.load(res)}
+    except Exception as exc:  # noqa: BLE001
+        return {"configured": True, "ok": False, "error": type(exc).__name__}
+
+
+# --------------------------------------------------------------------------- decisions
+
+
+def _day_start(now: int) -> int:
+    offset = _num("bankUtcOffsetHours", 7) * 3600
+    return (now + offset) // 86400 * 86400 - offset
+
+
+def _hold_reason(tx: Any, event: dict[str, Any], order: dict[str, Any], now: int) -> str:
+    amount = event["amount"]
+    if not _cfg().get("autoApprove"):
+        return "auto_off"
+    if not event["balanceOk"]:
+        return "balance_unverified"
+    if now - event["occurredAt"] > _num("autoMaxAgeHours", 24) * 3600:
+        return "stale"
+    if tx.blocked(order["org_id"]):
+        return "workspace_blocked"
+    if order["status"] == "rejected":
+        return "order_rejected"
+    if amount > _num("autoMax", 0):
+        return "over_limit"
+    since = _day_start(now)
+    if tx.auto_total(since) + amount > _num("autoDailyCap", 0):
+        return "daily_cap"
+    if tx.auto_total(since, order["org_id"]) + amount > _num("autoOrgDailyCap", 0):
+        return "org_daily_cap"
+    return ""
+
+
+def parse_event(data: Any) -> dict[str, Any] | None:
+    """Accept only well-formed *incoming* transfers."""
+    if not isinstance(data, dict) or data.get("direction") != "in":
+        return None
+    ints = [data.get(k) for k in ("amount", "balance", "occurredAt")]
+    if any(type(v) is not int or abs(v) > 10**12 for v in ints) or ints[0] <= 0:
+        return None
+    event_id = data.get("id")
+    if not isinstance(event_id, str) or not 8 <= len(event_id) <= 80:
+        return None
+    return {"id": event_id, "amount": ints[0], "balance": ints[1], "occurredAt": ints[2],
+            "memo": str(data.get("memo") or "")[:300], "code": str(data.get("code") or "")[:32],
+            "balanceOk": data.get("balanceOk") is True}
+
+
+def receive(event: dict[str, Any], now: int | None = None) -> str:
+    """Store one transfer and credit it if every rule passes.  Returns its status or "duplicate"."""
+    status = _receive(event, now)
+    if status in OPEN:
+        alert(f"Bank transfer of {event['amount']:,} is waiting for review ({status}).")
+    return status
+
+
+def _receive(event: dict[str, Any], now: int | None = None) -> str:
+    now = now or int(time.time())
+    row = {"event_id": event["id"], "received_at": now, "occurred_at": event["occurredAt"], "amount": event["amount"],
+           "bank_balance": event["balance"], "balance_ok": event["balanceOk"], "memo": event["memo"],
+           "code": event["code"], "org_id": "", "status": "unmatched", "reason": "no_code", "decided_at": 0,
+           "decided_by": ""}
+    with transaction() as tx:
+        if not tx.insert(row):
+            return "duplicate"
+        order = tx.topup(event["code"]) if event["code"] else None
+        if not order:
+            if event["code"]:
+                tx.update(event["id"], reason="unknown_code")
+            return "unmatched"
+        reason = _hold_reason(tx, event, order, now)
+        if reason:
+            tx.update(event["id"], status="held", reason=reason, org_id=order["org_id"])
+            return "held"
+        # A request already settled (second transfer, or cancelled) still belongs to that workspace.
+        if order["status"] == "pending":
+            tx.close_topup(order["id"], "bank", event["amount"])
+        tx.credit(order["org_id"], event["amount"], order["ref_code"], "bank")
+        tx.update(event["id"], status="credited", reason="", org_id=order["org_id"], decided_at=now, decided_by="bank")
+        return "credited"
+
+
+def reverse(event_id: str, actor: str) -> dict[str, Any]:
+    """Take back a credit, once.  Money already spent turns into debt."""
+    with transaction() as tx:
+        row = tx.get(event_id)
+        if not row or row["status"] not in ("credited", "manual"):
+            raise wallet.WalletError("bank_tx_not_credited")
+        tx.debit(row["org_id"], row["amount"], f"reverse {event_id}", actor)
+        tx.update(event_id, status="reversed", decided_at=int(time.time()), decided_by=actor)
+        return {**row, "status": "reversed"}
+
+
+def reopen(event_id: str, actor: str) -> dict[str, Any]:
+    """Put a dismissed or reversed transfer back in the waiting list."""
+    with transaction() as tx:
+        row = tx.get(event_id)
+        if not row or row["status"] not in ("dismissed", "reversed"):
+            raise wallet.WalletError("bank_tx_not_closed")
+        tx.update(event_id, status="held", reason="reopened", decided_at=int(time.time()), decided_by=actor)
+        return {**row, "status": "held"}
+
+
+def resolve(event_id: str, actor: str, *, ref: str = "", confirm_extra: bool = False, dismiss: bool = False) -> dict[str, Any]:
+    """An administrator credits (to the order ``ref``) or dismisses a waiting transfer, once."""
+    with transaction() as tx:
+        row = tx.get(event_id)
+        if not row or row["status"] not in OPEN:
+            raise wallet.WalletError("bank_tx_not_open")
+        done = {"reason": "", "decided_at": int(time.time()), "decided_by": actor}
+        if dismiss:
+            tx.update(event_id, status="dismissed", **done)
+            return {**row, "status": "dismissed"}
+        order = tx.topup((ref or row["code"]).strip().upper())
+        if not order:
+            raise wallet.WalletError("bank_tx_unknown_ref")
+        if order["status"] == "pending":
+            tx.close_topup(order["id"], actor, row["amount"])
+        elif not confirm_extra:
+            # Already settled (maybe approved by hand for this very transfer): ask before adding again.
+            raise wallet.WalletError("bank_tx_order_settled")
+        tx.credit(order["org_id"], row["amount"], order["ref_code"], actor)
+        tx.update(event_id, status="manual", org_id=order["org_id"], code=order["ref_code"], **done)
+        return {**row, "status": "manual", "org_id": order["org_id"], "code": order["ref_code"]}

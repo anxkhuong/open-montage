@@ -286,7 +286,7 @@ export function AgentPage({ config, seedPrompt = "", onCreated, onNeedKeys, onRe
 
   return (
     <PageShell
-      eyebrow="Creation agent"
+      eyebrow={tr("ui_eyebrow_agent")}
       title={tr("ui_agent_creation_agent")}
       description={tr("ui_agent_one_sentence_or_a_whole_script")}
     >

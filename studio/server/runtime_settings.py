@@ -269,6 +269,7 @@ def _locale_text(key: str, loc: str) -> str:
 
 
 def plans_view() -> dict[str, Any]:
+    import storage_quota
     from platform_config import load_platform_config
 
     cfg = load_platform_config()
@@ -290,6 +291,7 @@ def plans_view() -> dict[str, Any]:
             "priceMonthly": p.get("priceMonthly", 0),
             "monthlyCredits": p.get("monthlyCredits", 0),
             "seats": p.get("seats", 1),
+            "storageMb": storage_quota.plan_mb(pid, p),
             "features": list(p.get("features") or []),
             "payg": bool(p.get("payg")),
             "limits": {per: {k: int((limits.get(per) or {}).get(k) or 0) for k in _METRICS} for per in _PERIODS},
@@ -323,6 +325,12 @@ def _num(v: Any, key: str, lo: float, hi: float, as_int: bool = True) -> Any:
     return int(n) if as_int else round(n, 2)
 
 
+def _storage_default(plan_id: str) -> int:
+    import storage_quota
+
+    return storage_quota.plan_mb(plan_id, {})
+
+
 def plans_save(actor: dict[str, Any], body: dict[str, Any]) -> dict[str, Any]:
     locales = registry()["locales"]
     feats = set(registry()["planFeatures"])
@@ -350,6 +358,7 @@ def plans_save(actor: dict[str, Any], body: dict[str, Any]) -> dict[str, Any]:
             "priceMonthly": _num(p.get("priceMonthly", 0), f"{pid}.price", 0, 10_000_000, as_int=False),
             "monthlyCredits": _num(p.get("monthlyCredits", 0), f"{pid}.credits", 0, 1_000_000_000),
             "seats": _num(p.get("seats", 1), f"{pid}.seats", 1, 100_000),
+            "storageMb": _num(p.get("storageMb", _storage_default(pid)), f"{pid}.storage", 0, 100_000_000),
             "features": features,
             "payg": bool(p.get("payg")),
         })

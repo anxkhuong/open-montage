@@ -100,8 +100,8 @@ function JobRow({ job, onOpen }) {
             {job.title || job.projectId}
           </button>
           <div className="mt-1 text-[11px] text-[var(--muted)]">{tr("ui_jobs_step", {
-              projectId: job.projectId,
-              1: job.step || "—"
+              projectId: job.title || job.projectId,
+              1: (job.steps || []).find((s) => s.id === job.step)?.label || "—"
             })}{job.updatedAt ? ` ${tr("ui_jobs_updated", {
   updatedAt: job.updatedAt
 })}` : ""}
@@ -305,9 +305,6 @@ export function JobsPage({ onOpenProject }) {
     void loadHttp(false);
   };
 
-  const q = data?.mediaQueue || {};
-  const pool = q.pool || {};
-  const qProg = q.progress || {};
   const jobs = data?.autoProduce || [];
 
   const liveLabel =
@@ -316,7 +313,7 @@ export function JobsPage({ onOpenProject }) {
 
   return (
     <PageShell
-      eyebrow="Ops"
+      eyebrow={tr("ui_jobs_eyebrow")}
       title={tr("ui_jobs_job_queue")}
       description={tr("ui_jobs_websocket_push_for_the_queue_and")}
       actions={
@@ -339,36 +336,11 @@ export function JobsPage({ onOpenProject }) {
       }
     >
       <div className="space-y-5">
-        {data?.note ? <p className="text-xs text-[var(--muted)]">{data.note}</p> : null}
-
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard label={tr("ui_jobs_queue_backend")} value={q.backend || "—"} hint={data?.polledAt ? tr("ui_jobs_synced", {
-            polledAt: data.polledAt
-          }) : ""} />
-          <StatCard
-            label={tr("ui_jobs_pending")}
-            value={q.redisPending ?? pool.pending ?? 0}
-            hint={
-              q.backend === "redis"
-                ? tr("ui_jobs_images_videos", {
-                0: q.redisImagePending ?? 0,
-                1: q.redisVideoPending ?? 0
-              })
-                : tr("ui_jobs_thread_pool_queue")
-            }
-            progress={qProg.loadPct}
-          />
-          <StatCard label={tr("ui_jobs_processing")} value={q.redisProcessing ?? "—"} hint={tr("ui_jobs_pool_workers", {
-            0: pool.workers ?? "—"
-          })} />
-          <StatCard label={tr("ui_jobs_pipeline_jobs")} value={jobs.length} hint={tr("ui_jobs_running_paused_failed_recently_done")} />
+          {["running", "queued", "failed", "done"].map((status) => (
+            <StatCard key={status} label={STATUS_LABEL[status]} value={jobs.filter((j) => j.status === status).length} />
+          ))}
         </div>
-
-        {q.redisError ? (
-          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
-            Redis：{q.redisError}
-          </div>
-        ) : null}
 
         <section className="space-y-3">
           <h2 className="text-sm font-semibold">{tr("ui_jobs_one_click_pipeline")}</h2>

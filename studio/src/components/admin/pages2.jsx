@@ -292,6 +292,7 @@ function PlanCard({ plan, view, onChange, onRemove, isNew }) {
         <label className="block"><span className="label">{tr("adm_pr_price", { cur: view.currency })}</span><input type="number" min="0" step="0.01" className={num} value={plan.priceMonthly} onChange={(e) => set({ priceMonthly: e.target.value })} /></label>
         <label className="block"><span className="label">{tr("adm_pr_credits")}</span><input type="number" min="0" className={num} value={plan.monthlyCredits} onChange={(e) => set({ monthlyCredits: e.target.value })} /></label>
         <label className="block"><span className="label">{tr("adm_pr_seats")}</span><input type="number" min="1" className={num} value={plan.seats} onChange={(e) => set({ seats: e.target.value })} /></label>
+        <label className="block"><span className="label">{tr("adm_pr_storage")}</span><input type="number" min="0" className={num} value={plan.storageMb} onChange={(e) => set({ storageMb: e.target.value })} /></label>
       </div>
       <label className="flex items-center gap-1.5 text-xs">
         <input type="checkbox" checked={Boolean(plan.payg)} onChange={(e) => set({ payg: e.target.checked })} />
@@ -356,7 +357,7 @@ export function PricingPage() {
     }
     setSaving(false);
   };
-  const blank = { id: "", name: {}, desc: {}, priceMonthly: 0, monthlyCredits: 0, seats: 1, features: ["basic_models"], limits: { day: {}, month: {} } };
+  const blank = { id: "", name: {}, desc: {}, priceMonthly: 0, monthlyCredits: 0, seats: 1, storageMb: 500, features: ["basic_models"], limits: { day: {}, month: {} } };
   return (
     <div className="space-y-4">
       {!data.metering ? <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">{tr("adm_pr_metering_off")} <button type="button" className={link} onClick={() => go("#/settings")}>{tr("adm_nav_settings")}</button></div> : null}

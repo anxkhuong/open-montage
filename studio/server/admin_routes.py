@@ -207,6 +207,36 @@ async def wallet_topup_decide(tid: int, action: str, request: Request) -> JSONRe
     return _out(ext.topup_decide(_user(), tid, action, await _body(request)))
 
 
+@router.get("/wallet/bank")
+def wallet_bank(request: Request) -> JSONResponse:
+    return _out(ext.bank_page(_user(), dict(request.query_params)))
+
+
+@router.get("/wallet/bank-worker")
+def wallet_bank_worker() -> JSONResponse:
+    return _out(ext.bank_worker(_user()))
+
+
+@router.post("/wallet/bank-worker/retry")
+def wallet_bank_worker_retry() -> JSONResponse:
+    return _out(ext.bank_worker(_user(), retry=True))
+
+
+@router.post("/wallet/bank-reconcile")
+async def wallet_bank_reconcile(request: Request) -> JSONResponse:
+    return _out(ext.bank_reconcile(_user(), await _body(request)))
+
+
+@router.post("/wallet/orgs/{org_id}/bank-block")
+async def wallet_bank_block(org_id: str, request: Request) -> JSONResponse:
+    return _out(ext.bank_block(_user(), org_id, await _body(request)))
+
+
+@router.post("/wallet/bank/{event_id}")
+async def wallet_bank_resolve(event_id: str, request: Request) -> JSONResponse:
+    return _out(ext.bank_resolve(_user(), event_id, await _body(request)))
+
+
 @router.get("/wallet/orgs/{org_id}")
 def wallet_view(org_id: str) -> JSONResponse:
     return _out(ext.wallet_view(_user(), org_id))
@@ -215,6 +245,11 @@ def wallet_view(org_id: str) -> JSONResponse:
 @router.post("/wallet/orgs/{org_id}/money")
 async def wallet_money(org_id: str, request: Request) -> JSONResponse:
     return _out(ext.wallet_money(_user(), org_id, await _body(request)))
+
+
+@router.post("/wallet/orgs/{org_id}/storage")
+async def wallet_storage(org_id: str, request: Request) -> JSONResponse:
+    return _out(ext.wallet_storage(_user(), org_id, await _body(request)))
 
 
 @router.post("/wallet/orgs/{org_id}/plan")

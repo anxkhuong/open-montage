@@ -190,7 +190,7 @@ export function CanvasPage({ projects, config, onOpenProject }) {
 
   return (
     <PageShell
-      eyebrow="Canvas"
+      eyebrow={tr("ui_eyebrow_canvas")}
       title={tr("ui_canvas_infinite_canvas")}
       description={tr("ui_canvas_shows_the_current_project_s_pipeline")}
       actions={

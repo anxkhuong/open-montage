@@ -1045,6 +1045,12 @@ pages:
 
 # SaaS billing skeleton (workstream `billing`). Plan labels live in locales
 # (nameKey/descKey). No real payment gateway is wired; provider = mock/stub.
+# Disk quota per workspace, in MB (server/storage_quota.py). 0 = unlimited.
+# A plan's own storageMb (edited in the admin Pricing page) wins over planMb.
+storage:
+  planMb: { free: 500, payg: 2048, pro: 20480, team: 102400 }
+  fallbackMb: 500
+
 billing:
   provider: mock            # mock | (future) stripe, ...
   currency: VND
@@ -1155,3 +1161,13 @@ wallet:
   minTopup: 50000
   topupAmounts: "50000,100000,200000,500000"
   bankInfo: ""             # bank / account shown to customers next to their reference code
+  # Automatic bank transfers (payment-worker/README.md). Public key: env BANK_WEBHOOK_PUBLIC_KEY.
+  refPrefix: "XP"          # order codes start with this; same as `prefix` in the Worker's sites.js
+  bankSiteId: "xuongphimai" # same as `id` in the Worker's sites.js
+  bankBin: "963388"        # VietQR bank id (963388 = Timo by Ban Viet)
+  bankAccount: ""          # account number; empty = no QR code
+  bankAccountName: ""
+  autoApprove: false       # true = credit matching transfers without an administrator
+  autoMax: 500000          # largest transfer credited automatically
+  autoDailyCap: 5000000    # all workspaces, per day
+  autoOrgDailyCap: 2000000 # one workspace, per day

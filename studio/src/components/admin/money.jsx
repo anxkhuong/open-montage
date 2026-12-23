@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api } from "../../api";
 import { getLocale, tr } from "../../lib/i18n";
+import { formatBytes } from "../../lib/bytes.js";
 import { toast } from "../../lib/toast";
 import { formatMoney } from "../../lib/money";
 import { Card, errMsg, fmtTime, post, qs, useLoad } from "./ui";
@@ -91,7 +92,33 @@ export function WalletPanel({ orgId, title, onSaved }) {
   if (error) return <p className="text-sm text-rose-300">{error}</p>;
   if (loading && !data) return null;
   const done = () => { reload(); onSaved?.(); };
-  return <WalletForm key={`${orgId}:${data.plan}:${data.planUntil}:${data.mode}:${data.creditLimit}`} orgId={orgId} title={title} data={data} onDone={done} />;
+  return <WalletForm key={`${orgId}:${data.plan}:${data.planUntil}:${data.mode}:${data.creditLimit}:${data.storage?.overrideMb}`} orgId={orgId} title={title} data={data} onDone={done} />;
+}
+
+function StorageTerms({ storage, busy, onSave }) {
+  const [own, setOwn] = useState(storage.overrideMb >= 0);
+  const [mb, setMb] = useState(storage.overrideMb >= 0 ? storage.overrideMb : storage.planMb);
+  const size = (v) => (v ? formatBytes(v * 1024 * 1024) : tr("adm_storage_unlimited"));
+  return (
+    <div className="flex flex-wrap items-end gap-3">
+      <div>
+        <span className="label">{tr("adm_storage_used")}</span>
+        <div className="py-2">{formatBytes(storage.usedBytes)} / {size(storage.limitMb)}</div>
+      </div>
+      <label><span className="label">{tr("adm_storage_source")}</span>
+        <select className="field !w-56" value={own ? "own" : "plan"} onChange={(e) => setOwn(e.target.value === "own")}>
+          <option value="plan">{tr("adm_storage_by_plan", { size: size(storage.planMb) })}</option>
+          <option value="own">{tr("adm_storage_own")}</option>
+        </select>
+      </label>
+      {own ? (
+        <label><span className="label">{tr("adm_storage_mb")}</span>
+          <input type="number" min="0" className="field !w-40" value={mb} onChange={(e) => setMb(e.target.value)} />
+        </label>
+      ) : null}
+      <button type="button" className="btn-secondary !min-h-9" disabled={busy || (own && mb === "")} onClick={() => onSave(own ? Math.round(Number(mb)) : null)}>{tr("adm_storage_save")}</button>
+    </div>
+  );
 }
 
 function WalletForm({ orgId, title, data, onDone }) {
@@ -125,6 +152,11 @@ function WalletForm({ orgId, title, data, onDone }) {
   return (
     <Card title={`${title || tr("adm_wallet_title")} · ${tr("adm_balance")}: ${money(data.balance)}`}>
       <div className="space-y-4 text-sm">
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={data.bankBlocked} disabled={busy} onChange={(e) => void run("/bank-block", { blocked: e.target.checked })} />
+          <span>{tr("adm_bank_block_org")}</span>
+        </label>
+        <StorageTerms storage={data.storage} busy={busy} onSave={(storageMb) => void run("/storage", { storageMb })} />
         <div className="flex flex-wrap items-end gap-3">
           <label><span className="label">{tr("adm_money_op")}</span>
             <select className="field !w-48" value={op} onChange={(e) => setOp(e.target.value)}>

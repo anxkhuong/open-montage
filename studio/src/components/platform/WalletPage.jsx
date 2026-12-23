@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Loader2, Wallet } from "lucide-react";
 import { api } from "../../api";
 import { getLocale, tr, useLocale } from "../../lib/i18n";
+import { formatBytes } from "../../lib/bytes.js";
 import { toast } from "../../lib/toast";
 import { formatMoney } from "../../lib/money";
 
@@ -42,6 +43,26 @@ export function WalletPage() {
   useEffect(() => {
     void load();
   }, []);
+
+  // While a QR code is on screen, look for the bank's confirmation every few seconds.
+  const waiting = (data?.topups || []).filter((t) => t.qrUrl).map((t) => t.id).join(",");
+  useEffect(() => {
+    if (!waiting) return undefined;
+    const id = window.setInterval(async () => {
+      try {
+        const next = await api("/api/wallet");
+        const paid = next.topups.some((t) => t.status === "approved" && waiting.split(",").includes(String(t.id)));
+        setData(next);
+        if (paid) {
+          toast.success(tr("wallet_paid"));
+          await loadTx();
+        }
+      } catch {
+        /* try again on the next tick */
+      }
+    }, 5000);
+    return () => window.clearInterval(id);
+  }, [waiting]);
 
   const act = async (fn, okKey) => {
     setBusy(true);
@@ -116,6 +137,17 @@ export function WalletPage() {
         ) : <p className="text-sm text-[var(--muted)]">{tr("wallet_owner_only")}</p>}
         <p className="text-xs text-[var(--muted)]">{tr("wallet_topup_how", { min: money(data.minTopup) })}</p>
         {data.bankInfo ? <p className="whitespace-pre-line rounded-lg border border-[var(--line)] p-3 text-sm">{data.bankInfo}</p> : null}
+        {data.topups.filter((t) => t.qrUrl).slice(0, 1).map((t) => (
+          <div key={t.id} className="flex flex-wrap items-center gap-4 rounded-lg border border-[var(--line)] p-3">
+            <img src={t.qrUrl} alt={tr("wallet_qr_alt", { code: t.ref_code })} className="w-56 rounded-lg bg-white" />
+            <div className="space-y-1 text-sm">
+              <p className="font-semibold">{tr("wallet_qr_title")}</p>
+              <p>{tr("wallet_amount")}: <b>{money(t.amount)}</b></p>
+              <p>{tr("wallet_qr_content")}: <code className="rounded bg-white/10 px-1 text-base">{t.ref_code}</code></p>
+              <p className="max-w-sm text-xs text-[var(--muted)]">{tr("wallet_qr_hint")}</p>
+            </div>
+          </div>
+        ))}
         {data.topups.length ? (
           <ul className="divide-y divide-[var(--line)] text-sm">
             {data.topups.map((t) => (
@@ -141,6 +173,7 @@ export function WalletPage() {
               <div className="font-semibold">{p.name?.[locale] || p.name?.vi || p.id}</div>
               <div className="mt-1 text-lg">{p.priceMonthly > 0 ? `${money(p.priceMonthly)} ${tr("wallet_per_month")}` : p.payg ? tr("wallet_payg") : tr("wallet_free")}</div>
               <p className="mt-1 flex-1 text-xs text-[var(--muted)]">{p.desc?.[locale] || p.desc?.vi || ""}</p>
+              <p className="mt-2 text-xs">{p.storageMb ? tr("storage_plan", { size: formatBytes(p.storageMb * 1024 * 1024) }) : tr("storage_plan_unlimited")}</p>
               {p.payg ? (
                 <ul className="mt-2 text-xs text-[var(--muted)]">
                   <li>{tr("wallet_price_image", { price: money(data.prices.images) })}</li>

@@ -11,6 +11,7 @@ from typing import Any
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
+import bank_payments
 import metering
 import runtime_settings
 import wallet
@@ -63,7 +64,10 @@ def overview() -> JSONResponse:
         "overage": wallet.overage_allowed(), "minTopup": wallet.min_topup(),
         "topupAmounts": [_int(x) for x in str(cfg.get("topupAmounts") or "").split(",") if _int(x) > 0],
         "bankInfo": str(cfg.get("bankInfo") or ""),
-        "topups": wallet.store().list_topups(org=org, limit=10),
+        "topups": [
+            {**t, "qrUrl": bank_payments.qr_url(t["amount"], t["ref_code"]) if t["status"] == "pending" else ""}
+            for t in wallet.store().list_topups(org=org, limit=10)
+        ],
         "usage": metering.summary()["periods"],
     })
 

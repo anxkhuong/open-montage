@@ -75,6 +75,10 @@ MESSAGES: dict[str, dict[str, str]] = {
         "en": "You have reached the {period} {metric} limit of the {plan} plan ({limit}). Upgrade your plan or wait for the reset.",
         "vi": "Bạn đã đạt giới hạn {metric} {period} của gói {plan} ({limit}). Hãy nâng cấp gói hoặc chờ đặt lại hạn mức.",
     },
+    "storage_full": {
+        "en": "Your storage is full. Delete some files or projects, or choose a plan with more space.",
+        "vi": "Dung lượng lưu trữ đã đầy. Hãy xoá bớt tệp hoặc dự án, hoặc chọn gói có dung lượng lớn hơn.",
+    },
     "insufficient_balance": {
         "en": "Not enough balance. Top up your wallet or choose a plan.",
         "vi": "Số dư không đủ. Hãy nạp thêm tiền hoặc chọn gói cước.",

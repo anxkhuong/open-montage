@@ -21,6 +21,9 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
+import asset_library
+from auth_context import get_current_user
+
 from security_config import security_config
 
 
@@ -76,6 +79,11 @@ def export_user_data(store, projects_root: Path, uid: str, *, include_media: boo
     pg = _pg()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         ids = owned_project_ids(store, uid)[:max_projects]
+        user = get_current_user() or {}
+        if user.get("saas") and user.get("role") == "owner" and user.get("tenantId"):
+            lib = asset_library.library_id_for(str(user["tenantId"]))
+            if store.load(lib):
+                ids.append(lib)
         secrets = _read_json(_user_dir(root, uid) / "secrets.json")
         if pg and not secrets:
             secrets = pg.load_kv(kv_keys_for_user(uid)[0])
@@ -148,6 +156,14 @@ def delete_user_data(store, projects_root: Path, uid: str, tenant_ids: list[str]
         if store.delete(pid):
             report["projects"] += 1
     scopes = [uid] + [f"t_{_valid_uid(t)}" for t in (tenant_ids or [])]
+    for tid in tenant_ids or []:
+        lib = asset_library.library_id_for(_valid_uid(tid))
+        store.delete(lib)
+        if pg_lib := _pg():
+            try:
+                pg_lib.delete_kv(f"prompts:{lib}")
+            except Exception:
+                pass
     for scope in scopes:
         udir = _user_dir(root, scope)
         if udir.resolve().parent == (root / ".users").resolve() and udir.is_dir():

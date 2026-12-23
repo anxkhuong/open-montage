@@ -73,6 +73,56 @@
           "type": "string",
           "labelKey": "adm_set_bank_info",
           "helpKey": "adm_set_bank_info_help"
+        },
+        {
+          "key": "wallet.bankBin",
+          "type": "string",
+          "labelKey": "adm_set_bank_bin",
+          "helpKey": "adm_set_bank_bin_help",
+          "pattern": "^[0-9]{0,10}$"
+        },
+        {
+          "key": "wallet.bankAccount",
+          "type": "string",
+          "labelKey": "adm_set_bank_account",
+          "helpKey": "adm_set_bank_account_help",
+          "pattern": "^[0-9A-Za-z]{0,30}$"
+        },
+        {
+          "key": "wallet.bankAccountName",
+          "type": "string",
+          "labelKey": "adm_set_bank_name",
+          "helpKey": "adm_set_bank_name_help"
+        },
+        {
+          "key": "wallet.autoApprove",
+          "type": "bool",
+          "labelKey": "adm_set_auto_approve",
+          "helpKey": "adm_set_auto_approve_help"
+        },
+        {
+          "key": "wallet.autoMax",
+          "type": "int",
+          "labelKey": "adm_set_auto_max",
+          "helpKey": "adm_set_auto_max_help",
+          "min": 0,
+          "max": 1000000000
+        },
+        {
+          "key": "wallet.autoDailyCap",
+          "type": "int",
+          "labelKey": "adm_set_auto_cap",
+          "helpKey": "adm_set_auto_cap_help",
+          "min": 0,
+          "max": 10000000000
+        },
+        {
+          "key": "wallet.autoOrgDailyCap",
+          "type": "int",
+          "labelKey": "adm_set_auto_org_cap",
+          "helpKey": "adm_set_auto_org_cap_help",
+          "min": 0,
+          "max": 10000000000
         }
       ]
     },

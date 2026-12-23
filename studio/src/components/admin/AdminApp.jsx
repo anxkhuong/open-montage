@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { Activity, Building2, FolderKanban, History, LayoutDashboard, LogOut, ScrollText, Server, Settings2, Share2, Tags, Users, ShieldCheck, KeyRound, Banknote } from "lucide-react";
+import { Activity, Building2, FolderKanban, History, LayoutDashboard, LogOut, ScrollText, Server, Settings2, Share2, Tags, Users, ShieldCheck, KeyRound, Banknote, Landmark } from "lucide-react";
 import { tr, useLocale } from "../../lib/i18n";
 import {
   AuditPage, DashboardPage, EventsPage, OrgDetailPage, OrgsPage, SocialPage, SystemPage, UserDetailPage, UsersPage,
 } from "./pages";
 import { ActivityPage, PricingPage, ProjectDetailPage, ProjectsPage, SettingsPage } from "./pages2";
+import { BankPage } from "./bank";
 import { TopupsPage } from "./money";
 import { KeysSettings } from "../platform/KeysSettings";
 import { api } from "../../api";
@@ -18,6 +19,7 @@ const NAV = [
   ["projects", FolderKanban, "adm_nav_projects"],
   ["pricing", Tags, "adm_nav_pricing"],
   ["topups", Banknote, "adm_nav_topups"],
+  ["bank", Landmark, "adm_nav_bank"],
   ["keys", KeyRound, "adm_nav_keys"],
   ["social", Share2, "adm_nav_social"],
   ["audit", ScrollText, "adm_nav_audit"],
@@ -45,6 +47,18 @@ export function AdminApp({ user, brand, onLogout }) {
   useEffect(() => {
     api("/api/config").then(setConfig).catch(() => {});
   }, []);
+  // Badge: bank transfers waiting for a person.
+  const [waiting, setWaiting] = useState(0);
+  useEffect(() => {
+    const load = () => api("/api/admin/wallet/bank?status=open&limit=1").then((r) => setWaiting(r.summary.open)).catch(() => {});
+    void load();
+    const timer = window.setInterval(load, 30_000);
+    window.addEventListener("bank-changed", load);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("bank-changed", load);
+    };
+  }, [page]);
   let body;
   if (page === "users") body = id ? <UserDetailPage key={id} uid={id} me={user} /> : <UsersPage />;
   else if (page === "orgs") body = id ? <OrgDetailPage key={id} oid={id} /> : <OrgsPage />;
@@ -54,6 +68,7 @@ export function AdminApp({ user, brand, onLogout }) {
   else if (page === "pricing") body = <PricingPage />;
   else if (page === "settings") body = <SettingsPage />;
   else if (page === "topups") body = <TopupsPage />;
+  else if (page === "bank") body = <BankPage />;
   else if (page === "keys") body = <KeysSettings config={config} />;
   else if (page === "social") body = <SocialPage />;
   else if (page === "audit") body = <AuditPage />;
@@ -75,6 +90,7 @@ export function AdminApp({ user, brand, onLogout }) {
             >
               <Icon className="h-4 w-4" />
               {tr(label)}
+              {key === "bank" && waiting ? <span className="ml-auto rounded-full bg-amber-500/20 px-1.5 text-[11px] text-amber-300">{waiting}</span> : null}
             </a>
           ))}
         </nav>

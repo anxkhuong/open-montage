@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS saas_wallets (
     plan_until BIGINT NOT NULL DEFAULT 0,
     updated_at BIGINT NOT NULL DEFAULT 0
 );
+ALTER TABLE saas_wallets ADD COLUMN IF NOT EXISTS storage_mb BIGINT NOT NULL DEFAULT -1;
 CREATE INDEX IF NOT EXISTS idx_wallets_debt ON saas_wallets (balance) WHERE balance < 0;
 CREATE TABLE IF NOT EXISTS saas_wallet_tx (
     id BIGSERIAL PRIMARY KEY,
@@ -125,7 +126,7 @@ def default_plan() -> str:
 
 # --------------------------------------------------------------------------- stores
 
-_EMPTY = {"balance": 0, "mode": "prepaid", "credit_limit": 0, "plan_until": 0}
+_EMPTY = {"balance": 0, "mode": "prepaid", "credit_limit": 0, "plan_until": 0, "storage_mb": -1}
 
 
 def _floor(w: dict[str, Any]) -> int:
@@ -196,7 +197,7 @@ class MemoryStore:
 
 
 class PgStore:
-    _W = ["balance", "mode", "credit_limit", "plan_until"]
+    _W = ["balance", "mode", "credit_limit", "plan_until", "storage_mb"]
     _T = ["id", "org_id", "ts", "delta", "balance", "kind", "note", "actor"]
     _U = ["id", "org_id", "user_id", "email", "amount", "ref_code", "status", "created_at", "decided_at", "decided_by"]
 
@@ -215,27 +216,30 @@ class PgStore:
             return [dict(zip(cols, r)) for r in cur.fetchall()]
 
     def get(self, org: str) -> dict[str, Any]:
-        r = self._rows("SELECT balance,mode,credit_limit,plan_until FROM saas_wallets WHERE org_id=%s", (org,), self._W)
+        r = self._rows("SELECT balance,mode,credit_limit,plan_until,storage_mb FROM saas_wallets WHERE org_id=%s", (org,), self._W)
         return r[0] if r else dict(_EMPTY)
 
     def apply(self, org: str, delta: int, kind: str, note: str, actor: str, force: bool) -> int:
-        now = int(time.time())
         with self._pg.connection() as conn, conn.cursor() as cur:
-            cur.execute("INSERT INTO saas_wallets (org_id,updated_at) VALUES (%s,%s) ON CONFLICT (org_id) DO NOTHING", (org, now))
-            # One conditional UPDATE: the row lock makes concurrent charges safe.
-            cur.execute(
-                "UPDATE saas_wallets SET balance=balance+%s, updated_at=%s WHERE org_id=%s AND "
-                "(%s OR balance+%s >= CASE WHEN mode='postpaid' THEN -credit_limit ELSE 0 END) RETURNING balance",
-                (delta, now, org, force or delta >= 0, delta))
-            row = cur.fetchone()
-            if not row:
-                raise WalletError("insufficient_balance")
-            cur.execute("INSERT INTO saas_wallet_tx (org_id,ts,delta,balance,kind,note,actor) VALUES (%s,%s,%s,%s,%s,%s,%s)",
-                        (org, now, delta, row[0], kind, note, actor))
-            return int(row[0])
+            return self.apply_cur(cur, org, delta, kind, note, actor, force)
+
+    def apply_cur(self, cur: Any, org: str, delta: int, kind: str, note: str, actor: str, force: bool) -> int:
+        now = int(time.time())
+        cur.execute("INSERT INTO saas_wallets (org_id,updated_at) VALUES (%s,%s) ON CONFLICT (org_id) DO NOTHING", (org, now))
+        # One conditional UPDATE: the row lock makes concurrent charges safe.
+        cur.execute(
+            "UPDATE saas_wallets SET balance=balance+%s, updated_at=%s WHERE org_id=%s AND "
+            "(%s OR balance+%s >= CASE WHEN mode='postpaid' THEN -credit_limit ELSE 0 END) RETURNING balance",
+            (delta, now, org, force or delta >= 0, delta))
+        row = cur.fetchone()
+        if not row:
+            raise WalletError("insufficient_balance")
+        cur.execute("INSERT INTO saas_wallet_tx (org_id,ts,delta,balance,kind,note,actor) VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                    (org, now, delta, row[0], kind, note, actor))
+        return int(row[0])
 
     def set_fields(self, org: str, **fields: Any) -> None:
-        cols = [c for c in ("mode", "credit_limit", "plan_until") if c in fields]
+        cols = [c for c in ("mode", "credit_limit", "plan_until", "storage_mb") if c in fields]
         sets = ",".join(f"{c}=EXCLUDED.{c}" for c in cols)
         with self._pg.connection() as conn, conn.cursor() as cur:
             cur.execute(f"INSERT INTO saas_wallets (org_id,{','.join(cols)}) VALUES (%s,{','.join(['%s'] * len(cols))}) "
@@ -332,6 +336,12 @@ def set_terms(org: str, mode: str, credit_limit: int) -> None:
     store().set_fields(org, mode=mode, credit_limit=int(credit_limit))
 
 
+def ref_prefix() -> str:
+    """Letters that start this website's order codes; the payment Worker routes by them."""
+    raw = "".join(c for c in str(_cfg().get("refPrefix") or "").upper() if "A" <= c <= "Z")
+    return raw[:4] or "TT"
+
+
 def request_topup(org: str, amount: int, user_id: str, email: str) -> dict[str, Any]:
     if amount < min_topup() or amount > 10**10:
         raise WalletError("topup_amount")
@@ -339,7 +349,7 @@ def request_topup(org: str, amount: int, user_id: str, email: str) -> dict[str, 
     if len(pending) >= 5:
         raise WalletError("topup_too_many")
     return store().add_topup({"org_id": org, "user_id": user_id, "email": email, "amount": int(amount),
-                              "ref_code": "TT" + secrets.token_hex(4).upper(), "created_at": int(time.time())})
+                              "ref_code": ref_prefix() + secrets.token_hex(4).upper(), "created_at": int(time.time())})
 
 
 def decide_topup(tid: int, approve: bool, actor: str, amount: int = 0) -> dict[str, Any]:

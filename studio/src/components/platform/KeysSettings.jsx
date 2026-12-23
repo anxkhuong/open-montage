@@ -1444,7 +1444,7 @@ export function UsageSettings() {
   const logsMeta = data?.logsMeta || { total: 0, page: 1, pageCount: 1, offset: 0, limit: pageSize };
 
   return (
-    <PageShell eyebrow="Settings" title={tr("ui_keys_settings_usage")} description={tr("ui_keys_settings_see_call_counts_tokens_cost_and")}>
+    <PageShell eyebrow={tr("ui_eyebrow_settings")} title={tr("ui_keys_settings_usage")} description={tr("ui_keys_settings_see_call_counts_tokens_cost_and")}>
       <div className="space-y-5">
       <QuotaPanel />
       <div className="flex flex-wrap items-center gap-3">
@@ -1489,11 +1489,10 @@ export function UsageSettings() {
           <Loader2 className="h-4 w-4 animate-spin" />{" "}{tr("ui_keys_settings_loading_usage")}</div>
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {[
               [tr("ui_keys_settings_total_requests"), fmtNum(hero.requests)],
               [tr("ui_keys_settings_tokens_actually_used"), fmtNum(hero.tokens)],
-              [tr("ui_keys_settings_cache_hit_rate"), fmtPct(hero.cache_hit_rate)],
               [tr("ui_keys_settings_estimated_cost"), fmtUsd(hero.cost_usd)],
               [tr("ui_keys_settings_success_rate"), fmtPct(hero.success_rate)],
             ].map(([label, value]) => (
@@ -1516,8 +1515,6 @@ export function UsageSettings() {
               <div className="mb-1 flex flex-wrap gap-3 text-[11px] text-[var(--muted)]">
                 <span className="text-sky-400">{tr("ui_keys_settings_input")}</span>
                 <span className="text-emerald-400">{tr("ui_keys_settings_output")}</span>
-                <span className="text-orange-400">{tr("ui_keys_settings_cache_write")}</span>
-                <span className="text-violet-400">{tr("ui_keys_settings_cache_hit")}</span>
                 <span className="text-rose-400">{tr("ui_keys_settings_cost")}</span>
               </div>
               <div className="label">{tr("ui_keys_settings_token_cost_trend")}</div>
@@ -1526,8 +1523,6 @@ export function UsageSettings() {
                 series={[
                   { name: "in", data: trend.tokens_in || [], color: "#38bdf8" },
                   { name: "out", data: trend.tokens_out || [], color: "#34d399" },
-                  { name: "cw", data: trend.cache_write || [], color: "#fb923c" },
-                  { name: "cr", data: trend.cache_read || [], color: "#a78bfa" },
                   {
                     name: "cost",
                     data: (trend.cost_usd || []).map((v) => Number(v) * 100000),
@@ -1728,7 +1723,7 @@ export function KeysSettings({ config, onUpdated }) {
 
   return (
     <PageShell
-      eyebrow="Settings"
+      eyebrow={tr("ui_eyebrow_settings")}
       title={tr("ui_keys_settings_model_settings")}
       description={tr("ui_keys_settings_manage_text_and_media_providers_current", {
         activeLabel: activeLabel

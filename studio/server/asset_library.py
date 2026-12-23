@@ -45,8 +45,25 @@ PROMPT_CATEGORIES = (
 )
 
 
+def _saas_user() -> dict[str, Any]:
+    import tenancy
+    from auth_context import get_current_user
+
+    user = get_current_user() or {}
+    return user if tenancy.enabled() and user.get("saas") and user.get("tenantId") else {}
+
+
+def library_id_for(tenant_id: str) -> str:
+    return f"{_LIBRARY_ID}_{tenant_id}" if tenant_id else _LIBRARY_ID
+
+
 def library_id() -> str:
-    return _LIBRARY_ID
+    """SaaS users get their workspace's own library; self-hosted keeps the single folder."""
+    return library_id_for(str(_saas_user().get("tenantId") or ""))
+
+
+def is_library(project_id: str) -> bool:
+    return project_id == _LIBRARY_ID or project_id.startswith(_LIBRARY_ID + "_")
 
 
 def upload_exts() -> set[str]:
@@ -54,11 +71,12 @@ def upload_exts() -> set[str]:
 
 
 def ensure_library_root(projects_root: Path) -> Path:
-    root = projects_root / _LIBRARY_ID
+    lib = library_id()
+    root = projects_root / lib
     (root / "media" / "uploads").mkdir(parents=True, exist_ok=True)
     payload = {
         "project": {
-            "id": _LIBRARY_ID,
+            "id": lib,
             "title": "Thư viện tư liệu cá nhân",
             "updatedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "hidden": True,
@@ -67,12 +85,14 @@ def ensure_library_root(projects_root: Path) -> Path:
         "entities": [],
         "shots": [],
     }
+    if lib != _LIBRARY_ID:
+        payload["project"]["tenantId"] = str(_saas_user()["tenantId"])
     pg_on = False
     try:
         import pg_backend as _pg
 
         pg_on = bool(_pg.enabled())
-        if pg_on and _pg.load_project(_LIBRARY_ID) is None:
+        if pg_on and _pg.load_project(lib) is None:
             _pg.upsert_project(payload)
     except Exception:  # noqa: BLE001
         pg_on = False
@@ -163,7 +183,7 @@ def scan_media_assets(pid: str, title: str, root: Path) -> list[dict[str, Any]]:
             continue
         rel = path.relative_to(root).as_posix()
         kind = asset_kind(path.suffix)
-        uploaded = pid == _LIBRARY_ID or rel.startswith("media/uploads/")
+        uploaded = is_library(pid) or rel.startswith("media/uploads/")
         health = inspect_media(path, kind=kind if kind in {"image", "video", "audio"} else None)
         items.append(
             {
@@ -189,10 +209,10 @@ def scan_media_assets(pid: str, title: str, root: Path) -> list[dict[str, Any]]:
 def collect_assets(store: Any, projects_root: Path) -> list[dict[str, Any]]:
     items: list[dict[str, Any]] = []
     lib_root = ensure_library_root(projects_root)
-    items.extend(scan_media_assets(_LIBRARY_ID, "Thư viện tư liệu cá nhân", lib_root))
+    items.extend(scan_media_assets(library_id(), "Thư viện tư liệu cá nhân", lib_root))
     for project in store.list_items():
         pid = str(project.get("id") or "")
-        if not pid or pid == _LIBRARY_ID:
+        if not pid or is_library(pid):
             continue
         root = store._dir(pid)
         if not root or not root.is_dir():
@@ -253,7 +273,7 @@ def delete_asset(projects_root: Path, store: Any, project_id: str, rel_path: str
     rel = (rel_path or "").strip().lstrip("/")
     if not pid or not rel or ".." in rel:
         return False
-    if pid == _LIBRARY_ID:
+    if pid == library_id():
         root = ensure_library_root(projects_root)
     else:
         root = store._dir(pid)
@@ -281,14 +301,14 @@ def load_prompts(projects_root: Path) -> list[dict[str, Any]]:
         import pg_backend as _pg
 
         if _pg.enabled():
-            hit = _pg.load_kv("prompts:_library")
+            hit = _pg.load_kv(f"prompts:{library_id()}")
             if isinstance(hit, dict):
                 data = hit
             elif path.is_file():
                 # One-shot migrate disk → PG if row missing
                 disk = json.loads(path.read_text(encoding="utf-8"))
                 if isinstance(disk, dict):
-                    _pg.upsert_kv("prompts:_library", disk)
+                    _pg.upsert_kv(f"prompts:{library_id()}", disk)
                     data = disk
     except Exception:  # noqa: BLE001
         data = None
@@ -311,7 +331,7 @@ def save_prompts(projects_root: Path, items: list[dict[str, Any]]) -> None:
         import pg_backend as _pg
 
         if _pg.enabled():
-            _pg.upsert_kv("prompts:_library", payload)
+            _pg.upsert_kv(f"prompts:{library_id()}", payload)
             return
     except Exception as exc:  # noqa: BLE001
         raise RuntimeError(f"Lưu prompt vào Postgres thất bại: {exc}") from exc

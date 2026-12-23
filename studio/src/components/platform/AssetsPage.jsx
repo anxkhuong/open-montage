@@ -23,6 +23,7 @@ import { ModalOverlay } from "../ModalPortal";
 import { PromptLibraryTab } from "./PromptLibraryTab";
 
 import { tr, localized, useLocale } from "../../lib/i18n";
+import StorageBar from "./StorageBar.jsx";
 
 const PAGE_SIZE = 60;
 
@@ -306,6 +307,7 @@ export function AssetsPage({ onUsePrompt, onUseInNewProject, authed = false, onR
   const [preview, setPreview] = useState(null);
   const [total, setTotal] = useState(0);
   const [brokenCount, setBrokenCount] = useState(0);
+  const [storage, setStorage] = useState(null);
   const [hasMore, setHasMore] = useState(false);
   const [nextOffset, setNextOffset] = useState(null);
   const [selectMode, setSelectMode] = useState(false);
@@ -339,6 +341,7 @@ export function AssetsPage({ onUsePrompt, onUseInNewProject, authed = false, onR
       setAssets((prev) => (append ? [...prev, ...batch] : batch));
       setTotal(data.total || batch.length);
       setBrokenCount(Number(data.brokenCount) || 0);
+      setStorage(data.storage || null);
       setHasMore(Boolean(data.hasMore));
       setNextOffset(data.nextOffset ?? null);
     } catch (error) {
@@ -488,7 +491,7 @@ export function AssetsPage({ onUsePrompt, onUseInNewProject, authed = false, onR
 
   return (
     <PageShell
-      eyebrow="Library"
+      eyebrow={tr("ui_eyebrow_library")}
       title={tr("ui_assets_my_assets")}
       description={tr("ui_assets_manage_uploads_ai_results_and_your")}
     >
@@ -500,6 +503,8 @@ export function AssetsPage({ onUsePrompt, onUseInNewProject, authed = false, onR
         className="hidden"
         onChange={(e) => void onUploadFiles(e.target.files)}
       />
+
+      {tab === "assets" ? <StorageBar storage={storage} /> : null}
 
       {/* Row 1: 文件夹图标 + 素材/提示词 | 上传·选择 — 对齐有彩 */}
       <div className="mb-4 flex items-center justify-between gap-3">

@@ -241,9 +241,9 @@ def _iter_raw_events() -> list[dict[str, Any]]:
 
 
 def _visible_tenant() -> str | None:
-    """SaaS mode: tenant users only see their workspace's events; platform admins see all.
+    """SaaS mode: everyone, platform admins included, only sees their workspace's events.
 
-    Returns None for "no filtering" (self-hosted or admin), else the tenant id ("" = nothing visible).
+    Returns None for "no filtering" (self-hosted), else the tenant id ("" = nothing visible).
     """
     try:
         import tenancy
@@ -255,10 +255,6 @@ def _visible_tenant() -> str | None:
         user = get_current_user()
         if not user or not user.get("saas"):
             return ""  # anonymous / legacy users see nothing in SaaS mode
-        import admin_console
-
-        if admin_console.is_admin(user):
-            return None
         return str(user.get("tenantId") or "")
     except Exception:
         return ""
@@ -478,60 +474,3 @@ def query_usage(
         "updatedAt": _now_iso(),
         "serverTime": int(time.time()),
     }
-
-
-def seed_demo_if_empty(projects_root: Path | None = None) -> int:
-    """Insert a few sample rows so the usage UI can be reviewed with data."""
-    try:
-        path = usage_path(projects_root)
-    except RuntimeError:
-        return 0
-    if path.is_file() and path.stat().st_size > 0:
-        return 0
-    now = datetime.now(timezone.utc)
-    samples = [
-        ("cursor", "auto", "text", True, 1200, 800, 1800),
-        ("deepseek", "deepseek-chat", "text", True, 2400, 1600, 2200),
-        ("openai", "gpt-4o-mini", "text", True, 900, 600, 1100),
-        ("volcengine", "seedream", "image", True, 0, 0, 4500),
-        ("volcengine", "seedance", "video", False, 0, 0, 12000),
-        ("anthropic", "claude-sonnet-4-5", "text", True, 3000, 2000, 3500),
-        ("qwen", "qwen-plus", "text", True, 1500, 900, 1600),
-        ("cursor", "auto", "text", True, 1100, 700, 2000),
-    ]
-    n = 0
-    for i, (prov, model, kind, ok, tin, tout, lat) in enumerate(samples):
-        ts = (now - timedelta(hours=i * 5)).isoformat()
-        event = {
-            "ts": ts,
-            "provider": prov,
-            "model": model,
-            "kind": kind,
-            "ok": ok,
-            "status": 200 if ok else 500,
-            "tokens_in": tin,
-            "tokens_out": tout,
-            "cache_read": 200 if kind == "text" and i % 2 == 0 else 0,
-            "cache_write": 100 if kind == "text" and i % 3 == 0 else 0,
-            "latency_ms": lat,
-            "ttft_ms": 400 if kind == "text" else None,
-            "streaming": kind == "text",
-            "error": "" if ok else "demo failure",
-        }
-        event["tokens_total"] = (
-            event["tokens_in"] + event["tokens_out"] + event["cache_read"] + event["cache_write"]
-        )
-        event["cost_usd"] = estimate_cost(
-            kind=kind,
-            model=model,
-            tokens_in=tin,
-            tokens_out=tout,
-            cache_read=event["cache_read"],
-            cache_write=event["cache_write"],
-        )
-        with _lock:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            with path.open("a", encoding="utf-8") as fh:
-                fh.write(json.dumps(event, ensure_ascii=False) + "\n")
-        n += 1
-    return n

@@ -67,8 +67,25 @@ def test_platform_wide_endpoints_are_admin_only(env):
     c = env
     a = _signup(c, "alice@a.test")
     assert c.post("/api/settings/jobs/purge-satisfied-stills", headers=a).status_code == 403
+
+
+def test_asset_library_and_saved_prompts_are_per_workspace(env):
+    c = env
+    a, b = _signup(c, "alice@a.test"), _signup(c, "bob@b.test")
     r = c.post("/api/platform/assets/upload", json={"dataUrl": "data:text/plain;base64,aGk=", "filename": "x.txt"}, headers=a)
-    assert r.status_code == 403
+    assert r.status_code == 200, r.text
+    asset = r.json()["asset"]
+    names = lambda h: [x["name"] for x in c.get("/api/platform/assets", headers=h).json()["assets"]]
+    assert asset["name"] in names(a)
+    assert asset["name"] not in names(b) and asset["name"] not in names({})
+    item = {"items": [{"projectId": asset["projectId"], "path": asset["path"]}]}
+    assert c.request("DELETE", "/api/platform/assets", json=item, headers=b).status_code == 404
+    assert c.get(f"/api/projects/{asset['projectId']}", headers=b).status_code == 404
+    assert c.request("DELETE", "/api/platform/assets", json=item, headers=a).json()["deleted"] == 1
+
+    assert c.post("/api/platform/prompts", json={"text": "alice-secret-prompt"}, headers=a).status_code == 200
+    assert "alice-secret-prompt" in c.get("/api/platform/prompts", headers=a).text
+    assert "alice-secret-prompt" not in c.get("/api/platform/prompts", headers=b).text
 
 
 def test_byok_keys_and_credits_are_per_workspace(env, tmp_path):
@@ -254,3 +271,57 @@ def test_social_routes_are_per_user_and_validate_ownership(env):
     assert c.post("/api/social/jobs/zzz/retry", headers=b).status_code == 404
     assert c.delete("/api/social/accounts/zzz", headers=b).status_code == 404
     assert c.patch("/api/social/accounts/zzz", json={"autoPublish": True}, headers=b).status_code == 404
+
+
+def test_storage_quota_follows_plan_and_admin_override(env, tmp_path, monkeypatch):
+    import activity
+    import metering
+    import storage_quota
+    import wallet
+
+    c = env
+    monkeypatch.setenv("STUDIO_PLATFORM_ADMINS", "root@thonit.test")
+    monkeypatch.setenv("PROJECTS_ROOT", str(tmp_path))
+    admin, a, b = _signup(c, "root@thonit.test"), _signup(c, "alice@a.test"), _signup(c, "bob@b.test")
+    org = c.get("/api/saas/orgs", headers=a).json()["data"][0]["id"]
+    upload = lambda h: c.post("/api/platform/assets/upload", json={"dataUrl": "data:text/plain;base64,aGk=", "filename": "x.txt"}, headers=h)
+    quota = lambda h: c.get("/api/platform/assets", headers=h).json()["storage"]
+    set_own = lambda v, h=admin: c.post(f"/api/admin/wallet/orgs/{org}/storage", json={"storageMb": v}, headers=h)
+
+    assert quota(a) == {"usedBytes": 0, "limitMb": 500}  # the free plan's default
+    assert set_own(0, a).status_code in (401, 403, 404)  # members cannot raise their own quota
+    assert set_own(-5).status_code == 400 and set_own(True).status_code == 400
+
+    r = c.post("/api/projects", json={"title": "big-film", "brief": "x"}, headers=a)
+    pid = r.json().get("id") or r.json()["project"]["id"]
+    media = tmp_path / pid / "media" / "videos"
+    media.mkdir(parents=True, exist_ok=True)
+    (media / "take.mp4").write_bytes(b"0" * (2 * storage_quota.MB))
+    activity.flush()
+
+    view = set_own(2).json()["storage"]
+    assert view["overrideMb"] == 2 and view["planMb"] == 500 and view["usedBytes"] >= 2 * storage_quota.MB
+    full = upload(a)
+    assert full.status_code == 413, full.text
+    assert upload(b).status_code == 200  # another workspace is not affected
+    with pytest.raises(metering.MeteringError):
+        metering._require_storage(org, "image")
+    metering._require_storage(org, "text")
+
+    assert set_own(0).json()["storage"]["limitMb"] == 0  # unlimited
+    assert upload(a).status_code == 200
+    assert set_own(None).json()["storage"]["limitMb"] == 500
+
+    # An administrator changes the plan's quota: everyone who follows the plan gets it.
+    pricing = c.get("/api/admin/pricing", headers=admin).json()
+    for plan in pricing["plans"]:
+        if plan["id"] == wallet.effective_plan(org):
+            plan["storageMb"] = 1
+    saved = c.post("/api/admin/pricing", json=pricing, headers=admin)
+    assert saved.status_code == 200, saved.text
+    assert quota(a)["limitMb"] == 1
+    assert upload(a).status_code == 413
+
+    assert c.delete(f"/api/projects/{pid}", headers=a).status_code == 200
+    activity.flush()
+    assert upload(a).status_code == 200  # deleting the film freed the space

@@ -1,0 +1,20 @@
+# Cloudflare Worker: bank e-mail -> ledger -> signed webhook. Deploy steps: README.md
+name = "bank-payment-worker"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "bank-payments"
+database_id = "DIEN_ID_D1_VAO_DAY"   # printed by: npx wrangler d1 create bank-payments
+
+[triggers]
+crons = ["* * * * *"]                 # retry webhooks, release held deliveries
+
+# Personal values are NOT written here (this file is committed). Set them with
+# `npx wrangler secret put NAME`: FORWARD_TO, RECIPIENT, OWNER_NAME, SIGNING_KEY, STATUS_TOKEN, ALERT_URL (optional)
+[vars]
+BANK_DOMAIN = "timo.vn"
+
+[observability]
+enabled = true

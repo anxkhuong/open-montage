@@ -16,6 +16,8 @@ from pathlib import Path
 from typing import Any
 
 import activity
+import bank_payments
+import storage_quota
 import admin_console as ac
 import admin_ops as ops
 import admin_store
@@ -310,6 +312,80 @@ def topup_decide(user: dict[str, Any], tid: int, action: str, body: dict[str, An
     return 200, {"ok": True, "topup": row}
 
 
+def bank_page(user: dict[str, Any], query: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    """Bank transfers received from the payment Worker: waiting ones or the searchable history."""
+    if (d := _deny(user)):
+        return d
+    try:
+        before = int(query.get("before") or 0)
+    except (TypeError, ValueError):
+        before = 0
+    size = _lim(query, 30)
+    rows = bank_payments.list_rows(str(query.get("status") or ""), size + 1, str(query.get("q") or "")[:100], before)
+    more = len(rows) > size
+    rows = rows[:size]
+    return 200, {"ok": True, "items": rows, "nextBefore": rows[-1]["received_at"] if more else 0,
+                 "configured": bool(bank_payments.public_key()), "summary": bank_payments.summary(),
+                 "currency": rs.plans_view()["currency"]}
+
+
+def bank_resolve(user: dict[str, Any], event_id: str, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    """``action``: credit (default), dismiss, reverse, reopen.  Reversing needs a written reason."""
+    if (d := _deny(user)):
+        return d
+    action = str(body.get("action") or "credit")
+    reason = str(body.get("reason") or "").strip()[:200]
+    actor = str(user.get("email") or "")
+    if action == "reverse" and not reason:
+        return ac._err(400, "admin_reason_required", "reason required")
+    try:
+        if action == "reverse":
+            row = bank_payments.reverse(event_id, actor)
+        elif action == "reopen":
+            row = bank_payments.reopen(event_id, actor)
+        elif action in {"credit", "dismiss"}:
+            row = bank_payments.resolve(event_id, actor, ref=str(body.get("ref") or ""),
+                                        confirm_extra=body.get("confirmExtra") is True, dismiss=action == "dismiss")
+        else:
+            return ac._err(400, "setting_invalid", "bad action")
+    except wallet.WalletError as e:
+        return ac._err(409, e.code, e.code)
+    ac.audit().record(user, f"bank.{action}", row["org_id"] or "-",
+                      {"amount": row["amount"], "ref": row["code"], "event": event_id, "reason": reason})
+    return 200, {"ok": True, "tx": row}
+
+
+def bank_reconcile(user: dict[str, Any], body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    if (d := _deny(user)):
+        return d
+    try:
+        result = bank_payments.reconcile(str(body.get("statement") or "")[:500_000])
+    except wallet.WalletError as e:
+        return ac._err(400, e.code, e.code)
+    return 200, {"ok": True, **result, "currency": rs.plans_view()["currency"]}
+
+
+def bank_worker(user: dict[str, Any], retry: bool = False) -> tuple[int, dict[str, Any]]:
+    if (d := _deny(user)):
+        return d
+    if retry:
+        ac.audit().record(user, "bank.retry_deliveries", "-", {})
+        return 200, {"ok": True, "worker": bank_payments.worker_call("/retry", "POST")}
+    return 200, {"ok": True, "worker": bank_payments.worker_call("/status")}
+
+
+def bank_block(user: dict[str, Any], org_id: str, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    """Stop (or resume) automatic approval for one workspace."""
+    if (d := _deny(user)):
+        return d
+    if not tenancy.get_store().get_org(org_id):
+        return ac._err(404, "admin_user_not_found", "organization not found")
+    on = body.get("blocked") is True
+    bank_payments.set_blocked(org_id, on, str(user.get("email") or ""))
+    ac.audit().record(user, "bank.block" if on else "bank.unblock", org_id, {})
+    return wallet_view(user, org_id)
+
+
 def wallet_terms(user: dict[str, Any], org_id: str, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
     if (d := _deny(user)):
         return d
@@ -335,7 +411,28 @@ def wallet_view(user: dict[str, Any], org_id: str) -> tuple[int, dict[str, Any]]
                  "currency": plans["currency"], "plan": wallet.effective_plan(org_id),
                  "plans": [{"id": p["id"], "name": p.get("name"), "priceMonthly": p.get("priceMonthly")} for p in plans["plans"]],
                  "transactions": wallet.store().list_tx(org_id, 0, 20),
-                 "topups": wallet.store().list_topups(org=org_id, limit=10)}
+                 "topups": wallet.store().list_topups(org=org_id, limit=10),
+                 "bankBlocked": bank_payments.is_blocked(org_id),
+                 "storage": {**storage_quota.status(org_id, storage_quota.default_root()),
+                             "overrideMb": storage_quota.override_mb(org_id),
+                             "planMb": storage_quota.plan_mb(wallet.effective_plan(org_id))}}
+
+
+def wallet_storage(user: dict[str, Any], org_id: str, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    """``storageMb``: this workspace's own quota (0 = unlimited), or null to follow its plan."""
+    if (d := _deny(user)):
+        return d
+    if not tenancy.get_store().get_org(org_id):
+        return ac._err(404, "admin_user_not_found", "organization not found")
+    value = body.get("storageMb")
+    if value is None:
+        value = storage_quota.FOLLOW_PLAN
+    elif isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 100_000_000:
+        return ac._err(400, "setting_invalid", "bad storage quota")
+    before = storage_quota.override_mb(org_id)
+    wallet.store().set_fields(org_id, storage_mb=value)
+    ac.audit().record(user, "wallet.storage", org_id, {"from": before, "to": value})
+    return wallet_view(user, org_id)
 
 
 def wallet_money(user: dict[str, Any], org_id: str, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:

@@ -82,6 +82,7 @@ from platform_config import (  # noqa: E402
 import asset_library as assetlib  # noqa: E402
 from pinterest_feed import fetch_pins, fetch_remote_image  # noqa: E402
 import inspire_store  # noqa: E402
+import storage_quota  # noqa: E402
 import prompt_library  # noqa: E402
 import growth  # noqa: E402
 import admin_routes  # noqa: E402
@@ -93,7 +94,7 @@ from settings_store import byok_enabled, is_preference_key, load_and_apply, publ
 from security_middleware import cors_kwargs, install_security  # noqa: E402
 from privacy_routes import build_router as build_privacy_router  # noqa: E402
 from store import ProjectStore, ensure_seed_projects  # noqa: E402
-from usage_store import init_usage, query_usage, seed_demo_if_empty  # noqa: E402
+from usage_store import init_usage, query_usage  # noqa: E402
 from credits_store import (  # noqa: E402
     complete_challenge,
     init_credits,
@@ -126,6 +127,7 @@ CORS_ORIGINS = [
 AUTH_PUBLIC_PREFIXES = (
     "/api/legal/",  # terms / privacy (security-compliance)
     "/api/health",
+    "/api/payments/bank/webhook",  # signed by the payment Worker; no login
     "/api/livez",  # ops-observability probes
     "/api/ready",
     "/api/config",
@@ -258,7 +260,6 @@ ensure_seed_projects(PROJECTS_ROOT, SEED_ROOT)
 load_and_apply(PROJECTS_ROOT)
 init_usage(PROJECTS_ROOT)
 init_credits(PROJECTS_ROOT)
-seed_demo_if_empty(PROJECTS_ROOT)
 SEEDANCE_MODELS = seedance_models()
 
 
@@ -913,8 +914,19 @@ async def test_keys() -> dict[str, Any]:
     return {"results": results, "keys": public_status()}
 
 
+def _require_library_write() -> None:
+    """SaaS: saving into the workspace library needs a signed-in, non-viewer member."""
+    if not tenancy.enabled():
+        return
+    user = get_current_user() or {}
+    if not user.get("saas"):
+        raise _http_error(401, "login required")
+    if user.get("role") not in tenancy.WRITE_ROLES:
+        raise _http_error(403, "your role is read-only in this workspace")
+
+
 def _require_platform_admin_in_saas(what: str) -> None:
-    """SaaS mode: platform-wide resources (shared library, global usage/queue) are admin-only.
+    """SaaS mode: platform-wide resources (global queue) are admin-only.
 
     Self-hosted (tenancy disabled) behaviour is unchanged.
     """
@@ -1006,6 +1018,8 @@ def _build_jobs_payload() -> dict[str, Any]:
     from job_queue import queue_stats
 
     queue = queue_stats()
+    if tenancy.enabled():
+        queue = {}  # platform-wide queue internals belong to the admin console, not customers
     active_statuses = {"running", "queued", "paused", "failed"}
     auto_jobs: list[dict[str, Any]] = []
     try:
@@ -1217,7 +1231,12 @@ def platform_assets(
     total = len(items)
     page = items[offset : offset + limit]
     next_offset = offset + limit if offset + limit < total else None
+    from auth_context import get_current_user
+
+    who = get_current_user() or {}
+    org = str(who.get("tenantId") or "") if tenancy.enabled() and who.get("saas") else ""
     return {
+        "storage": storage_quota.status(org, PROJECTS_ROOT) if org else None,
         "assets": page,
         "total": total,
         "offset": offset,
@@ -1229,10 +1248,22 @@ def platform_assets(
     }
 
 
+def _require_storage(adding: int) -> None:
+    """SaaS workspaces may not store more than their quota."""
+    from auth_context import get_current_user
+
+    user = get_current_user() or {}
+    org = str(user.get("tenantId") or "")
+    if not (tenancy.enabled() and user.get("saas") and org):
+        return
+    if not storage_quota.fits(org, PROJECTS_ROOT, adding):
+        raise _http_error(413, ui_msg("storage_full"))
+
+
 @app.post("/api/platform/assets/upload")
 async def platform_assets_upload(request: Request) -> dict[str, Any]:
     """Upload personal reference media into the shared library (有彩-style 个人素材)."""
-    _require_platform_admin_in_saas("shared library upload")  # one folder for all tenants
+    _require_library_write()
     body = await request.json()
     data_url = str(body.get("dataUrl") or "")
     filename = str(body.get("filename") or "upload.bin")
@@ -1270,6 +1301,7 @@ async def platform_assets_upload(request: Request) -> dict[str, Any]:
         }.get(mime, "")
     if ext not in allowed:
         raise _http_error(400, "unsupported file type")
+    _require_storage(len(raw))
     root = assetlib.ensure_library_root(PROJECTS_ROOT)
     name = f"{int(time.time())}-{uuid.uuid4().hex[:8]}{ext}"
     dest = root / "media" / "uploads" / name
@@ -1288,10 +1320,6 @@ async def platform_assets_upload(request: Request) -> dict[str, Any]:
     lib = assetlib.library_id()
     try:
         STORE.persist_media(lib, rel, data=raw)
-        # Keep library project row alive so hydrate restores _library on redeploy.
-        lib_state = STORE.load(lib)
-        if lib_state:
-            STORE.save(lib_state)
     except Exception:
         pass
     return {
@@ -1318,11 +1346,10 @@ def _assert_asset_delete_allowed(project_id: str) -> None:
     pid = unquote(project_id or "").strip()
     if not pid:
         return
-    if pid == assetlib.library_id():
-        if tenancy.enabled():
-            # The shared library is one folder for all tenants; deleting from it is not
-            # tenant-safe until the library is split per tenant.
-            raise _http_error(403, "the shared asset library is read-only in SaaS mode")
+    if assetlib.is_library(pid):
+        if pid != assetlib.library_id():
+            raise _http_error(404, "project not found")  # another workspace's library
+        _require_library_write()
         return
     _assert_project_access(pid, write=True)
 
@@ -1363,6 +1390,7 @@ def platform_prompts(
 
 @app.post("/api/platform/prompts")
 async def platform_prompts_upsert(request: Request) -> dict[str, Any]:
+    _require_library_write()
     body = await request.json()
     try:
         item = assetlib.upsert_prompt(PROJECTS_ROOT, body if isinstance(body, dict) else {})
@@ -1373,6 +1401,7 @@ async def platform_prompts_upsert(request: Request) -> dict[str, Any]:
 
 @app.delete("/api/platform/prompts/{prompt_id}")
 def platform_prompts_delete(prompt_id: str) -> dict[str, Any]:
+    _require_library_write()
     ok = assetlib.delete_prompt(PROJECTS_ROOT, unquote(prompt_id))
     if not ok:
         raise _http_error(404, "prompt not found")
@@ -1384,8 +1413,10 @@ def platform_prompts_delete(prompt_id: str) -> dict[str, Any]:
 app.include_router(prompt_library.router)
 app.include_router(growth.router)
 app.include_router(admin_routes.router)
+import payment_webhook  # noqa: E402
 import wallet_routes  # noqa: E402
 
+app.include_router(payment_webhook.router)
 app.include_router(wallet_routes.router)  # admin-console (platform admins only)
 import admin_ops  # noqa: E402
 import admin_store  # noqa: E402
@@ -2776,7 +2807,9 @@ async def entities_post(project_id: str, request: Request) -> dict[str, Any]:
         else:
             b64 = raw_b64
             ext = body.get("ext") or "png"
-        ver = upload_entity_image(STORE, pid, body["entityId"], base64.b64decode(b64), ext)
+        image = base64.b64decode(b64)
+        _require_storage(len(image))
+        ver = upload_entity_image(STORE, pid, body["entityId"], image, ext)
         return {"image": ver, "bundle": STORE.bundle(pid)}
     if action in {"punch-alpha", "cutout", "抠透明底"}:
         return punch_entity_image_alpha(
