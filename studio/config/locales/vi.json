@@ -1,4 +1,9 @@
 {
+  "shell_nav_group_make": "Làm phim",
+  "shell_nav_group_ideas": "Lấy ý tưởng",
+  "shell_nav_group_tools": "Công cụ thêm",
+  "shell_nav_group_other": "Khác",
+  "shell_nav_social_label": "Mạng xã hội",
   "shell_brand_name": "ThonIT",
   "shell_brand_tagline": "Xưởng phim tiện lợi",
   "shell_nav_collapse": "Thu gọn thanh bên",
@@ -1624,7 +1629,7 @@
   "admin_audit_target": "Đối tượng",
   "admin_audit_time": "Thời gian",
   "shell_nav_admin_label": "Quản trị hệ thống",
-  "shell_nav_privacy_label": "Quyền riêng tư & dữ liệu",
+  "shell_nav_privacy_label": "Quyền riêng tư",
   "ui_admin_eyebrow": "Nền tảng",
   "ui_admin_description": "Trang dành cho quản trị viên: quản lý người dùng, gói cước, điểm, việc bị lỗi và lịch sử thao tác.",
   "ui_admin_total_users": "Người dùng: {n}",

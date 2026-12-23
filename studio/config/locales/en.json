@@ -1,4 +1,9 @@
 {
+  "shell_nav_social_label": "Social accounts",
+  "shell_nav_group_make": "Make videos",
+  "shell_nav_group_ideas": "Find ideas",
+  "shell_nav_group_tools": "More tools",
+  "shell_nav_group_other": "Other",
   "shell_brand_name": "ThonIT",
   "shell_brand_tagline": "The handy film studio",
   "shell_nav_collapse": "Collapse sidebar",

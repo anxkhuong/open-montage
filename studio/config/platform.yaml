@@ -279,55 +279,78 @@ entryCards:
     available: true
     mode: upload
 
-nav:
-  - id: tv
-    label: "Phim đã làm"
-    icon: Tv
-  - id: assets
-    label: "Kho của tôi"
-    icon: Images
-  - id: skills
-    label: "Trợ thủ làm phim"
-    icon: BookOpen
+# Order follows what a first-time user needs; `other` starts folded.
+navGroups:
+  - id: make
+  - id: ideas
   - id: tools
-    label: "Công cụ sáng tạo"
-    icon: Wand2
-  - id: agent
-    label: "Trò chuyện với AI"
-    icon: Sparkles
+  - id: other
+    collapsed: true
+nav:
   - id: workshop
     label: "Xưởng phim"
     icon: Film
-  - id: canvas
-    label: "Bảng ý tưởng"
-    icon: Workflow
-  - id: inspire
-    label: "Ý tưởng đang hot"
-    icon: Flame
-  - id: cup
-    label: "Thử thách sáng tạo"
-    icon: Trophy
-  - id: nav
-    label: "Tài nguyên"
-    icon: Globe
-  - id: social
-    label: "Tài khoản mạng xã hội"
-    icon: Share2
-  - id: usage
-    label: "Mức sử dụng"
-    icon: Activity
-  - id: privacy
-    label: "Quyền riêng tư & dữ liệu"
-    icon: ShieldCheck
+    group: make
+  - id: assets
+    label: "Kho của tôi"
+    icon: Images
+    group: make
   - id: jobs
     label: "Việc đang chạy"
     icon: ListTodo
-  - id: help
-    label: "Hướng dẫn"
-    icon: HelpCircle
+    group: make
   - id: wallet
     label: "Ví & gói cước"
     icon: CreditCard
+    group: make
+  - id: help
+    label: "Hướng dẫn"
+    icon: HelpCircle
+    group: make
+  - id: inspire
+    label: "Ý tưởng đang hot"
+    icon: Flame
+    group: ideas
+  - id: tv
+    label: "Phim đã làm"
+    icon: Tv
+    group: ideas
+  - id: skills
+    label: "Trợ thủ làm phim"
+    icon: BookOpen
+    group: ideas
+  - id: tools
+    label: "Công cụ sáng tạo"
+    icon: Wand2
+    group: tools
+  - id: agent
+    label: "Trò chuyện với AI"
+    icon: Sparkles
+    group: tools
+  - id: canvas
+    label: "Bảng ý tưởng"
+    icon: Workflow
+    group: tools
+  - id: social
+    label: "Tài khoản mạng xã hội"
+    icon: Share2
+    group: other
+  - id: cup
+    label: "Thử thách sáng tạo"
+    icon: Trophy
+    group: other
+  - id: nav
+    label: "Tài nguyên"
+    icon: Globe
+    group: other
+  - id: usage
+    label: "Mức sử dụng"
+    icon: Activity
+    group: other
+  - id: privacy
+    label: "Quyền riêng tư & dữ liệu"
+    icon: ShieldCheck
+    group: other
 
 tools:
   - id: script

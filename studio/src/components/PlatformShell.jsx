@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { LogOut, Moon, PanelLeftClose, PanelLeftOpen, Sun } from "lucide-react";
+import { ChevronDown, LogOut, Moon, PanelLeftClose, PanelLeftOpen, Sun } from "lucide-react";
 import { api } from "../api";
 import { resolveIcon } from "../lib/icons";
 import { useLocale } from "../lib/i18n";
@@ -41,24 +41,6 @@ function fmtUsd(n) {
   return `$${v.toFixed(2)}`;
 }
 
-function MiniSpark({ values = [] }) {
-  const pts = values.length ? values : [0, 0, 0, 0];
-  const max = Math.max(1, ...pts);
-  const w = 44;
-  const h = 16;
-  const d = pts
-    .map((v, i) => {
-      const x = (i / Math.max(1, pts.length - 1)) * w;
-      const y = h - (v / max) * (h - 2) - 1;
-      return `${i === 0 ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(1)}`;
-    })
-    .join(" ");
-  return (
-    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="shrink-0 opacity-80" aria-hidden>
-      <path d={d} fill="none" stroke="#60a5fa" strokeWidth="1.6" strokeLinejoin="round" />
-    </svg>
-  );
-}
 
 export function PlatformShell({
   active = "workshop",
@@ -98,6 +80,11 @@ export function PlatformShell({
       /* ignore */
     }
   };
+
+  // Groups come from config; a folded group opens by itself when it holds the current page.
+  const groups = config?.navGroups?.length ? config.navGroups : [{ id: "" }];
+  const [openGroups, setOpenGroups] = useState({});
+  const groupOf = (item) => (groups.some((g) => g.id === item.group) ? item.group : groups[0].id);
 
   const navLabel = (item) => t(`shell_nav_${item.id}_label`, null, item.label || item.id);
 
@@ -195,7 +182,31 @@ export function PlatformShell({
         </div>
 
         <nav className={`scrollbar-thin min-h-0 flex-1 space-y-0.5 overflow-y-auto pb-3 ${collapsed ? "px-1.5" : "px-2"}`}>
-          {nav.map((item) => {
+          {groups.map((group, index) => {
+            const items = nav.filter((item) => groupOf(item) === group.id);
+            if (!items.length) return null;
+            const open = openGroups[group.id] ?? (!group.collapsed || items.some((item) => item.id === active));
+            const heading = group.id ? t(`shell_nav_group_${group.id}`) : "";
+            return (
+              <div key={group.id} className={`space-y-0.5 ${index ? "mt-2 border-t border-[var(--line)] pt-2" : ""}`}>
+                {!heading ? null : group.collapsed ? (
+                  <button
+                    type="button"
+                    className={`flex w-full items-center gap-1 rounded-lg py-1.5 text-[11px] font-semibold text-white/45 hover:text-white ${
+                      collapsed ? "justify-center" : "px-3"
+                    }`}
+                    onClick={() => setOpenGroups((value) => ({ ...value, [group.id]: !open }))}
+                    title={heading}
+                    aria-label={heading}
+                    aria-expanded={open}
+                  >
+                    {!collapsed ? <span className="flex-1 text-left">{heading}</span> : null}
+                    <ChevronDown className={`h-3.5 w-3.5 transition ${open ? "rotate-180" : ""}`} />
+                  </button>
+                ) : !collapsed ? (
+                  <div className="px-3 py-1 text-[11px] font-semibold text-white/45">{heading}</div>
+                ) : null}
+                {open ? items.map((item) => {
             const Icon = resolveIcon(item.icon);
             const selected = active === item.id;
             const label = navLabel(item);
@@ -205,7 +216,6 @@ export function PlatformShell({
 
             if (item.id === "usage") {
               const cost = usageToday?.hero?.cost_usd;
-              const spark = usageToday?.trend?.cost_usd || usageToday?.trend?.requests || [];
               return (
                 <button
                   key={item.id}
@@ -217,13 +227,12 @@ export function PlatformShell({
                   <Icon className={`h-4 w-4 shrink-0 ${selected ? "text-[#b7acff]" : ""}`} />
                   {!collapsed ? (
                     <>
-                      <span className="min-w-0 flex-1 truncate">{label}</span>
-                      <div className="flex shrink-0 flex-col items-end gap-0.5">
-                        <MiniSpark values={spark.slice(-8).map((v) => Number(v) || 0)} />
-                        <span className="text-[10px] tabular-nums text-white/45">
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate">{label}</span>
+                        <span className="block text-[10px] tabular-nums text-white/45">
                           {t("shell_nav_usage_today", { cost: cost == null ? "—" : fmtUsd(cost) })}
                         </span>
-                      </div>
+                      </span>
                     </>
                   ) : null}
                 </button>
@@ -261,6 +270,9 @@ export function PlatformShell({
                 <Icon className={`h-4 w-4 shrink-0 ${selected ? "text-[#b7acff]" : ""}`} />
                 {!collapsed ? <span className="min-w-0 flex-1 truncate">{label}</span> : null}
               </button>
+            );
+                }) : null}
+              </div>
             );
           })}
         </nav>

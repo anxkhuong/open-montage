@@ -376,6 +376,7 @@ def public_platform_payload() -> dict[str, Any]:
         "styleCategories": cfg.get("styleCategories") or [],
         "entryCards": cfg.get("entryCards") or [],
         "nav": cfg.get("nav") or [],
+        "navGroups": cfg.get("navGroups") or [],
         "tools": cfg.get("tools") or [],
         "inspirePrompts": cfg.get("inspirePrompts") or [],
         "inspirePlatforms": cfg.get("inspirePlatforms") or [],
