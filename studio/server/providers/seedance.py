@@ -46,7 +46,7 @@ class SeedanceError(RuntimeError):
 def get_model(model_id: str) -> dict:
     models = _models()
     if not models:
-        raise SeedanceError("platform.yaml 未配置 seedanceModels")
+        raise SeedanceError("platform.yaml chưa cấu hình seedanceModels")
     return next((m for m in models if m["id"] == model_id), models[0])
 
 
@@ -65,11 +65,11 @@ def create_task(
 ) -> str:
     key = volc_key()
     if not key:
-        raise SeedanceError("未配置 VOLCENGINE_API_KEY 或 ARK_API_KEY")
+        raise SeedanceError("Chưa cấu hình VOLCENGINE_API_KEY hoặc ARK_API_KEY")
     models = _models()
     m = get_model(model)
     if resolution not in m["resolutions"]:
-        raise SeedanceError(f"{m['name']} 不支持 {resolution}")
+        raise SeedanceError(f"{m['name']} không hỗ trợ {resolution}")
     default_id = models[0]["id"] if models else m["id"]
     if model == default_id:
         try:
@@ -119,7 +119,7 @@ def create_task(
             )
         except Exception:
             pass
-        raise SeedanceError(f"Seedance 创建失败 HTTP {exc.code}: {detail}") from exc
+        raise SeedanceError(f"Seedance tạo tác vụ thất bại HTTP {exc.code}: {detail}") from exc
     task_id = raw.get("id")
     try:
         from usage_store import record_usage
@@ -136,14 +136,14 @@ def create_task(
     except Exception:
         pass
     if not task_id:
-        raise SeedanceError(f"Seedance 未返回 task id: {raw}")
+        raise SeedanceError(f"Seedance không trả về task id: {raw}")
     return str(task_id)
 
 
 def query_task(task_id: str) -> dict[str, Any]:
     key = volc_key()
     if not key:
-        raise SeedanceError("未配置 VOLCENGINE_API_KEY 或 ARK_API_KEY")
+        raise SeedanceError("Chưa cấu hình VOLCENGINE_API_KEY hoặc ARK_API_KEY")
     url = f"{_api_url().rstrip('/')}/{task_id}"
     req = urllib.request.Request(
         url,
@@ -155,7 +155,7 @@ def query_task(task_id: str) -> dict[str, Any]:
             raw = json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", errors="replace")[:500]
-        raise SeedanceError(f"Seedance 查询失败 HTTP {exc.code}: {detail}") from exc
+        raise SeedanceError(f"Seedance truy vấn thất bại HTTP {exc.code}: {detail}") from exc
 
     content = raw.get("content") if isinstance(raw.get("content"), dict) else {}
     video_url = (

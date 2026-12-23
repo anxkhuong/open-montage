@@ -50,8 +50,7 @@ def build_comfy_video_workflow(ctx: ComfyVideoContext) -> tuple[str, dict[str, A
         if model.match(ctx):
             return model.build(ctx)
     raise ComfyUIError(
-        "ComfyUI 已连通，但未发现可用出片模型（需 fl2va UNET + Qwen3-VL + video/audio VAE）。"
-        "请使用 MiniMax-H3 / 含 H3 权重的 ComfyUI 镜像。"
+        "Đã kết nối ComfyUI nhưng không có mô hình video (cần fl2va UNET + Qwen3-VL + video/audio VAE).\nHãy dùng image ComfyUI có MiniMax-H3."
     )
 
 
@@ -100,8 +99,7 @@ class _MiniMaxH3:
         stack = _pick_minimax_h3_stack(ctx.root)
         if not stack:
             raise ComfyUIError(
-                "ComfyUI 已连通，但未发现 MiniMax H3 出片模型（需 fl2va UNET + Qwen3-VL + video/audio VAE）。"
-                "请使用 MiniMax-H3 / 含 H3 权重的 ComfyUI 镜像。"
+                "Đã kết nối ComfyUI nhưng không có mô hình MiniMax H3 (cần fl2va UNET + Qwen3-VL + video/audio VAE).\nHãy dùng image ComfyUI có MiniMax-H3."
             )
         use_low_vram = _node_exists(ctx.root, "MiniMaxLowVRAMAttention") and _node_exists(
             ctx.root, "MiniMaxChunkFeedForward"
@@ -111,7 +109,7 @@ class _MiniMaxH3:
         ):
             stack = {k: v for k, v in stack.items() if k != "turbo"}
         if not _node_exists(ctx.root, "MiniMaxH3SigmaShift"):
-            raise ComfyUIError("ComfyUI 缺少 MiniMaxH3SigmaShift 节点，请升级含 MiniMax H3 的镜像。")
+            raise ComfyUIError("ComfyUI thiếu node MiniMaxH3SigmaShift, hãy nâng cấp image có MiniMax H3.")
 
         workflow, save_node = _minimax_h3_workflow(
             prompt=ctx.prompt,

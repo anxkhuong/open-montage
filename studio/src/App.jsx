@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "./api";
 import { AuthPage, SKIP_AUTO_DEMO_KEY } from "./components/AuthPage";
-import { GithubStarModal } from "./components/GithubStarModal";
 import { MaintenancePage } from "./components/MaintenancePage";
-import { clearSession, getStoredUser, getToken, setSession } from "./lib/auth";
+import { clearSession, getStoredUser, getToken, isAdminConsole, setSession } from "./lib/auth";
+import { AdminApp } from "./components/admin/AdminApp";
+import { ImpersonationBanner } from "./components/admin/ImpersonationBanner";
 import { LocaleProvider, tr, useLocale } from "./lib/i18n";
 import { localizeConfig } from "./lib/configI18n";
 import { toast } from "./lib/toast";
+import { WalletPage } from "./components/platform/WalletPage";
 import { Library } from "./components/Library";
 import { CreateProjectPage } from "./components/CreateProjectPage";
 import { StudioShell } from "./components/StudioShell";
@@ -22,16 +24,12 @@ import { PortraitMatchPage } from "./components/platform/PortraitMatchPage";
 import { TvPage } from "./components/platform/TvPage";
 import { ChallengePage } from "./components/platform/ChallengePage";
 import { ResourcesPage } from "./components/platform/ResourcesPage";
-import { KeysSettings, UsageSettings } from "./components/platform/KeysSettings";
+import { UsageSettings } from "./components/platform/KeysSettings";
 import { JobsPage } from "./components/platform/JobsPage";
 import { HelpPage } from "./components/platform/HelpPage";
-import { CreditsPage } from "./components/platform/CreditsPage";
-import { ReferPage } from "./components/platform/ReferPage";
 import { GrowthLanding } from "./components/growth/GrowthLanding";
 import { OnboardingChecklist } from "./components/growth/OnboardingChecklist";
-import { UsersPage } from "./components/platform/UsersPage";
 import { SocialConnectPage } from "./components/platform/SocialConnectPage";
-import { AdminPage } from "./components/platform/AdminPage";
 import { PrivacyPage } from "./components/platform/PrivacyPage";
 
 const STUDIO_STEPS = new Set([
@@ -133,7 +131,7 @@ export default function App() {
   }, []);
 
   const messages = useMemo(() => rawConfig?.i18n?.messages || { zh: {}, en: {} }, [rawConfig]);
-  const defaultLocale = rawConfig?.i18n?.defaultLocale || "zh";
+  const defaultLocale = rawConfig?.i18n?.defaultLocale || "vi";
   const gateApp = config?.auth?.gateApp === true;
   const authRequired = config?.auth?.required !== false;
 
@@ -210,6 +208,7 @@ export default function App() {
         avatar: profile?.avatar || "",
         demo: Boolean(profile?.demo || profile?.id === "demo" || profile?.userId === "demo"),
         isAdmin: Boolean(profile?.isAdmin),
+        email: profile?.email || "",
       };
       setUser(nextUser);
       setSession({ token, user: nextUser });
@@ -396,7 +395,7 @@ export default function App() {
   }, []);
 
   const goKeys = () => {
-    setNav("keys");
+    setNav("wallet");
     setScreen("platform");
   };
 
@@ -460,10 +459,18 @@ export default function App() {
   };
 
   const onAuthed = async (data) => {
+    let isAdmin = false;
+    try {
+      isAdmin = Boolean((await api("/api/auth/me"))?.data?.isAdmin);  // sign-in response has no admin flag
+    } catch {
+      /* not fatal */
+    }
     setUser({
       userId: data?.userId,
       username: data?.username,
       avatar: data?.avatar || "",
+      email: data?.email || "",
+      isAdmin,
     });
     setAuthed(true);
     setShowAuth(false);
@@ -628,7 +635,7 @@ export default function App() {
             // agent / chat-only
             const text = skill.prompt
               ? skill.prompt
-              : `请按 Skill「${skill.title}」/${skill.id} 的规则帮我创作：\n\n${(skill.summary || "").trim()}`;
+              : `Hãy sáng tác theo kỹ năng “${skill.title}” /${skill.id}:\n\n${(skill.summary || "").trim()}`;
             setAgentSeed(text);
             onNavigate("agent");
           }}
@@ -715,12 +722,8 @@ export default function App() {
       );
     } else if (nav === "nav") {
       body = <ResourcesPage config={config} onNavigate={onNavigate} />;
-    } else if (nav === "keys") {
-      body = <KeysSettings config={config} onUpdated={(data) => void onKeysUpdated(data)} />;
     } else if (nav === "social") {
       body = <SocialConnectPage />;
-    } else if (nav === "admin") {
-      body = <AdminPage />;
     } else if (nav === "privacy") {
       body = <PrivacyPage />;
     } else if (nav === "usage") {
@@ -736,12 +739,8 @@ export default function App() {
       );
     } else if (nav === "help") {
       body = <HelpPage config={config} onNeedKeys={goKeys} onNavigate={onNavigate} />;
-    } else if (nav === "credits") {
-      body = <CreditsPage config={config} onNeedKeys={goKeys} />;
-    } else if (nav === "users") {
-      body = <UsersPage config={config} />;
-    } else if (nav === "refer") {
-      body = <ReferPage config={config} />;
+    } else if (nav === "wallet" || nav === "keys") {
+      body = <WalletPage />;
     } else {
       body = (
         <Library
@@ -825,6 +824,26 @@ export default function App() {
     );
   }
 
+  // Admin console: own URL (server injects the marker only on STUDIO_ADMIN_PATH), not part of the app nav.
+  if (isAdminConsole()) {
+    return (
+      <LocaleProvider messages={messages} defaultLocale={defaultLocale}>
+        {!authReady ? (
+          <div className="flex min-h-screen items-center justify-center bg-[var(--stage)] text-sm text-white/50">Loading…</div>
+        ) : !authed ? (
+          <AuthPage brand={config?.brand} tagline={config?.tagline} authConfig={config?.auth} onAuthed={onAuthed} />
+        ) : !user?.isAdmin ? (
+          <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[var(--stage)] text-sm text-white/60">
+            <div>404 · Not found</div>
+            <button type="button" className="btn-ghost" onClick={() => void onLogout()}>{tr("ui_admin_console_logout")}</button>
+          </div>
+        ) : (
+          <AdminApp user={user} brand={config?.brand} onLogout={onLogout} />
+        )}
+      </LocaleProvider>
+    );
+  }
+
   const hardGate = gateApp && authRequired && !authed;
 
   return (
@@ -839,6 +858,7 @@ export default function App() {
         <AuthPage brand={config?.brand} tagline={config?.tagline} authConfig={config?.auth} onAuthed={onAuthed} />
       ) : (
         <>
+          <ImpersonationBanner />
           <PlatformShell
             active={nav}
             config={config}
@@ -874,14 +894,6 @@ export default function App() {
               }}
             />
           ) : null}
-          <GithubStarModal
-            open={showStarGate}
-            onClose={() => setShowStarGate(false)}
-            onVerified={() => {
-              setShowStarGate(false);
-              window.dispatchEvent(new CustomEvent("studio-keys-changed"));
-            }}
-          />
         </>
       )}
     </LocaleProvider>

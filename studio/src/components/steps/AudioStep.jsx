@@ -2,14 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { Loader2, Mic2, SkipForward, Volume2 } from "lucide-react";
 import { api } from "../../api";
 import { extractDialogueLines } from "../../lib/dialogue";
-import { requireGithubStar } from "../../lib/githubStar";
 import { toast } from "../../lib/toast";
 
 import { tr, useLocale } from "../../lib/i18n";
 
 // Speaker names come from the script parser (lib/dialogue.js); only its two
 // generic placeholders are display-mapped, real character names stay as written.
-const SPEAKER_LABEL_KEYS = { 旁白: "ui_audio_speaker_narration", 对白: "ui_audio_speaker_dialogue" };
+const SPEAKER_LABEL_KEYS = { 旁白: "ui_audio_speaker_narration", 对白: "ui_audio_speaker_dialogue", "Lời dẫn": "ui_audio_speaker_narration", Thoại: "ui_audio_speaker_dialogue" };
 function speakerLabel(speaker) {
   const key = SPEAKER_LABEL_KEYS[speaker];
   return key ? tr(key) : speaker;
@@ -68,7 +67,6 @@ export function AudioStep({
     if (!dialogueLines.length && !shotDialogues.length) {
       return toast.error(tr("ui_audio_no_dialogue_detected_in_this_episode"));
     }
-    if (!(await requireGithubStar())) return;
     setBusy(true);
     setBusyMsg?.(tr("ui_audio_synthesizing_voice_over"));
     try {

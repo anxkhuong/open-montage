@@ -11,7 +11,7 @@ from typing import Any
 LLM_PROVIDERS: list[dict[str, Any]] = [
     {
         "id": "nvidia",
-        "label": "NVIDIA NIM（免费试用）",
+        "label": "NVIDIA NIM (dùng thử miễn phí)",
         "kind": "openai",
         "keyEnv": "NVIDIA_API_KEY",
         "baseEnv": "NVIDIA_LLM_BASE_URL",
@@ -20,18 +20,18 @@ LLM_PROVIDERS: list[dict[str, Any]] = [
         "defaultModel": "deepseek-ai/deepseek-v4.1-flash",
         "docs": "https://build.nvidia.com/settings",
         "placeholder": "nvapi-...",
-        "hint": "build.nvidia.com 免费托管 GPU。同一 Key 可出图 FLUX。对话模型需在模型页点 Get API Key 开通；冷启动可能较慢。详见 docs/FREE_GPU.md。",
+        "hint": "GPU miễn phí trên build.nvidia.com. Cùng một khóa tạo được ảnh FLUX. Mô hình hội thoại cần bấm Get API Key để mở; khởi động nguội có thể chậm.",
         "models": [
-            {"id": "deepseek-ai/deepseek-v4.1-flash", "label": "DeepSeek V4.1 Flash（需开通）"},
-            {"id": "nvidia/llama-3.1-nemotron-70b-instruct", "label": "Nemotron 70B（需开通）"},
-            {"id": "mistralai/mistral-7b-instruct-v0.3", "label": "Mistral 7B（需开通）"},
-            {"id": "microsoft/phi-3.5-moe-instruct", "label": "Phi-3.5 MoE（需开通）"},
+            {"id": "deepseek-ai/deepseek-v4.1-flash", "label": "DeepSeek V4.1 Flash (cần mở)"},
+            {"id": "nvidia/llama-3.1-nemotron-70b-instruct", "label": "Nemotron 70B (cần mở)"},
+            {"id": "mistralai/mistral-7b-instruct-v0.3", "label": "Mistral 7B (cần mở)"},
+            {"id": "microsoft/phi-3.5-moe-instruct", "label": "Phi-3.5 MoE (cần mở)"},
         ],
         "freeTier": True,
     },
     {
         "id": "groq",
-        "label": "Groq（免费额度）",
+        "label": "Groq (có hạn mức miễn phí)",
         "kind": "openai",
         "keyEnv": "GROQ_API_KEY",
         "baseEnv": "GROQ_BASE_URL",
@@ -40,9 +40,9 @@ LLM_PROVIDERS: list[dict[str, Any]] = [
         "defaultModel": "openai/gpt-oss-20b",
         "docs": "https://console.groq.com/keys",
         "placeholder": "gsk_...",
-        "hint": "GroqCloud Free Plan：按模型 RPM/日限额，无需绑卡。见 docs/FREE_GPU.md。",
+        "hint": "Gói miễn phí GroqCloud: giới hạn theo phút/ngày từng mô hình, không cần thẻ.",
         "models": [
-            {"id": "openai/gpt-oss-20b", "label": "GPT-OSS 20B（免费·快）"},
+            {"id": "openai/gpt-oss-20b", "label": "GPT-OSS 20B (miễn phí, nhanh)"},
             {"id": "openai/gpt-oss-120b", "label": "GPT-OSS 120B"},
             {"id": "qwen/qwen3.8-27b", "label": "Qwen 3.8 27B"},
         ],
@@ -50,7 +50,7 @@ LLM_PROVIDERS: list[dict[str, Any]] = [
     },
     {
         "id": "cloudflare",
-        "label": "Cloudflare Workers AI（每日 Neurons）",
+        "label": "Cloudflare Workers AI (Neurons hằng ngày)",
         "kind": "openai",
         "keyEnv": "CF_API_TOKEN",
         "baseEnv": "CLOUDFLARE_AI_BASE_URL",
@@ -59,7 +59,7 @@ LLM_PROVIDERS: list[dict[str, Any]] = [
         "defaultModel": "@cf/meta/llama-3.2-3b-instruct",
         "docs": "https://developers.cloudflare.com/workers-ai/",
         "placeholder": "Cloudflare API Token",
-        "hint": "免费层约 10k Neurons/天。还需 CF_ACCOUNT_ID；Base 填 https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/ai/v1。OpenAI 兼容接口勿用已弃用的 llama-3.1-8b-instruct。",
+        "hint": "Bậc miễn phí khoảng 10k Neurons/ngày. Cần thêm CF_ACCOUNT_ID; Base là https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/ai/v1. Không dùng llama-3.1-8b-instruct đã ngừng.",
         "models": [
             {"id": "@cf/meta/llama-3.2-3b-instruct", "label": "Llama 3.2 3B"},
             {"id": "@cf/meta/llama-3.1-8b-instruct-fp8", "label": "Llama 3.1 8B FP8"},
@@ -69,7 +69,7 @@ LLM_PROVIDERS: list[dict[str, Any]] = [
     },
     {
         "id": "gpuhome",
-        "label": "智川云 Token",
+        "label": "Zhichuan Token",
         "kind": "openai",
         "keyEnv": "GPUHOME_API_KEY",
         "baseEnv": "GPUHOME_BASE_URL",
@@ -78,17 +78,17 @@ LLM_PROVIDERS: list[dict[str, Any]] = [
         "defaultModel": "deepseek-v4-flash",
         "docs": "https://tokens.gpuhome.cc/pricing",
         "placeholder": "sk-...",
-        "hint": "余额需从 gpuhome.cc 转到 Token 工厂；下方可选模型广场全部模型。",
+        "hint": "Cần chuyển số dư từ gpuhome.cc sang Token; chọn được mọi mô hình bên dưới.",
         # Synced from GET https://tokens.gpuhome.cc/v1/models (2026-10-14)
         "models": [
-            {"id": "deepseek-v4-flash", "label": "DeepSeek V4 Flash（默认·快）"},
-            {"id": "deepseek-v4-pro", "label": "DeepSeek V4 Pro（强）"},
+            {"id": "deepseek-v4-flash", "label": "DeepSeek V4 Flash (mặc định, nhanh)"},
+            {"id": "deepseek-v4-pro", "label": "DeepSeek V4 Pro (mạnh)"},
             {"id": "deepseek-flash", "label": "DeepSeek Flash"},
-            {"id": "qwen3.8-max", "label": "通义千问 Qwen3.8 Max"},
-            {"id": "qwen3.8-27b", "label": "通义千问 Qwen3.8 27B"},
-            {"id": "glm-5.3", "label": "智谱 GLM-5.3"},
-            {"id": "glm-5.3-flash", "label": "智谱 GLM-5.3 Flash"},
-            {"id": "glm-5.2", "label": "智谱 GLM-5.2"},
+            {"id": "qwen3.8-max", "label": "Qwen3.8 Max"},
+            {"id": "qwen3.8-27b", "label": "Qwen3.8 27B"},
+            {"id": "glm-5.3", "label": "Zhipu GLM-5.3"},
+            {"id": "glm-5.3-flash", "label": "Zhipu GLM-5.3 Flash"},
+            {"id": "glm-5.2", "label": "Zhipu GLM-5.2"},
             {"id": "kimi-k3", "label": "Kimi K3"},
             {"id": "kimi-k2.7-code", "label": "Kimi K2.7 Code"},
             {"id": "minimax-m3", "label": "MiniMax M3"},
@@ -97,7 +97,7 @@ LLM_PROVIDERS: list[dict[str, Any]] = [
     },
     {
         "id": "suanqiao",
-        "label": "算桥 / 算家云",
+        "label": "Suanqiao / Suanjia",
         "kind": "openai",
         "keyEnv": "SUANQIAO_API_KEY",
         "baseEnv": "SUANQIAO_BASE_URL",
@@ -108,9 +108,9 @@ LLM_PROVIDERS: list[dict[str, Any]] = [
         "defaultModel": "qwen3.6-plus",
         "docs": "https://api.suanjiayun.com/modelList",
         "placeholder": "sk-...",
-        "hint": "算桥控制台创建令牌（积分计费，按项目隔离）。账号与算家云互通，但计费独立。",
+        "hint": "Tạo token trong bảng điều khiển Suanqiao (tính điểm, tách theo dự án).",
         "models": [
-            {"id": "qwen3.6-plus", "label": "Qwen3.6 Plus（默认）"},
+            {"id": "qwen3.6-plus", "label": "Qwen3.6 Plus (mặc định)"},
         ],
     },
     {
@@ -151,7 +151,7 @@ LLM_PROVIDERS: list[dict[str, Any]] = [
     },
     {
         "id": "gemini",
-        "label": "Google Gemini（免费额度）",
+        "label": "Google Gemini (có hạn mức miễn phí)",
         "kind": "gemini",
         "keyEnv": "GEMINI_API_KEY",
         "baseEnv": "GEMINI_BASE_URL",
@@ -160,7 +160,7 @@ LLM_PROVIDERS: list[dict[str, Any]] = [
         "defaultModel": "gemini-2.0-flash",
         "docs": "https://aistudio.google.com/apikey",
         "placeholder": "AIza...",
-        "hint": "Google AI Studio 免费 API Key（有日限额）。见 docs/FREE_GPU.md。",
+        "hint": "Khóa miễn phí của Google AI Studio (có giới hạn ngày).",
         "freeTier": True,
     },
     {
@@ -189,7 +189,7 @@ LLM_PROVIDERS: list[dict[str, Any]] = [
     },
     {
         "id": "qwen",
-        "label": "通义千问 Qwen",
+        "label": "Qwen",
         "kind": "openai",
         "keyEnv": "DASHSCOPE_API_KEY",
         "baseEnv": "DASHSCOPE_BASE_URL",
@@ -213,7 +213,7 @@ LLM_PROVIDERS: list[dict[str, Any]] = [
     },
     {
         "id": "zhipu",
-        "label": "智谱 GLM",
+        "label": "Zhipu GLM",
         "kind": "openai",
         "keyEnv": "ZHIPU_API_KEY",
         "baseEnv": "ZHIPU_BASE_URL",
@@ -225,7 +225,7 @@ LLM_PROVIDERS: list[dict[str, Any]] = [
     },
     {
         "id": "doubao",
-        "label": "豆包 Doubao",
+        "label": "Doubao",
         "kind": "openai",
         "keyEnv": "DOUBAO_API_KEY",
         "baseEnv": "DOUBAO_BASE_URL",
@@ -237,7 +237,7 @@ LLM_PROVIDERS: list[dict[str, Any]] = [
     },
     {
         "id": "openrouter",
-        "label": "OpenRouter（:free 路由）",
+        "label": "OpenRouter (tuyến :free)",
         "kind": "openai",
         "keyEnv": "OPENROUTER_API_KEY",
         "baseEnv": "OPENROUTER_BASE_URL",
@@ -246,10 +246,10 @@ LLM_PROVIDERS: list[dict[str, Any]] = [
         "defaultModel": "openrouter/free",
         "docs": "https://openrouter.ai/keys",
         "placeholder": "sk-or-...",
-        "hint": "选型号名以 :free 结尾的社区免费路由（不稳定/排队）。见 docs/FREE_GPU.md。",
+        "hint": "Chọn mô hình có đuôi :free (cộng đồng, miễn phí, có thể chậm).",
         "freeTier": True,
         "models": [
-            {"id": "openrouter/free", "label": "OpenRouter Free 路由"},
+            {"id": "openrouter/free", "label": "OpenRouter Free"},
             {"id": "google/gemma-4-31b-it:free", "label": "Gemma 4 31B :free"},
             {"id": "google/gemma-4-26b-a4b-it:free", "label": "Gemma 4 26B A4B :free"},
             {"id": "nvidia/nemotron-3.5-lightning:free", "label": "Nemotron 3.5 Lightning :free"},
@@ -259,7 +259,7 @@ LLM_PROVIDERS: list[dict[str, Any]] = [
     },
     {
         "id": "pollinations",
-        "label": "Pollinations（免 Key）",
+        "label": "Pollinations (không cần khóa)",
         "kind": "openai",
         "keyEnv": "POLLINATIONS_API_KEY",
         "baseEnv": "POLLINATIONS_BASE_URL",
@@ -267,18 +267,18 @@ LLM_PROVIDERS: list[dict[str, Any]] = [
         "defaultBase": "https://text.pollinations.ai/openai",
         "defaultModel": "openai-fast",
         "docs": "https://pollinations.ai/",
-        "placeholder": "（可留空）",
-        "hint": "匿名免费 OpenAI 兼容文本；可留空 Key。可选 POLLINATIONS_API_KEY 提高限额。同一服务也可免 Key 出图。见 docs/FREE_GPU.md。",
+        "placeholder": "(có thể để trống)",
+        "hint": "Văn bản miễn phí ẩn danh; có thể để trống khóa. POLLINATIONS_API_KEY giúp tăng hạn mức.",
         "freeTier": True,
         "keyOptional": True,
         "models": [
-            {"id": "openai-fast", "label": "GPT-OSS 20B Fast（匿名）"},
-            {"id": "openai", "label": "openai（别名）"},
+            {"id": "openai-fast", "label": "GPT-OSS 20B Fast (ẩn danh)"},
+            {"id": "openai", "label": "openai (bí danh)"},
         ],
     },
     {
         "id": "sambanova",
-        "label": "SambaNova（免费额度）",
+        "label": "SambaNova (có hạn mức miễn phí)",
         "kind": "openai",
         "keyEnv": "SAMBANOVA_API_KEY",
         "baseEnv": "SAMBANOVA_BASE_URL",
@@ -287,7 +287,7 @@ LLM_PROVIDERS: list[dict[str, Any]] = [
         "defaultModel": "Meta-Llama-3.3-70B-Instruct",
         "docs": "https://cloud.sambanova.ai/",
         "placeholder": "...",
-        "hint": "SambaCloud 免费层 OpenAI 兼容。控制台领取 API Key。见 docs/FREE_GPU.md。",
+        "hint": "Bậc miễn phí SambaCloud, lấy khóa trong bảng điều khiển.",
         "freeTier": True,
         "models": [
             {"id": "Meta-Llama-3.3-70B-Instruct", "label": "Llama 3.3 70B Instruct"},
@@ -298,7 +298,7 @@ LLM_PROVIDERS: list[dict[str, Any]] = [
     },
     {
         "id": "cohere",
-        "label": "Cohere（免费试用）",
+        "label": "Cohere (dùng thử miễn phí)",
         "kind": "openai",
         "keyEnv": "COHERE_API_KEY",
         "baseEnv": "COHERE_BASE_URL",
@@ -307,7 +307,7 @@ LLM_PROVIDERS: list[dict[str, Any]] = [
         "defaultModel": "command-r-08-2024",
         "docs": "https://dashboard.cohere.com/api-keys",
         "placeholder": "...",
-        "hint": "Cohere Trial 免费额度；走 OpenAI Compatibility 端点。见 docs/FREE_GPU.md。",
+        "hint": "Hạn mức dùng thử của Cohere.",
         "freeTier": True,
         "models": [
             {"id": "command-r-08-2024", "label": "Command R 08-2024"},
@@ -317,7 +317,7 @@ LLM_PROVIDERS: list[dict[str, Any]] = [
     },
     {
         "id": "mistral",
-        "label": "Mistral（免费额度）",
+        "label": "Mistral (có hạn mức miễn phí)",
         "kind": "openai",
         "keyEnv": "MISTRAL_API_KEY",
         "baseEnv": "MISTRAL_BASE_URL",
@@ -326,10 +326,10 @@ LLM_PROVIDERS: list[dict[str, Any]] = [
         "defaultModel": "mistral-small-latest",
         "docs": "https://console.mistral.ai/api-keys/",
         "placeholder": "...",
-        "hint": "La Plateforme 免费实验额度。默认用 small；大模型可能需付费。见 docs/FREE_GPU.md。",
+        "hint": "Hạn mức thử nghiệm của Mistral; mô hình lớn có thể tính phí.",
         "freeTier": True,
         "models": [
-            {"id": "mistral-small-latest", "label": "Mistral Small（免费友好）"},
+            {"id": "mistral-small-latest", "label": "Mistral Small (tiết kiệm)"},
             {"id": "open-mistral-nemo", "label": "Open Mistral Nemo"},
             {"id": "mistral-large-latest", "label": "Mistral Large"},
         ],
@@ -348,7 +348,7 @@ LLM_PROVIDERS: list[dict[str, Any]] = [
     },
     {
         "id": "custom",
-        "label": "自定义 OpenAI 兼容",
+        "label": "Tùy chỉnh (tương thích OpenAI)",
         "kind": "openai",
         "keyEnv": "CUSTOM_LLM_API_KEY",
         "baseEnv": "CUSTOM_LLM_BASE_URL",
@@ -369,7 +369,7 @@ def provider_by_id(pid: str) -> dict[str, Any] | None:
 
 
 def all_secret_envs() -> tuple[str, ...]:
-    keys = ["LLM_PROVIDER"]
+    keys = ["LLM_PROVIDER", "USER_MODELS_JSON"]  # USER_MODELS_JSON: custom_models.py
     for item in LLM_PROVIDERS:
         for field in ("keyEnv", "baseEnv", "modelEnv"):
             env = item.get(field)

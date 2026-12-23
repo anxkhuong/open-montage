@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.jsx";
 import { installClientGuard } from "./lib/clientGuard";
+import { bootImpersonation } from "./lib/auth";
 import "./styles.css";
 
 try {
@@ -11,6 +12,7 @@ try {
   document.documentElement.setAttribute("data-theme", "dark");
 }
 
+bootImpersonation();
 installClientGuard();
 
 createRoot(document.getElementById("root")).render(

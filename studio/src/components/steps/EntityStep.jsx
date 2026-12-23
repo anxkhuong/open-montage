@@ -2,7 +2,6 @@ import { useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Eraser, FileText, ImagePlus, Loader2, Maximize2, Plus, RefreshCw, ShieldCheck, Sparkles, Trash2, Upload, X } from "lucide-react";
 import { api } from "../../api";
-import { requireGithubStar } from "../../lib/githubStar";
 import { requireCapability, toastMaybeKeys } from "../../lib/keys";
 import { toast } from "../../lib/toast";
 import { Lightbox } from "../Lightbox";
@@ -131,7 +130,7 @@ export function EntityStep({
         body: JSON.stringify({
           kind,
           name: form.name,
-          variant: kind === "character" ? form.variant || "默认造型" : "",
+          variant: kind === "character" ? form.variant || "Tạo hình mặc định" : "",
           description: form.description,
           category: kind === "prop" ? form.category : "",
         }),
@@ -177,7 +176,6 @@ export function EntityStep({
 
   const generate = async (entity, redraw = false, silent = false) => {
     if (onRequireAuth && !onRequireAuth()) return;
-    if (!(await requireGithubStar())) return;
     if (!requireCapability(caps, "seedream", onNeedKeys, tr("ui_entity_image_backend_seedream_comfyui"))) return;
     if (workingIds.has(entity.id) || entity.imageStatus === "generating") return;
     setWorking(entity.id, true);
@@ -590,7 +588,7 @@ function EntityCard({ entity, accent, working, onGenerate, onUpload, onPunchAlph
   const qaSoft =
     sel?.qa?.skipped && String(sel?.qa?.reason || "") !== "qa_disabled"
       ? true
-      : /qa_error|qa_exception|软通过|vision_/i.test(String(sel?.qa?.reason || ""));
+      : /qa_error|qa_exception|软通过|soft-pass|vision_/i.test(String(sel?.qa?.reason || ""));
   // Prefer selected still verdict over sticky entity.qaFailed from a later failed redraw.
   const qaFail = sel ? sel.qaPass !== true || qaSoft : Boolean(entity.qaFailed);
 

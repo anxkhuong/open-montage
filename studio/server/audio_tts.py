@@ -15,16 +15,16 @@ logger = logging.getLogger("studio.audio_tts")
 
 # Alternate Edge voices so multi-speaker dialogue does not sound like one narrator.
 _FEMALE_VOICES = (
-    "zh-CN-XiaoxiaoNeural",
-    "zh-CN-XiaoyiNeural",
-    "zh-CN-XiaohanNeural",
+    "vi-VN-HoaiMyNeural",
+    "vi-VN-HoaiMyNeural",
+    "vi-VN-HoaiMyNeural",
 )
 _MALE_VOICES = (
-    "zh-CN-YunxiNeural",
-    "zh-CN-YunjianNeural",
-    "zh-CN-YunyangNeural",
+    "vi-VN-NamMinhNeural",
+    "vi-VN-NamMinhNeural",
+    "vi-VN-NamMinhNeural",
 )
-_NARRATOR_VOICE = "zh-CN-YunyangNeural"
+_NARRATOR_VOICE = "vi-VN-NamMinhNeural"
 
 
 def pick_voice_for_speaker(speaker: str, *, known: dict[str, str] | None = None) -> str:
@@ -32,7 +32,7 @@ def pick_voice_for_speaker(speaker: str, *, known: dict[str, str] | None = None)
     name = (speaker or "旁白").strip() or "旁白"
     if known is not None and name in known:
         return known[name]
-    if name in {"旁白", "解说", "narrator", "VO"}:
+    if name in {"旁白", "解说", "narrator", "VO", "Lời dẫn"}:
         voice = get_secret("EDGE_TTS_VOICE") or _NARRATOR_VOICE
     else:
         # Heuristic + hash: prefer male/female pools without needing LLM gender labels.
@@ -52,14 +52,14 @@ def pick_voice_for_speaker(speaker: str, *, known: dict[str, str] | None = None)
     return voice
 
 
-async def _edge_tts_save(text: str, out_path: Path, voice: str = "zh-CN-XiaoxiaoNeural") -> None:
+async def _edge_tts_save(text: str, out_path: Path, voice: str = "vi-VN-HoaiMyNeural") -> None:
     import edge_tts  # type: ignore
 
     communicate = edge_tts.Communicate(text, voice)
     await communicate.save(str(out_path))
 
 
-def _edge_tts_cli(text: str, out_path: Path, voice: str = "zh-CN-XiaoxiaoNeural") -> bool:
+def _edge_tts_cli(text: str, out_path: Path, voice: str = "vi-VN-HoaiMyNeural") -> bool:
     """Fallback when the Python package import works but asyncio path fails."""
     try:
         proc = subprocess.run(
@@ -144,8 +144,7 @@ def _indextts_speech(text: str, out_path: Path, *, speaker: str | None = None) -
     base = (get_secret("INDEXTTS_BASE_URL") or "").rstrip("/")
     if not base:
         raise RuntimeError(
-            "已选择 IndexTTS2，但未配置 INDEXTTS_BASE_URL。"
-            "在模型配置里填写 IndexTTS2 服务地址后再配音。"
+            "Đã chọn IndexTTS2 nhưng chưa cấu hình INDEXTTS_BASE_URL. Hãy điền địa chỉ dịch vụ IndexTTS2 trong cấu hình mô hình."
         )
     model = get_secret("STUDIO_TTS_MODEL") or "IndexTTS2"
     key = get_secret("INDEXTTS_API_KEY") or ""
@@ -205,10 +204,10 @@ def synthesize_mp3(text: str, out_path: Path, *, voice: str | None = None) -> di
     out_path.parent.mkdir(parents=True, exist_ok=True)
     cleaned = (text or "").strip()
     if not cleaned:
-        raise RuntimeError("没有可合成的文本")
+        raise RuntimeError("Không có văn bản để đọc")
 
     backend, model = tts_preference()
-    voice_id = voice or get_secret("EDGE_TTS_VOICE") or "zh-CN-XiaoxiaoNeural"
+    voice_id = voice or get_secret("EDGE_TTS_VOICE") or "vi-VN-HoaiMyNeural"
     if backend == "edge" and model and model not in {"multi", "auto"}:
         voice_id = voice or model
 
@@ -220,7 +219,7 @@ def synthesize_mp3(text: str, out_path: Path, *, voice: str | None = None) -> di
         if speech:
             speech["model"] = model or get_secret("OPENAI_TTS_MODEL") or "gpt-4o-mini-tts"
             return speech
-        raise RuntimeError("已选择 OpenAI 配音，但 /audio/speech 未成功。请检查 OPENAI_API_KEY 与 OPENAI_TTS_MODEL。")
+        raise RuntimeError("Đã chọn giọng OpenAI nhưng /audio/speech lỗi. Hãy kiểm tra OPENAI_API_KEY và OPENAI_TTS_MODEL.")
 
     edge = _edge_speech(cleaned, out_path, voice_id)
     if edge:
@@ -231,19 +230,18 @@ def synthesize_mp3(text: str, out_path: Path, *, voice: str | None = None) -> di
         if speech:
             return speech
     if backend == "edge":
-        raise RuntimeError(f"Edge 配音失败（音色 {voice_id}）。")
+        raise RuntimeError(f"Lồng tiếng Edge thất bại (giọng {voice_id}).")
     speech = _openai_compatible_speech(cleaned, out_path)
     if speech:
         return speech
     raise RuntimeError(
-        "配音失败：edge-tts 不可用，且 OpenAI 兼容 TTS 未成功。"
-        "可配置 OPENAI_API_KEY + OPENAI_BASE_URL（需支持 /audio/speech），或跳过配音。"
+        "Lồng tiếng thất bại: edge-tts không dùng được và TTS tương thích OpenAI cũng lỗi.\nCó thể cấu hình OPENAI_API_KEY + OPENAI_BASE_URL (hỗ trợ /audio/speech) hoặc bỏ qua lồng tiếng."
     )
 
 
 def _ffmpeg_concat_mp3(parts: list[Path], out_path: Path, *, gap_ms: int = 280) -> None:
     if not parts:
-        raise RuntimeError("没有可拼接的配音片段")
+        raise RuntimeError("Không có đoạn lồng tiếng để ghép")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="om-tts-") as tmp:
         tmp_path = Path(tmp)
@@ -335,7 +333,7 @@ def synthesize_dialogue_mp3(lines: list[dict[str, Any]], out_path: Path) -> dict
         speaker = str(item.get("speaker") or "对白").strip() or "对白"
         cleaned.append({"speaker": speaker, "text": text[:400]})
     if not cleaned:
-        raise RuntimeError("没有可合成的对白台词")
+        raise RuntimeError("Không có lời thoại để đọc")
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     voice_map: dict[str, str] = {}

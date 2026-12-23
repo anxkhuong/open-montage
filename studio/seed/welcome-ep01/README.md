@@ -1,3 +1,3 @@
-# 欢迎来到 Drama Studio
+# Chào mừng đến xưởng phim ThonIT
 
-Bootstrapped by Drama Studio.
+Dự án mẫu một tập dùng để làm quen với các bước dựng phim.

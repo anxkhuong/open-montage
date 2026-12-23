@@ -37,7 +37,7 @@ def _api_base() -> str:
 def _api_key() -> str:
     key = _secret("CURSOR_API_KEY")
     if not key:
-        raise DeepSeekError("未配置 CURSOR_API_KEY")
+        raise DeepSeekError("Chưa cấu hình CURSOR_API_KEY")
     return key
 
 
@@ -67,7 +67,7 @@ def _request(method: str, path: str, body: dict[str, Any] | None = None, timeout
             return json.loads(raw)
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", errors="replace")[:800]
-        raise DeepSeekError(f"Cursor API 错误 ({exc.code}): {detail}") from exc
+        raise DeepSeekError(f"Lỗi API Cursor ({exc.code}): {detail}") from exc
 
 
 def chat_json(
@@ -109,7 +109,7 @@ def chat_json(
             agent_id = agent.get("id")
             run_id = run.get("id") or agent.get("latestRunId")
             if not agent_id or not run_id:
-                raise DeepSeekError(f"Cursor 未返回 agent/run: {created}")
+                raise DeepSeekError(f"Cursor không trả về agent/run: {created}")
 
             deadline = time.time() + 180
             result_text = ""
@@ -124,10 +124,10 @@ def chat_json(
                     raise DeepSeekError(f"Cursor run {status}: {run_info}")
                 time.sleep(3)
             else:
-                raise DeepSeekError("Cursor run 超时")
+                raise DeepSeekError("Cursor chạy quá thời gian")
 
             if not result_text.strip():
-                raise DeepSeekError("Cursor 返回空 result")
+                raise DeepSeekError("Cursor trả về kết quả rỗng")
             data = extract_json(result_text)
             try:
                 from usage_store import record_usage
@@ -161,4 +161,4 @@ def chat_json(
         )
     except Exception:
         pass
-    raise DeepSeekError(str(last_err) if last_err else "Cursor 调用失败")
+    raise DeepSeekError(str(last_err) if last_err else "Gọi Cursor thất bại")

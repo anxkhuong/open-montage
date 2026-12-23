@@ -11,32 +11,32 @@
       "id": "ep01_sc01_sh00",
       "scene_id": "ep01_sc01",
       "index": 1,
-      "description": "建立镜头：林夏：别回那通电话。",
+      "description": "Cảnh thiết lập: Linh: Đừng gọi lại cuộc đó.",
       "duration_sec": 3,
       "shot_intent": "establishing",
       "character_ids": [
-        "char_周屿"
+        "char_duy"
       ],
       "location_id": "loc_sc01",
-      "keyframe_prompt": "当代都市夜戏，冷青与琥珀对比, establishing shot, 林夏：别回那通电话。, 9:16",
+      "keyframe_prompt": "Phố đêm đô thị, tương phản xanh lạnh và hổ phách, establishing shot, Linh: Đừng gọi lại cuộc đó., 9:16",
       "video_prompt": "slow push in establishing"
     },
     {
       "id": "ep01_sc01_sh01",
       "scene_id": "ep01_sc01",
       "index": 2,
-      "description": "太晚了。信号已经发出去了。",
+      "description": "Muộn rồi. Tín hiệu đã gửi đi.",
       "duration_sec": 4,
       "shot_intent": "dialogue",
-      "dialogue": "太晚了。信号已经发出去了。",
+      "dialogue": "Muộn rồi. Tín hiệu đã gửi đi.",
       "speaker_ids": [
-        "spk_周屿"
+        "spk_duy"
       ],
       "character_ids": [
-        "char_周屿"
+        "char_duy"
       ],
       "location_id": "loc_sc01",
-      "keyframe_prompt": "当代都市夜戏，冷青与琥珀对比, dialogue, 太晚了。信号已经发出去了。, 9:16",
+      "keyframe_prompt": "Phố đêm đô thị, tương phản xanh lạnh và hổ phách, dialogue, Muộn rồi. Tín hiệu đã gửi đi., 9:16",
       "video_prompt": "subtle performance, cinematic",
       "needs_lip_sync": true
     },
@@ -44,33 +44,33 @@
       "id": "ep01_sc02_sh00",
       "scene_id": "ep01_sc02",
       "index": 3,
-      "description": "建立镜头：空荡的便利店灯管闪了一下。林夏把手机扣在柜台上。",
+      "description": "Cảnh thiết lập: Đèn ống cửa hàng tiện lợi vắng chớp một cái. Linh úp điện thoại xuống quầy.",
       "duration_sec": 3,
       "shot_intent": "establishing",
       "character_ids": [
-        "char_林夏",
-        "char_周屿"
+        "char_linh",
+        "char_duy"
       ],
       "location_id": "loc_sc02",
-      "keyframe_prompt": "当代都市夜戏，冷青与琥珀对比, establishing shot, 空荡的便利店灯管闪了一下。林夏把手机扣在柜台上。, 9:16",
+      "keyframe_prompt": "Phố đêm đô thị, tương phản xanh lạnh và hổ phách, establishing shot, Đèn ống cửa hàng tiện lợi vắng chớp một cái. Linh úp điện thoại xuống quầy., 9:16",
       "video_prompt": "slow push in establishing"
     },
     {
       "id": "ep01_sc02_sh01",
       "scene_id": "ep01_sc02",
       "index": 4,
-      "description": "我们还有最后三分钟。",
+      "description": "Mình còn ba phút cuối.",
       "duration_sec": 4,
       "shot_intent": "dialogue",
-      "dialogue": "我们还有最后三分钟。",
+      "dialogue": "Mình còn ba phút cuối.",
       "speaker_ids": [
-        "spk_林夏"
+        "spk_linh"
       ],
       "character_ids": [
-        "char_林夏"
+        "char_linh"
       ],
       "location_id": "loc_sc02",
-      "keyframe_prompt": "当代都市夜戏，冷青与琥珀对比, dialogue, 我们还有最后三分钟。, 9:16",
+      "keyframe_prompt": "Phố đêm đô thị, tương phản xanh lạnh và hổ phách, dialogue, Mình còn ba phút cuối., 9:16",
       "video_prompt": "subtle performance, cinematic",
       "needs_lip_sync": true
     },
@@ -78,18 +78,18 @@
       "id": "ep01_sc02_sh02",
       "scene_id": "ep01_sc02",
       "index": 5,
-      "description": "够改写结局吗？",
+      "description": "Đủ để viết lại cái kết không?",
       "duration_sec": 4,
       "shot_intent": "dialogue",
-      "dialogue": "够改写结局吗？",
+      "dialogue": "Đủ để viết lại cái kết không?",
       "speaker_ids": [
-        "spk_周屿"
+        "spk_duy"
       ],
       "character_ids": [
-        "char_周屿"
+        "char_duy"
       ],
       "location_id": "loc_sc02",
-      "keyframe_prompt": "当代都市夜戏，冷青与琥珀对比, dialogue, 够改写结局吗？, 9:16",
+      "keyframe_prompt": "Phố đêm đô thị, tương phản xanh lạnh và hổ phách, dialogue, Đủ để viết lại cái kết không?, 9:16",
       "video_prompt": "subtle performance, cinematic",
       "needs_lip_sync": true
     }

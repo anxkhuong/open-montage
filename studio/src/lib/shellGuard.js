@@ -9,14 +9,14 @@ const WARNING_STYLE_BODY = "color:#fca5a5;font-size:14px;line-height:1.6;font-fa
 export function printConsoleWarning() {
   try {
     // eslint-disable-next-line no-console
-    console.log("%c⏹ 停止！", WARNING_STYLE_TITLE);
+    console.log("%cThonIT: không dán mã lạ vào đây. Do not paste unknown code here.", WARNING_STYLE_TITLE);
     // eslint-disable-next-line no-console
     console.log(
-      "%c这是浏览器面向开发者的功能区。\n请勿在此粘贴或运行不明代码，也请勿试图反编译 / 抓取本站点资产。\n未经授权的抓取、逆向或滥用可能导致账号与访问权限被限制。",
+      "%cThonIT: không dán mã lạ vào đây. Do not paste unknown code here.",
       WARNING_STYLE_BODY,
     );
     // eslint-disable-next-line no-console
-    console.log("%cOpenMontage · 请关闭开发者工具后继续创作。", "color:#a78bfa;font-size:12px;");
+    console.log("%cThonIT: không dán mã lạ vào đây. Do not paste unknown code here.", "color:#a78bfa;font-size:12px;");
   } catch {
     /* ignore */
   }

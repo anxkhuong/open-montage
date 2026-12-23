@@ -182,7 +182,7 @@ def _http_json(method: str, url: str, body: dict | None = None, timeout: int = 6
         detail = exc.read().decode("utf-8", errors="replace")[:500]
         raise ComfyUIError(f"ComfyUI HTTP {exc.code}: {detail}") from exc
     except urllib.error.URLError as exc:
-        raise ComfyUIError(f"ComfyUI 无法连接: {exc.reason}") from exc
+        raise ComfyUIError(f"Không kết nối được ComfyUI: {exc.reason}") from exc
 
 
 def _http_bytes(url: str, timeout: int = 120) -> bytes:
@@ -194,16 +194,16 @@ def _http_bytes(url: str, timeout: int = 120) -> bytes:
             return resp.read()
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", errors="replace")[:300]
-        raise ComfyUIError(f"ComfyUI 下载失败 ({exc.code}): {detail}") from exc
+        raise ComfyUIError(f"Tải từ ComfyUI thất bại ({exc.code}): {detail}") from exc
     except urllib.error.URLError as exc:
-        raise ComfyUIError(f"ComfyUI 下载失败: {exc.reason}") from exc
+        raise ComfyUIError(f"Tải từ ComfyUI thất bại: {exc.reason}") from exc
 
 
 def ping(base: str | None = None) -> dict[str, Any]:
     """Health probe — returns system_stats snippet or raises."""
     root = (base or server_url()).rstrip("/")
     if not root:
-        raise ComfyUIError("未配置 COMFYUI_SERVER_URL")
+        raise ComfyUIError("Chưa cấu hình COMFYUI_SERVER_URL")
     stats = _http_json("GET", f"{root}/system_stats", timeout=8)
     devices = ((stats.get("devices") or [{}])[0]) if isinstance(stats, dict) else {}
     return {
@@ -599,7 +599,7 @@ def generate_image(
     """Text-to-image, or img2img when a passed character still is supplied."""
     root = server_url(capability="image") or server_url()
     if not root:
-        raise ComfyUIError("未配置 COMFYUI_SERVER_URL（智川云租 GPU 后填写 ComfyUI 公网地址）")
+        raise ComfyUIError("Chưa cấu hình COMFYUI_SERVER_URL (điền địa chỉ công khai của ComfyUI sau khi thuê GPU)")
 
     width, height = _SIZES.get(ratio) or _SIZES["9:16"]
     # SDXL / RealVis prefers ~1MP with sides multiple of 64 (720×1280 is weak).
@@ -659,12 +659,12 @@ def generate_image(
     except ComfyUIError:
         raise
     if submitted.get("node_errors"):
-        raise ComfyUIError(f"ComfyUI 节点错误: {json.dumps(submitted['node_errors'])[:400]}")
+        raise ComfyUIError(f"Lỗi node ComfyUI: {json.dumps(submitted['node_errors'])[:400]}")
     if submitted.get("error"):
-        raise ComfyUIError(f"ComfyUI 提交失败: {json.dumps(submitted['error'])[:400]}")
+        raise ComfyUIError(f"Gửi lên ComfyUI thất bại: {json.dumps(submitted['error'])[:400]}")
     prompt_id = submitted.get("prompt_id")
     if not prompt_id:
-        raise ComfyUIError(f"ComfyUI 未返回 prompt_id: {submitted}")
+        raise ComfyUIError(f"ComfyUI không trả về prompt_id: {submitted}")
 
     deadline = time.time() + timeout
     entry: dict[str, Any] | None = None
@@ -682,18 +682,16 @@ def generate_image(
                         for x in ("auth", "api_key", "unauthorized", "login", "credit", "402", "401")
                     ) or "missing 1 required positional argument: 'model'" in err_txt:
                         raise ComfyUIError(
-                            "Qwen Image 中文出图需要 Comfy Org 登录/API Key（Partner Node 计费）。"
-                            "请在设置里填写 COMFY_API_KEY，或在 ComfyUI 网页登录后重试；"
-                            f"原始错误: {err_txt[:300]}"
+                            "Qwen Image cần đăng nhập Comfy Org hoặc API Key (tính phí Partner Node). Hãy điền COMFY_API_KEY trong cài đặt hoặc đăng nhập trên giao diện ComfyUI rồi thử lại; lỗi gốc: {err_txt[:300]}"
                         )
-                raise ComfyUIError(f"ComfyUI 执行失败: {err_txt}")
+                raise ComfyUIError(f"ComfyUI chạy lỗi: {err_txt}")
             # Wait until outputs land (status may appear before images).
             outs = entry.get("outputs") or {}
             if any((node or {}).get("images") for node in outs.values()) or status.get("completed"):
                 break
         time.sleep(2)
     else:
-        raise ComfyUIError(f"ComfyUI 任务超时（>{timeout}s），prompt_id={prompt_id}")
+        raise ComfyUIError(f"Tác vụ ComfyUI quá thời gian (>{timeout} giây), prompt_id={prompt_id}")
 
     outputs = (entry or {}).get("outputs") or {}
     images: list[dict[str, Any]] = []
@@ -701,7 +699,7 @@ def generate_image(
         for img in node_out.get("images") or []:
             images.append(img)
     if not images:
-        raise ComfyUIError("ComfyUI 完成但未产出图片")
+        raise ComfyUIError("ComfyUI chạy xong nhưng không có ảnh")
 
     first = images[0]
     qs = urllib.parse.urlencode(
@@ -719,7 +717,7 @@ def generate_image(
 
         assert_media_ok(out_path, kind="image", unlink_on_fail=True)
     except Exception as exc:
-        raise ComfyUIError(f"ComfyUI 出图文件校验失败: {exc}") from exc
+        raise ComfyUIError(f"Ảnh từ ComfyUI không hợp lệ: {exc}") from exc
 
     try:
         from usage_store import record_usage
@@ -832,12 +830,12 @@ def _upload_image(root: str, path: Path) -> str:
             data = json.loads(resp.read().decode("utf-8") or "{}")
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", errors="replace")[:400]
-        raise ComfyUIError(f"ComfyUI 上传参考图失败 ({exc.code}): {detail}") from exc
+        raise ComfyUIError(f"Tải ảnh tham chiếu lên ComfyUI thất bại ({exc.code}): {detail}") from exc
     except urllib.error.URLError as exc:
-        raise ComfyUIError(f"ComfyUI 上传参考图失败: {exc.reason}") from exc
+        raise ComfyUIError(f"Tải ảnh tham chiếu lên ComfyUI thất bại: {exc.reason}") from exc
     name = data.get("name") or data.get("filename")
     if not name:
-        raise ComfyUIError(f"ComfyUI 上传未返回文件名: {data}")
+        raise ComfyUIError(f"ComfyUI tải lên không trả về tên file: {data}")
     return str(name)
 
 
@@ -976,12 +974,12 @@ def _submit_and_wait(
         timeout=60,
     )
     if submitted.get("node_errors"):
-        raise ComfyUIError(f"ComfyUI 节点错误: {json.dumps(submitted['node_errors'])[:400]}")
+        raise ComfyUIError(f"Lỗi node ComfyUI: {json.dumps(submitted['node_errors'])[:400]}")
     if submitted.get("error"):
-        raise ComfyUIError(f"ComfyUI 提交失败: {json.dumps(submitted['error'])[:400]}")
+        raise ComfyUIError(f"Gửi lên ComfyUI thất bại: {json.dumps(submitted['error'])[:400]}")
     prompt_id = submitted.get("prompt_id")
     if not prompt_id:
-        raise ComfyUIError(f"ComfyUI 未返回 prompt_id: {submitted}")
+        raise ComfyUIError(f"ComfyUI không trả về prompt_id: {submitted}")
 
     deadline = time.time() + timeout
     entry: dict[str, Any] | None = None
@@ -991,7 +989,7 @@ def _submit_and_wait(
         if entry is not None:
             status = entry.get("status") or {}
             if status.get("status_str") == "error":
-                raise ComfyUIError(f"ComfyUI 执行失败: {status.get('messages')}")
+                raise ComfyUIError(f"ComfyUI chạy lỗi: {status.get('messages')}")
             outs = entry.get("outputs") or {}
             if outs or status.get("completed"):
                 # Wait until media lands when status completes early.
@@ -1007,7 +1005,7 @@ def _submit_and_wait(
                         break
         time.sleep(2)
     else:
-        raise ComfyUIError(f"ComfyUI 任务超时（>{timeout}s），prompt_id={prompt_id}")
+        raise ComfyUIError(f"Tác vụ ComfyUI quá thời gian (>{timeout} giây), prompt_id={prompt_id}")
     return entry or {}
 
 
@@ -1022,7 +1020,7 @@ def _first_media_item(outputs: dict[str, Any], preferred_node: str | None = None
             items = node.get(key) or []
             if items:
                 return items[0]
-    raise ComfyUIError("ComfyUI 完成但未产出视频文件")
+    raise ComfyUIError("ComfyUI chạy xong nhưng không có file video")
 
 
 def generate_video(
@@ -1046,7 +1044,7 @@ def generate_video(
 
     root = server_url(capability="video") or server_url()
     if not root:
-        raise ComfyUIError("未配置 COMFYUI_SERVER_URL（智川云租 GPU 后填写 ComfyUI 公网地址）")
+        raise ComfyUIError("Chưa cấu hình COMFYUI_SERVER_URL (điền địa chỉ công khai của ComfyUI sau khi thuê GPU)")
 
     base_w, base_h = _SIZES.get(ratio) or _SIZES["9:16"]
     # Resolution hint: bump long edge slightly for 1080p requests.
@@ -1090,8 +1088,8 @@ def generate_video(
         # Some builds mark completed before SaveVideo flushes — one more poll already done.
         status = entry.get("status") or {}
         if status.get("status_str") == "error":
-            raise ComfyUIError(f"ComfyUI 执行失败: {status.get('messages')}")
-        raise ComfyUIError("ComfyUI 完成但未产出视频（请确认镜像含 MiniMax H3 与 SaveVideo）")
+            raise ComfyUIError(f"ComfyUI chạy lỗi: {status.get('messages')}")
+        raise ComfyUIError("ComfyUI chạy xong nhưng không có video (kiểm tra image có MiniMax H3 và SaveVideo)")
 
     first = _first_media_item(outputs, save_node)
     qs = urllib.parse.urlencode(
@@ -1217,9 +1215,7 @@ def public_status(*, probe: bool = False) -> dict[str, Any]:
         "deviceName": ping_info.get("deviceName") or "",
         "error": error,
         "hint": (
-            "在 gpuhome.cc/market 租 GPU → 选 ComfyUI（含 MiniMax H3）镜像 → 开放端口 → 填入地址。"
-            "出片用 H3；中文定妆请在顶部选择「Qwen Image 3」（支持中英文），勿用 SD1.5。"
-            "Qwen Image API 需 Comfy 账号 Key（设置 COMFY_API_KEY）或本机已登录 Partner Nodes。"
+            "Thuê GPU tại gpuhome.cc/market → chọn image ComfyUI (có MiniMax H3) → mở cổng → điền địa chỉ.\nVideo dùng H3; ảnh tạo hình chọn “Qwen Image 3” ở thanh trên, không dùng SD1.5.\nQwen Image API cần khóa tài khoản Comfy (COMFY_API_KEY) hoặc đã đăng nhập Partner Nodes."
         ),
         "imageReady": bool(checkpoints) if probe else bool(image_url or url),
     }

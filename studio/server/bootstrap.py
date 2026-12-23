@@ -28,14 +28,14 @@ def _split_scenes(text: str) -> list[dict[str, str]]:
     scenes = []
     for i, block in enumerate(blocks, 1):
         lines = [ln.strip() for ln in block.split("\n") if ln.strip()]
-        title = lines[0][:40] if lines else f"场次{i}"
+        title = lines[0][:40] if lines else f"Cảnh {i}"
         body = "\n".join(lines[1:] if len(lines) > 1 else lines)
         scenes.append({"title": title, "body": body or block})
     return scenes[:24]
 
 
 _DIALOGUE_RE = re.compile(
-    r"^(?P<speaker>[\u4e00-\u9fffA-Za-z0-9_·]{1,12})[：:]\s*(?P<line>.+)$"
+    r"^(?P<speaker>[^\W\d_][\w· ]{0,23})[：:]\s*(?P<line>.+)$"
 )
 _QUOTE_RE = re.compile(r"[「\"](.+?)[」\"]")
 
@@ -52,7 +52,7 @@ def _extract_dialogue(body: str) -> list[dict[str, str]]:
             continue
         quotes = _QUOTE_RE.findall(ln)
         for q in quotes:
-            out.append({"speaker": "旁白", "text": q.strip()})
+            out.append({"speaker": "Lời dẫn", "text": q.strip()})
     return out
 
 
@@ -73,7 +73,7 @@ def _extract_props(text: str) -> list[dict[str, str]]:
                 {
                     "id": f"prop_{len(found)+1:02d}",
                     "name": kw,
-                    "description": f"剧情关键道具：{kw}，保持造型一致",
+                    "description": f"Đạo cụ then chốt: {kw}, giữ tạo hình nhất quán",
                 }
             )
     return found
@@ -85,8 +85,8 @@ def materialize_project(
     title: str,
     source_text: str,
     aspect_ratio: str = "9:16",
-    visual_style: str = "当代都市夜戏，电影感冷暖对比",
-    genre: str = "都市逆袭",
+    visual_style: str = "Phố đêm đô thị đương đại, tương phản nóng lạnh kiểu điện ảnh",
+    genre: str = "Đô thị lội ngược dòng",
 ) -> dict[str, Any]:
     """Write novel + all six-step artifacts into an existing project directory."""
     project.mkdir(parents=True, exist_ok=True)
@@ -106,7 +106,7 @@ def materialize_project(
             chunks = re.split(r"[。！？\n]", sc["body"])
             chunks = [c.strip() for c in chunks if c.strip()]
             for c in chunks[:3]:
-                dialogues.append({"speaker": "旁白", "text": c})
+                dialogues.append({"speaker": "Lời dẫn", "text": c})
         for d in dialogues:
             speakers.setdefault(d["speaker"], _speaker_id(d["speaker"]))
             dialogue_all.append(
@@ -134,7 +134,7 @@ def materialize_project(
     # Character bible from speakers (skip 旁白/短信-like)
     characters = []
     for display, spk in speakers.items():
-        if display in {"旁白", "画外音", "字幕"}:
+        if display in {"旁白", "画外音", "字幕", "Lời dẫn", "Phụ đề"}:
             continue
         cid = _char_id(display)
         characters.append(
@@ -142,8 +142,8 @@ def materialize_project(
                 "id": cid,
                 "display_name": display,
                 "role": "supporting" if len(characters) else "protagonist",
-                "appearance": f"{display}，短剧角色，外貌待定稿",
-                "wardrobe_variants": [{"id": "w_default", "label": "默认", "description": "日常装"}],
+                "appearance": f"{display}，nhân vật phim ngắn, ngoại hình chờ chốt",
+                "wardrobe_variants": [{"id": "w_default", "label": "Mặc định", "description": "Đồ thường ngày"}],
             }
         )
         for sc in scene_docs:
@@ -182,10 +182,10 @@ def materialize_project(
         or [
             {
                 "id": "char_lead",
-                "display_name": "主角",
+                "display_name": "Nhân vật chính",
                 "role": "protagonist",
-                "appearance": "待定",
-                "wardrobe_variants": [{"id": "w_default", "label": "默认", "description": "日常装"}],
+                "appearance": "Chờ chốt",
+                "wardrobe_variants": [{"id": "w_default", "label": "Mặc định", "description": "Đồ thường ngày"}],
             }
         ],
         "locations": locations,
@@ -268,7 +268,7 @@ def materialize_project(
                 "id": f"{sc['id']}_sh00",
                 "scene_id": sc["id"],
                 "index": idx,
-                "description": f"建立镜头：{sc['title']}",
+                "description": f"Cảnh thiết lập: {sc['title']}",
                 "duration_sec": 3,
                 "shot_intent": "establishing",
                 "character_ids": sc.get("characters") or [],
@@ -280,7 +280,7 @@ def materialize_project(
         idx += 1
         scene_lines = [d for d in dialogue_all if d["scene_id"] == sc["id"]]
         for di, d in enumerate(scene_lines, 1):
-            intent = "dialogue" if d["speaker_id"] != speakers.get("旁白") else "insert"
+            intent = "dialogue" if d["speaker_id"] != speakers.get("Lời dẫn") else "insert"
             cid = spk_to_char.get(d["speaker_id"])
             shots.append(
                 {
@@ -315,7 +315,7 @@ def materialize_project(
     research = {
         "version": "1.0",
         "genre": genre,
-        "platform_format": "竖屏短剧" if aspect_ratio == "9:16" else "横屏",
+        "platform_format": "Phim ngắn dọc" if aspect_ratio == "9:16" else "Ngang",
         "aspect_ratio": aspect_ratio,
         "visual_style": visual_style,
         "references": [],
@@ -406,8 +406,8 @@ def bootstrap_project(
     title: str,
     source_text: str,
     aspect_ratio: str = "9:16",
-    visual_style: str = "当代都市夜戏，电影感冷暖对比",
-    genre: str = "都市逆袭",
+    visual_style: str = "Phố đêm đô thị đương đại, tương phản nóng lạnh kiểu điện ảnh",
+    genre: str = "Đô thị lội ngược dòng",
 ) -> dict[str, Any]:
     slug = slugify(name or title)
     project = projects_root / slug
@@ -454,6 +454,6 @@ def rebuild_project(
         aspect_ratio=aspect_ratio or script.get("aspect_ratio") or "9:16",
         visual_style=visual_style
         or script.get("visual_style")
-        or "当代都市夜戏，电影感冷暖对比",
-        genre=genre or script.get("genre") or "都市逆袭",
+        or "Phố đêm đô thị đương đại, tương phản nóng lạnh kiểu điện ảnh",
+        genre=genre or script.get("genre") or "Đô thị lội ngược dòng",
     )

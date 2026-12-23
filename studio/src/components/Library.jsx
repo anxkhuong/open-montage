@@ -267,15 +267,15 @@ export function Library({
   const hasRealProject = (projects || []).some((p) => !String(p.id || "").startsWith("welcome"));
   const onboardingSteps = [
     { n: "01", title: tr("ui_library_sign_in"), done: Boolean(authed) },
-    { n: "02", title: tr("ui_library_configure_model_keys"), done: Boolean(authed) && keysReady },
+    { n: "02", title: tr("wallet_step"), done: Boolean(authed) && keysReady },
     { n: "03", title: tr("ui_library_create_a_project_and_shoot"), done: Boolean(authed) && keysReady && hasRealProject },
   ];
   const onboardingDone = onboardingSteps.every((s) => s.done);
   const visible = useMemo(() => {
-    const keyword = query.trim().toLocaleLowerCase("zh-CN");
+    const keyword = query.trim().toLocaleLowerCase("vi-VN");
     if (!keyword) return projects || [];
     return (projects || []).filter((project) =>
-      `${project.title} ${project.genre}`.toLocaleLowerCase("zh-CN").includes(keyword),
+      `${project.title} ${project.genre}`.toLocaleLowerCase("vi-VN").includes(keyword),
     );
   }, [projects, query]);
 
@@ -352,7 +352,7 @@ export function Library({
             </div>
             {!keysReady ? (
               <button type="button" className="btn-primary !min-h-8 shrink-0 !px-3 text-xs" onClick={() => onNeedKeys?.()}>
-                <KeyRound className="h-3.5 w-3.5" />{" "}{tr("ui_library_configure_models")}</button>
+                <KeyRound className="h-3.5 w-3.5" />{" "}{tr("wallet_step")}</button>
             ) : (
               <button type="button" className="btn-secondary !min-h-8 shrink-0 !px-3 text-xs" onClick={() => onCreate?.("drama")}>
                 <Plus className="h-3.5 w-3.5" />{" "}{tr("ui_library_new_project")}</button>
@@ -509,7 +509,7 @@ export function Library({
                           })}</span>
                         <span>{tr("ui_library_updated", {
                             0: " ",
-                            1: project.updatedAt ? new Date(project.updatedAt).toLocaleDateString("zh-CN") : "—"
+                            1: project.updatedAt ? new Date(project.updatedAt).toLocaleDateString("vi-VN") : "—"
                           })}</span>
                       </div>
                       </div>

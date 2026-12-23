@@ -61,8 +61,7 @@ def submit_media(fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Future:
     limit = media_max_workers() * 4
     if pending >= limit:
         raise RuntimeError(
-            f"出图队列已满（排队 {pending}，上限 {limit}）。请等当前任务完成后再试，"
-            "或调大 STUDIO_MEDIA_WORKERS / defaults.mediaJobWorkers。"
+            f"Hàng đợi tạo ảnh đã đầy (đang chờ {pending}, giới hạn {limit}). Hãy đợi tác vụ hiện tại xong rồi thử lại."
         )
     return pool.submit(fn, *args, **kwargs)
 

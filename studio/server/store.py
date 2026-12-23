@@ -79,6 +79,32 @@ def ensure_seed_projects(projects_root: Path, seed_root: Path | None = None) -> 
     return copied
 
 
+def _index_project(project: dict[str, Any]) -> None:
+    """Keep the admin project index current (queued + batched; never raises)."""
+    try:
+        import activity
+
+        activity.index_project(project)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _media_event(project_id: str, rel: str, size: int) -> None:
+    try:
+        import activity
+
+        kinds = activity.rules_config().get("mediaEventKinds") or []
+        parts = rel.split("/")
+        kind = parts[1] if len(parts) > 2 and parts[0] == "media" else ""
+        if kind not in kinds or not activity.cfg("logMediaCreated", True):
+            return
+        owner, tenant = activity.project_owner(project_id)
+        activity.record("media.created", category="media", target=project_id, user_id=owner, tenant_id=tenant, user={},
+                        detail={"rel": rel, "kind": kind, "bytes": size})
+    except Exception:  # noqa: BLE001
+        pass
+
+
 class ProjectStore:
     def __init__(self, projects_root: Path):
         self.root = projects_root
@@ -193,6 +219,7 @@ class ProjectStore:
             raise ValueError("invalid project id")
         self._ensure_media_dirs(project)
         state["project"]["updatedAt"] = _now()
+        _index_project(state["project"])
         if self._pg:
             # PG only for project state — no studio_state.json on disk.
             self._pg_upsert(state)
@@ -224,6 +251,12 @@ class ProjectStore:
     def delete(self, project_id: str) -> bool:
         project = self._dir(project_id)
         deleted = False
+        try:
+            import activity
+
+            activity.unindex_project(project_id)
+        except Exception:  # noqa: BLE001
+            pass
         if project and project.is_dir():
             shutil.rmtree(project)
             deleted = True
@@ -262,6 +295,7 @@ class ProjectStore:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
         self.persist_media(project_id, rel_norm, data=data, content_type=content_type)
+        _media_event(project_id, rel_norm, len(data))
         return path
 
     def persist_media(
@@ -349,7 +383,7 @@ class ProjectStore:
             ratio = ratio or default_ratio()
             visual_style = visual_style or default_visual_style()
         except Exception:
-            genre = genre or "都市情感"
+            genre = genre or "Tình cảm đô thị"
             ratio = ratio or "9:16"
             visual_style = visual_style or ""
         if not owner_id:
@@ -666,8 +700,8 @@ class ProjectStore:
                     "id": c.get("id") or new_id("ent_"),
                     "projectId": pid,
                     "kind": "character",
-                    "name": c.get("display_name") or c.get("name") or "角色",
-                    "variant": "默认形象",
+                    "name": c.get("display_name") or c.get("name") or "Nhân vật",
+                    "variant": "Tạo hình mặc định",
                     "description": c.get("appearance") or "",
                     "episodes": [],
                     "category": "",
@@ -684,7 +718,7 @@ class ProjectStore:
                     "id": loc.get("id") or new_id("ent_"),
                     "projectId": pid,
                     "kind": "scene",
-                    "name": loc.get("name") or "场景",
+                    "name": loc.get("name") or "Bối cảnh",
                     "variant": "",
                     "description": loc.get("description") or "",
                     "episodes": [],
@@ -702,7 +736,7 @@ class ProjectStore:
                     "id": prop.get("id") or new_id("ent_"),
                     "projectId": pid,
                     "kind": "prop",
-                    "name": prop.get("name") or "道具",
+                    "name": prop.get("name") or "Đạo cụ",
                     "variant": "",
                     "description": prop.get("description") or "",
                     "episodes": [],
@@ -741,7 +775,7 @@ class ProjectStore:
                 "title": script.get("title") or pid,
                 "brief": script.get("brief") or novel[:4000],
                 "synopsis": script.get("synopsis") or "",
-                "genre": script.get("genre") or "短剧",
+                "genre": script.get("genre") or "Phim ngắn",
                 "visualStyle": script.get("visual_style") or bible.get("visual_style") or "",
                 "ratio": script.get("aspect_ratio") or sb.get("aspect_ratio") or "9:16",
                 "plannedEpisodes": None,

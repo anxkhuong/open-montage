@@ -16,9 +16,10 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
 
+import asyncio
 from fastapi import FastAPI, File, HTTPException, Query, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.websockets import WebSocketState
@@ -89,7 +90,7 @@ import account_security  # noqa: E402
 import ops_health  # noqa: E402
 from ui_messages import set_request_locale, ui_msg  # noqa: E402
 from providers import provider_status  # noqa: E402
-from settings_store import load_and_apply, public_status, save_secrets  # noqa: E402
+from settings_store import byok_enabled, is_preference_key, load_and_apply, public_status, save_secrets  # noqa: E402
 from security_middleware import cors_kwargs, install_security  # noqa: E402
 from privacy_routes import build_router as build_privacy_router  # noqa: E402
 from store import ProjectStore, ensure_seed_projects  # noqa: E402
@@ -143,6 +144,7 @@ AUTH_PUBLIC_PREFIXES = (
 )
 # Browse without login (mutations on these prefixes still require auth).
 AUTH_PUBLIC_GET_PREFIXES = (
+    "/api/admin/media-file/",  # HMAC-signed, 10-minute links minted by an administrator
     "/api/inspire/",
     "/api/portrait-match/",  # templates + sample assets; create/generate still need login
     "/api/platform/skills",
@@ -299,6 +301,15 @@ def _resolve_user(token: str) -> dict[str, Any] | None:
     return None
 
 
+# An administrator "viewing as" a user may look around and work on projects, but never change
+# credentials, 2FA, API keys/models, linked social accounts, membership or the account itself.
+IMPERSONATION_READONLY_PREFIXES = (
+    "/api/wallet",
+    "/api/saas/password", "/api/saas/2fa", "/api/saas/members", "/api/saas/invites", "/api/saas/orgs",
+    "/api/saas/email", "/api/privacy/", "/api/settings/keys", "/api/settings/models", "/api/social/",
+)
+
+
 def _path_is_public(path: str, method: str = "GET") -> bool:
     if path in AUTH_PUBLIC_EXACT:
         return True
@@ -322,6 +333,17 @@ class AuthContextMiddleware(BaseHTTPMiddleware):
         user = _resolve_user(token) if token else None
         if user:
             set_current_user(user)
+        ctx = request.scope.get("om_ctx")
+        if isinstance(ctx, dict):  # activity middleware reads who acted (set outside this layer)
+            ctx["user"] = user or {}
+            ctx["ip"] = _ac_client_ip(request)
+        if (
+            user
+            and user.get("impersonatedBy")
+            and method not in {"GET", "HEAD", "OPTIONS"}
+            and any(path.startswith(p) for p in IMPERSONATION_READONLY_PREFIXES)
+        ):
+            return JSONResponse(status_code=403, content={"error": "blocked while viewing as another user", "errorKey": "impersonation_blocked"})
         auth_required = os.environ.get("STUDIO_AUTH_REQUIRED", "true").strip().lower() not in (
             "0",
             "false",
@@ -348,8 +370,38 @@ class AuthContextMiddleware(BaseHTTPMiddleware):
 
 
 app.add_middleware(AuthContextMiddleware)
+from activity_mw import ActivityMiddleware  # noqa: E402
+
+app.add_middleware(ActivityMiddleware)  # outermost of the two: sees the resolved actor via scope["om_ctx"]
 install_security(app, allowed_origins=CORS_ORIGINS)  # security-compliance: rate limit/CSRF/headers
 app.include_router(build_privacy_router(lambda: STORE, lambda: PROJECTS_ROOT))
+
+
+def _cur_ip() -> str:
+    return admin_store.request_meta()[0]
+
+
+def _ac_client_ip(request: Request) -> str:
+    from rate_limit import client_key
+
+    return client_key(request.headers, request.client.host if request.client else "").removeprefix("ip:")
+
+
+@app.middleware("http")
+async def admin_network_gate(request: Request, call_next):
+    """/api/admin/* answers 404 outside STUDIO_ADMIN_ALLOWED_IPS (when set)."""
+    import admin_store as _as
+
+    _as.set_request_meta(
+        _ac_client_ip(request),
+        request.headers.get("user-agent", ""),
+    )
+    if request.url.path.startswith("/api/admin"):
+        import admin_console as _ac
+
+        if not _ac.ip_allowed(request.headers, request.client.host if request.client else ""):
+            return JSONResponse(status_code=404, content={"error": "not found"})
+    return await call_next(request)
 
 
 @app.middleware("http")
@@ -485,7 +537,7 @@ def health() -> dict[str, Any]:
 def get_keys(probe: int = 0) -> dict[str, Any]:
     """Public key status. Pass ?probe=1 to live-ping ComfyUI (slower; use before generate)."""
     if not probe:
-        return {"keys": public_status(), "capabilities": _providers_payload()}
+        return {"keys": _hide_key_hints(public_status()), "capabilities": _providers_payload()}
     # Live probe path: reuse /keys/test Comfy branch so UI gets reachable:true when egress works.
     keys_payload = public_status()
     from settings_store import get_secret
@@ -514,7 +566,7 @@ def get_keys(probe: int = 0) -> dict[str, Any]:
             comfy["reachable"] = False
             comfy["error"] = str(exc)[:240]
             keys_payload["comfyui"] = comfy
-    return {"keys": keys_payload, "capabilities": _providers_payload()}
+    return {"keys": _hide_key_hints(keys_payload), "capabilities": _providers_payload()}
 
 
 def _require_github_star(*, allow_ops: bool = False, request: Request | None = None) -> None:
@@ -558,6 +610,17 @@ async def post_keys(request: Request) -> dict[str, Any]:
     # Star gate applies to generation, not to saving BYOK keys.
     if _ops_token_ok(request) and not current_user_id():
         status = save_secrets(PROJECTS_ROOT, payload, user_id="")
+    elif not byok_enabled():
+        # Platform keys only: administrators write the shared scope, everyone else may only
+        # remember which model they prefer.
+        if _is_platform_admin():
+            status = save_secrets(PROJECTS_ROOT, payload, user_id="")
+        else:
+            prefs = {k: v for k, v in payload.items() if is_preference_key(k)}
+            if len(prefs) != len(payload):
+                raise _http_error(403, "API keys are managed by the platform")
+            status = save_secrets(PROJECTS_ROOT, prefs)
+        status = _hide_key_hints(status)
     else:
         cu = get_current_user() or {}
         if cu.get("saas") and cu.get("role") not in ("owner", "admin"):
@@ -567,9 +630,107 @@ async def post_keys(request: Request) -> dict[str, Any]:
     return {"ok": True, "keys": status, "capabilities": _providers_payload()}
 
 
+def _is_platform_admin() -> bool:
+    import admin_console
+
+    return admin_console.is_admin(get_current_user())
+
+
+def _hide_key_hints(status: dict[str, Any]) -> dict[str, Any]:
+    """Non-administrators learn which models work, never anything about the platform keys."""
+    if byok_enabled() or _is_platform_admin():
+        return status
+
+    def walk(v: Any) -> Any:
+        if isinstance(v, dict):
+            return {k: ("" if k in {"masked", "baseUrl", "accountId", "keyEnv", "baseEnv"} else walk(x)) for k, x in v.items()}
+        if isinstance(v, list):
+            return [walk(x) for x in v]
+        return v
+
+    return walk(status)
+
+
+def _require_platform_keys_access() -> None:
+    if not byok_enabled() and not _is_platform_admin():
+        raise _http_error(403, "API keys are managed by the platform")
+
+
+def _models_guard() -> None:
+    if not byok_enabled():
+        raise _http_error(403, "custom models are disabled: the platform provides all models")
+    cu = get_current_user() or {}
+    if cu.get("saas") and cu.get("role") not in ("owner", "admin"):
+        raise _http_error(403, "only workspace owners/admins can change models")
+
+
+def _model_err(exc: Exception) -> HTTPException:
+    import custom_models as _cm
+
+    code = exc.code if isinstance(exc, _cm.ModelError) else "error"
+    return HTTPException(status_code=400, detail={"error": str(exc), "errorKey": f"model_{code}"})
+
+
+@app.get("/api/settings/models")
+def list_custom_models() -> dict[str, Any]:
+    import custom_models as _cm
+
+    return {"ok": True, "models": _cm.list_public(), "kinds": list(_cm.KINDS), "max": _cm.MAX_MODELS}
+
+
+@app.post("/api/settings/models")
+async def save_custom_model(request: Request) -> dict[str, Any]:
+    import custom_models as _cm
+
+    _models_guard()
+    body = await request.json()
+    try:
+        saved = _cm.upsert(body if isinstance(body, dict) else {})
+    except _cm.ModelError as exc:
+        raise _model_err(exc)
+    return {"ok": True, "model": saved, "models": _cm.list_public()}
+
+
+@app.delete("/api/settings/models/{model_id:path}")
+def delete_custom_model(model_id: str) -> dict[str, Any]:
+    import custom_models as _cm
+
+    _models_guard()
+    if not _cm.remove(model_id):
+        raise _http_error(404, "model not found")
+    return {"ok": True, "models": _cm.list_public()}
+
+
+@app.post("/api/settings/models/test")
+async def test_custom_model(request: Request) -> dict[str, Any]:
+    """Send one tiny prompt to the caller's model (uses the caller's own key)."""
+    import custom_models as _cm
+    from providers.llm_transports import transport_for
+
+    _models_guard()
+    body = await request.json()
+    m = _cm.get_model(str((body or {}).get("id") or ""))
+    if not m:
+        raise _http_error(404, "model not found")
+    try:
+        _cm.validate_base_url(m["baseUrl"])
+        text = await asyncio.to_thread(
+            transport_for(m["kind"]).complete,
+            key=m["apiKey"], base=m["baseUrl"], model=m["model"],
+            system="Reply with the single word OK.", user="ping",
+            temperature=0, max_tokens=16, timeout=30,
+        )
+    except _cm.ModelError as exc:
+        raise _model_err(exc)
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": str(exc)[:240]}
+    return {"ok": True, "reply": str(text)[:80]}
+
+
 @app.post("/api/settings/keys/import-env")
 def import_keys_from_env() -> dict[str, Any]:
     """Optional ops helper: copy process env into secrets store once."""
+    _require_platform_keys_access()
     from providers.llm_catalog import all_secret_envs
 
     payload: dict[str, str] = {}
@@ -671,6 +832,7 @@ def ops_migrate_disk_to_pg(request: Request) -> dict[str, Any]:
 
 @app.post("/api/settings/keys/test")
 async def test_keys() -> dict[str, Any]:
+    _require_platform_keys_access()
     # Live ping burns provider quota — same star gate as generation.
     _require_github_star()
     results: dict[str, Any] = {
@@ -1147,7 +1309,7 @@ async def platform_assets_upload(request: Request) -> dict[str, Any]:
         "asset": {
             "id": f"{lib}:{rel}",
             "projectId": lib,
-            "projectTitle": "个人素材库",
+            "projectTitle": "Thư viện tư liệu cá nhân",
             "path": rel,
             "name": name,
             "url": f"/api/media/{lib}/{rel}",
@@ -1231,7 +1393,23 @@ def platform_prompts_delete(prompt_id: str) -> dict[str, Any]:
 # "/api/platform/prompts" prefix, saving reuses POST /api/platform/prompts.
 app.include_router(prompt_library.router)
 app.include_router(growth.router)
-app.include_router(admin_routes.router)  # admin-console (platform admins only)
+app.include_router(admin_routes.router)
+import wallet_routes  # noqa: E402
+
+app.include_router(wallet_routes.router)  # admin-console (platform admins only)
+import admin_ops  # noqa: E402
+import admin_store  # noqa: E402
+import activity  # noqa: E402
+import runtime_settings  # noqa: E402
+
+admin_ops.configure(lambda: STORE, lambda: PROJECTS_ROOT)
+runtime_settings.install()  # admin-edited settings/plan prices overlay platform.yaml (cached, no per-call DB read)
+try:  # a workspace's plan (set in the admin console) drives its quotas once metering is enabled
+    import metering as _metering
+
+    _metering.set_plan_resolver(admin_store.plan_for_tenant)
+except Exception:  # noqa: BLE001
+    pass
 
 
 # ---- soft-deleted accounts: restore on sign-in, admin list/restore/purge, purge when the window ends
@@ -1267,6 +1445,19 @@ def admin_privacy_purge(uid: str = Query("")) -> dict[str, Any]:
     """Erase for good: every deletion past its window, or one user right now (?uid=)."""
     _admin_only()
     return {"ok": True, "purged": len(privacy_data.purge_due(STORE, PROJECTS_ROOT, uid=uid or None))}
+
+
+@app.on_event("startup")
+def _start_activity() -> None:
+    """Create partitions/tables, and backfill the project index once (background, rate-limited)."""
+    import threading
+
+    try:
+        ix = activity.get_store()
+        if ix.index_count() == 0:
+            threading.Thread(target=activity.reindex_projects, args=(STORE,), name="project-reindex", daemon=True).start()
+    except Exception:  # noqa: BLE001
+        pass
 
 
 @app.on_event("startup")
@@ -1362,6 +1553,8 @@ def platform_skills() -> dict[str, Any]:
         )
         exp = _skill_experience_payload(sid) if sid == "drama-entity-still" or (SKILLS_ROOT / sid).is_dir() else {}
         workshop = meta.get("workshop") if isinstance(meta.get("workshop"), dict) else {}
+        # Skill files are internal generation rules: customers only get the public description.
+        content = f"# {meta.get('title') or sid}\n\n{meta.get('summary') or ''}\n\n{prompt}".strip()
         skills.append(
             {
                 **base,
@@ -1393,7 +1586,8 @@ def platform_skills() -> dict[str, Any]:
                 **item,
                 "source": "official",
                 "category": "film",
-                "tags": ["短剧漫剧"],
+                "tags": ["Phim ngắn"],
+                "content": f"# {item['title']}",
                 "accent": "#7c6cff",
                 "prompt": "",
                 "slash": f"/{sid}",
@@ -1424,7 +1618,7 @@ def platform_skills() -> dict[str, Any]:
                     "builtin": False,
                     "source": "community",
                     "category": item.get("category") or "other",
-                    "tags": list(item.get("tags") or ["用户分享"]),
+                    "tags": list(item.get("tags") or ["Người dùng chia sẻ"]),
                     "accent": item.get("accent") or "#fb923c",
                     "prompt": item.get("prompt") or "",
                     "slash": f"/{item['id']}",
@@ -1465,7 +1659,7 @@ async def post_community_skill(request: Request) -> dict[str, Any]:
         "prompt": prompt[:8000],
         "content": prompt[:8000],
         "category": str(body.get("category") or "other"),
-        "tags": list(body.get("tags") or ["用户分享"])[:8],
+        "tags": list(body.get("tags") or ["Người dùng chia sẻ"])[:8],
         "accent": str(body.get("accent") or "#fb923c"),
         "source": "community",
         "createdAt": int(time.time()),
@@ -2450,9 +2644,12 @@ async def update_project(project_id: str, request: Request) -> dict[str, Any]:
 @app.delete("/api/projects/{project_id}")
 def delete_project(project_id: str) -> dict[str, Any]:
     pid = unquote(project_id)
-    _assert_project_access(pid, write=True)
+    state = _assert_project_access(pid, write=True)
+    project = (state.get("project") or {}) if isinstance(state, dict) else {}
     if not STORE.delete(pid):
         raise _http_error(404, "project not found")
+    activity.record("project.delete", category="project", target=pid, ip=_cur_ip(),
+                    detail={"title": project.get("title") or "", "ownerId": project.get("ownerId") or ""})
     return {"ok": True, "deleted": pid}
 
 
@@ -2978,7 +3175,7 @@ async def auto_produce_create(request: Request) -> dict[str, Any]:
     brief = str(body.get("brief") or body.get("prompt") or body.get("script") or "").strip()
     if not brief:
         raise _http_error(400, ui_msg("auto_produce_missing_brief"))
-    title = str(body.get("title") or "").strip() or brief[:24] or "一键短剧"
+    title = str(body.get("title") or "").strip() or brief[:24] or "Phim ngắn một chạm"
     _assert_can_create_project()
     state = STORE.create_project(
         title=title,
@@ -3013,7 +3210,7 @@ async def auto_produce_start(project_id: str, request: Request) -> dict[str, Any
             job = cancel_auto_produce(
                 STORE,
                 pid,
-                reason=str(body.get("reason") or "已暂停：先修好定妆再出片"),
+                reason=str(body.get("reason") or "Đã tạm dừng: hãy sửa tạo hình trước khi dựng"),
             )
         except FileNotFoundError as exc:
             raise _http_error(404, str(exc)) from exc
@@ -3066,9 +3263,19 @@ def _mount_ui() -> None:
         return FileResponse(index, headers={"Cache-Control": "no-cache"})
 
     @app.get("/{full_path:path}")
-    async def spa_fallback(full_path: str) -> FileResponse:
+    async def spa_fallback(full_path: str, request: Request):
         if full_path.startswith("api/"):
             raise _http_error(404, "not found")
+        import admin_console as _ac
+
+        if "/" + full_path.strip("/") == _ac.admin_path():
+            # Own entry point for the admin console. Outside the allowlist it simply 404s.
+            if not _ac.ip_allowed(request.headers, request.client.host if request.client else "") or not index.is_file():
+                raise _http_error(404, "not found")
+            html = index.read_text(encoding="utf-8").replace(
+                "<head>", '<head><meta name="om-admin-console" content="1">', 1
+            )
+            return HTMLResponse(html, headers={"Cache-Control": "no-store"})
         candidate = (DIST_DIR / full_path).resolve()
         if str(candidate).startswith(str(DIST_DIR.resolve())) and candidate.is_file():
             return FileResponse(candidate)

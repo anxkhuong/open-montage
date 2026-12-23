@@ -1,15 +1,13 @@
-# OpenMontage Drama Studio — product / platform config (single source of truth).
+# ThonIT Xưởng Phim — product / platform config (single source of truth).
 # Override secrets and runtime paths via env (.env / Coolify); edit lists here.
 # See .cursor/rules/studio-no-hardcode.mdc
 
 product:
-  name: OpenMontage Drama Studio
-  brand: OpenMontage
-  tagline: 自带密钥 · 一站式短剧工坊
+  name: ThonIT Xưởng Phim
+  brand: ThonIT
+  tagline: "Xưởng phim tiện lợi"
   publicUrlEnv: STUDIO_PUBLIC_URL
-  links:
-    github: https://github.com/charliewwdev/OpenMontage
-    x: https://x.com/charlieonai
+  links: {}
 
 auth:
   # Browse-first: left nav + public GETs need no login.
@@ -25,26 +23,25 @@ auth:
   # Override Google web client via STUDIO_GOOGLE_CLIENT_ID if needed.
   google:
     enabled: true
-    # Google Cloud OAuth client "OpenMontage Studio" (dtok-438fb) — GIS one-tap / button
+    # Google Cloud OAuth client "ThonIT Studio" (dtok-438fb) — GIS one-tap / button
     clientId: 165025931859-umal625a9njtveircsijfcr6d1v5s2dk.apps.googleusercontent.com
   # Optional Demo (shared seed data). Disabled auto-enter for product launch.
   demo:
-    enabled: true
+    enabled: false
     userId: demo
     username: demo
     password: demo
-    displayName: Demo 体验账号
+    displayName: "Tài khoản dùng thử"
     ttlDays: 7
     seedProjectId: welcome-ep01
     autoEnter: false
     prefill: false
 
 i18n:
-  defaultLocale: zh
+  defaultLocale: vi
   locales:
-    - zh
-    - en
     - vi
+    - en
 
 pinterest:
   # Live pidget users (public pins). Seed catalog fills the wall when TLS is blocked.
@@ -70,17 +67,17 @@ pinterest:
       label: Photography
   categories:
     - id: all
-      label: 全部
+      label: "Tất cả"
     - id: character
-      label: 角色
+      label: "Nhân vật"
     - id: scene
-      label: 场景
+      label: "Bối cảnh"
     - id: prop
-      label: 道具
+      label: "Đạo cụ"
     - id: style
-      label: 风格
+      label: "Phong cách"
     - id: storyboard
-      label: 分镜
+      label: "Phân cảnh"
   # Dense offline wall: studio/config/pinterest_seed.json (real i.pinimg.com URLs)
 
 # SaaS metering & plan quotas (server/metering.py). 0 = unlimited.
@@ -91,31 +88,36 @@ metering:
   default_plan: free
   video_seconds_per_shot: 5
   plans:
+    payg:
+      label: { en: Pay as you go, vi: Trả theo lượt dùng }
+      limits:
+        day:   { tokens: 0, images: 0, video_seconds: 0 }
+        month: { tokens: 0, images: 0, video_seconds: 0 }
     free:
-      label: { zh: 免费版, en: Free, vi: Miễn phí }
+      label: { en: Free, vi: Miễn phí }
       limits:
         day:   { tokens: 200000,   images: 20,  video_seconds: 25 }
         month: { tokens: 2000000,  images: 200, video_seconds: 250 }
     pro:
-      label: { zh: 专业版, en: Pro, vi: Chuyên nghiệp }
+      label: { en: Pro, vi: Chuyên nghiệp }
       limits:
         day:   { tokens: 2000000,  images: 200,  video_seconds: 300 }
         month: { tokens: 40000000, images: 4000, video_seconds: 6000 }
     team:
-      label: { zh: 团队版, en: Team, vi: Nhóm }
+      label: { en: Team, vi: Nhóm }
       limits:
         day:   { tokens: 0, images: 0, video_seconds: 0 }
         month: { tokens: 200000000, images: 20000, video_seconds: 30000 }
 
 defaults:
-  genre: 都市情感
+  genre: "Tình cảm đô thị"
   ratio: "9:16"
   episodeCount: 3
   deepseekBaseUrl: https://api.deepseek.com
   deepseekModel: deepseek-chat
   seedreamModel: doubao-seedream-5-0-pro-260628
   seedanceModel: doubao-seedance-2-0-fast-260128
-  visualStyle: 当代都市夜戏，电影感冷暖对比
+  visualStyle: "Phố đêm đô thị đương đại, tương phản nóng lạnh kiểu điện ảnh"
   seedanceApiUrl: https://ark.cn-beijing.volces.com/api/v3/contents/generations/tasks
   # Prompt-fit QA loop (entity stills + segment video frames)
   qaMinScore: 0.7
@@ -144,97 +146,97 @@ defaults:
   maxProps: 24
 
 genres:
-  - 都市情感
-  - 豪门霸总
-  - 婚姻家庭
-  - 赘婿逆袭
-  - 重生复仇
-  - 穿越逆袭
-  - 战神归来
-  - 神医高手
-  - 商战职场
-  - 古装权谋
-  - 悬疑犯罪
-  - 奇幻冒险
+  - "Tình cảm đô thị"
+  - "Tổng tài hào môn"
+  - "Hôn nhân gia đình"
+  - "Con rể lội ngược dòng"
+  - "Trọng sinh trả thù"
+  - "Xuyên không lật ngược thế cờ"
+  - "Chiến thần trở về"
+  - "Thần y cao thủ"
+  - "Thương trường & công sở"
+  - "Cổ trang cung đấu"
+  - "Trinh thám hình sự"
+  - "Phiêu lưu kỳ ảo"
 
 ratios:
   - value: "9:16"
-    label: 竖屏
-    description: 短剧与移动端
+    label: "Dọc"
+    description: "Phim ngắn & thiết bị di động"
   - value: "16:9"
-    label: 横屏
-    description: 电影与桌面端
+    label: "Ngang"
+    description: "Điện ảnh & máy tính để bàn"
   - value: "1:1"
-    label: 方屏
-    description: 社媒
+    label: "Vuông"
+    description: "Mạng xã hội"
 
 # Library cover presets (first video frame / upload crop targets)
 coverFormats:
   - id: portrait_9_16
-    label: 竖版封面
+    label: "Ảnh bìa dọc"
     ratio: "9:16"
-    description: 短剧 / 抖音
+    description: "Phim ngắn / TikTok"
   - id: landscape_16_9
-    label: 横版封面
+    label: "Ảnh bìa ngang"
     ratio: "16:9"
-    description: 横屏预览
+    description: "Xem trước ngang"
   - id: square_1_1
-    label: 方版封面
+    label: "Ảnh bìa vuông"
     ratio: "1:1"
-    description: 社媒方图
+    description: "Ảnh vuông mạng xã hội"
   - id: social_4_5
-    label: 社媒封面
+    label: "Ảnh bìa mạng xã hội"
     ratio: "4:5"
-    description: 信息流
+    description: "Bảng tin"
 
 sixSteps:
   - id: script
-    label: 剧本
-    note: 故事与分集
+    label: "Kịch bản"
+    note: "Câu chuyện & các tập"
   - id: character
-    label: 角色
-    note: 人物与造型
+    label: "Nhân vật"
+    note: "Nhân vật & diện mạo"
   - id: scene
-    label: 场景
-    note: 空间与光线
+    label: "Bối cảnh"
+    note: "Không gian & ánh sáng"
   - id: prop
-    label: 道具
-    note: 关键物件
+    label: "Đạo cụ"
+    note: "Vật thể then chốt"
   - id: workspace
-    label: 工作台
-    note: 片段内聚制作
+    label: "Bàn làm việc"
+    note: "Sản xuất theo từng đoạn"
   # legacy aliases kept for older clients / deep-links
   - id: storyboard
-    label: 分镜
-    note: 镜头与视频
+    label: "Phân cảnh"
+    note: "Cảnh quay & video"
   - id: audio
-    label: 配音
-    note: 旁白与对白
+    label: "Lồng tiếng"
+    note: "Thuyết minh & hội thoại"
   - id: edit
-    label: 剪辑
-    note: 排序与成片
+    label: "Biên tập"
+    note: "Sắp xếp & bản dựng cuối"
 
 pipelineLabels:
-  - 剧本创作
-  - 剧本定稿
-  - 智能分析
-  - 素材生成
-  - 分镜编排
-  - 视频成片
+  - "Viết kịch bản"
+  - "Chốt kịch bản"
+  - "Phân tích thông minh"
+  - "Tạo tư liệu"
+  - "Sắp xếp phân cảnh"
+  - "Dựng thành phim"
 
 creationSteps:
-  - 专业剧本
-  - 角色造型
-  - 空镜场景
-  - 关键道具
-  - 分镜视频
-  - 剪辑成片
+  - "Kịch bản chuyên nghiệp"
+  - "Diện mạo nhân vật"
+  - "Bối cảnh trống"
+  - "Đạo cụ then chốt"
+  - "Video cảnh quay"
+  - "Dựng thành phẩm"
 
 styleCategories:
   - value: all
-    label: 全部
+    label: "Tất cả"
   - value: live-action
-    label: 真人
+    label: "Người thật đóng"
   - value: 2d
     label: 2D
   - value: 3d
@@ -242,293 +244,280 @@ styleCategories:
 
 entryCards:
   - id: drama
-    title: 爽剧
+    title: "Phim ngắn ăn khách"
     badge: "+"
-    desc: 专业爽剧模型 · 竖屏 9:16
+    desc: "Mô hình phim ngắn ăn khách chuyên nghiệp · dọc 9:16"
     tone: from-[#ef4444] via-[#f97316] to-[#fb7185]
     available: true
     preset:
-      genre: 赘婿逆袭
+      genre: "Con rể lội ngược dòng"
       ratio: "9:16"
   - id: portrait-match
-    title: 写真对标
+    title: "Chuẩn dọc"
     badge: "H3"
-    desc: 抖音氛围写真 · 首尾帧身份锁 · 竖屏 9:16
+    desc: "Ảnh chân dung không khí TikTok · khóa nhận dạng khung hình đầu/cuối · dọc 9:16"
     tone: from-[#0ea5e9] via-[#6366f1] to-[#a855f7]
     available: true
     preset:
-      genre: 氛围写真
+      genre: "Chân dung điện ảnh"
       ratio: "9:16"
     workflow: portrait-match
   - id: short
-    title: 短剧
+    title: "Phim ngắn"
     badge: "+"
-    desc: 小说改编 / 横屏 16:9
+    desc: "Chuyển thể tiểu thuyết / ngang 16:9"
     tone: from-[#3b82f6] via-[#6366f1] to-[#8b5cf6]
     available: true
     preset:
-      genre: 都市情感
+      genre: "Tình cảm đô thị"
       ratio: "16:9"
   - id: formal
-    title: 正剧
+    title: "Chính kịch"
     badge: "+"
-    desc: 现实题材 · 横屏 16:9
+    desc: "Đề tài hiện thực · ngang 16:9"
     tone: from-[#475569] to-[#334155]
     available: true
     preset:
-      genre: 都市情感
+      genre: "Tình cảm đô thị"
       ratio: "16:9"
   - id: upload
-    title: 上传剧本
+    title: "Tải kịch bản lên"
     badge: "+"
-    desc: TXT / MD / DOCX 转制作
+    desc: "Chuyển TXT / MD / DOCX thành sản xuất"
     tone: from-[#eab308] via-[#f59e0b] to-[#f97316]
     available: true
     mode: upload
 
 nav:
   - id: tv
-    label: 作品频道
+    label: "Kênh tác phẩm"
     icon: Tv
   - id: assets
-    label: 个人资产
+    label: "Tài sản cá nhân"
     icon: Images
   - id: skills
-    label: Skill 专家
+    label: "Chuyên gia kỹ năng"
     icon: BookOpen
   - id: tools
-    label: 创作中心
+    label: "Trung tâm sáng tạo"
     icon: Wand2
   - id: agent
-    label: 创作 Agent
+    label: "Agent sáng tạo"
     icon: Sparkles
   - id: workshop
-    label: 影视工坊
+    label: "Xưởng phim"
     icon: Film
   - id: canvas
-    label: 无限画布
+    label: "Canvas vô hạn"
     icon: Workflow
   - id: inspire
-    label: 爆款内容广场
+    label: "Trung tâm nội dung viral"
     icon: Flame
   - id: cup
-    label: 创作挑战
+    label: "Thử thách sáng tạo"
     icon: Trophy
   - id: nav
-    label: 资源导航
+    label: "Tài nguyên"
     icon: Globe
-  - id: keys
-    label: 模型配置
-    icon: KeyRound
   - id: social
-    label: 社交账号
+    label: "Tài khoản mạng xã hội"
     icon: Share2
   - id: usage
-    label: 用量统计
+    label: "Mức sử dụng"
     icon: Activity
   - id: privacy
-    label: 隐私与数据
+    label: "Quyền riêng tư & dữ liệu"
     icon: ShieldCheck
-  - id: admin
-    label: 管理后台
-    icon: Settings
-    adminOnly: true
   - id: jobs
-    label: 任务队列
+    label: "Hàng đợi tác vụ"
     icon: ListTodo
   - id: help
-    label: 帮助中心
+    label: "Trung tâm trợ giúp"
     icon: HelpCircle
-  - id: credits
-    label: 积分充值
+  - id: wallet
+    label: "Ví & gói cước"
     icon: CreditCard
-  - id: refer
-    label: 推荐计划
-    icon: Gift
-  - id: users
-    label: 用户列表
-    icon: Users
 
 tools:
   - id: script
-    title: 剧本工作台
-    desc: AI 剧本创作、续写、重写与定稿
+    title: "Bàn làm việc kịch bản"
+    desc: "Viết, viết tiếp, viết lại và chốt kịch bản bằng AI"
     icon: ScrollText
     group: text
     nav: workshop
     step: script
   - id: brief
-    title: 需求优化
-    desc: 把一句话想法扩写成完整 brief
+    title: "Tinh chỉnh bản tóm tắt"
+    desc: "Mở rộng ý tưởng một câu thành bản tóm tắt đầy đủ"
     icon: Sparkles
     group: text
     nav: agent
   - id: character
-    title: 角色造型
-    desc: 概念设计与角色原画出图
+    title: "Diện mạo nhân vật"
+    desc: "Thiết kế ý tưởng và concept art nhân vật"
     icon: Users
     group: visual
     nav: workshop
     step: character
   - id: scene
-    title: 空镜场景
-    desc: 场景绘制、空间与光线设定
+    title: "Bối cảnh trống"
+    desc: "Vẽ bối cảnh, thiết lập không gian và ánh sáng"
     icon: ImageIcon
     group: visual
     nav: workshop
     step: scene
   - id: prop
-    title: 道具设计
-    desc: 关键道具与材质细节生成
+    title: "Thiết kế đạo cụ"
+    desc: "Tạo đạo cụ then chốt và chi tiết chất liệu"
     icon: ImageIcon
     group: visual
     nav: workshop
     step: prop
   - id: storyboard
-    title: 分镜导演台
-    desc: 视觉分镜拆解与镜头脚本
+    title: "Bàn phân cảnh"
+    desc: "Tách phân cảnh hình ảnh và kịch bản cảnh quay"
     icon: Clapperboard
     group: video
     nav: workshop
     step: storyboard
   - id: seedance
-    title: AI 视频生成
-    desc: Seedance 动态分镜与影像合成
+    title: "Tạo video bằng AI"
+    desc: "Phân cảnh chuyển động Seedance và kết hợp hình ảnh"
     icon: Film
     group: video
     nav: workshop
     step: storyboard
   - id: edit
-    title: 剪辑成片
-    desc: 时间线编排与 FFmpeg 导出
+    title: "Dựng thành phẩm"
+    desc: "Dựng dòng thời gian và xuất bằng FFmpeg"
     icon: Scissors
     group: video
     nav: workshop
     step: edit
   - id: audio-guide
-    title: 配音工作台
-    desc: 按集生成旁白与对白配音
+    title: "Bàn làm việc lồng tiếng"
+    desc: "Lồng tiếng thuyết minh và hội thoại theo từng tập"
     icon: Mic2
     group: audio
     nav: workshop
     step: audio
   - id: agent
-    title: 创作 Agent
-    desc: 一句话或剧本一键成片
+    title: "Agent sáng tạo"
+    desc: "Từ một câu hoặc kịch bản đến bản dựng hoàn chỉnh chỉ với một chạm"
     icon: Sparkles
     group: workflow
     nav: agent
   - id: canvas
-    title: 无限画布
-    desc: 项目流程节点可视化
+    title: "Canvas vô hạn"
+    desc: "Trực quan hóa các node quy trình của dự án"
     icon: Wand2
     group: workflow
     nav: canvas
   - id: inspire
-    title: 爆款内容广场
-    desc: TikTok / 抖音 / 小红书等社媒爆款视频打造工作流
+    title: "Trung tâm nội dung viral"
+    desc: "Quy trình làm video viral trên mạng xã hội như TikTok / Reels / YouTube Shorts"
     icon: Flame
     group: workflow
     nav: inspire
   - id: assets
-    title: 个人资产
-    desc: 素材库与提示词管理
+    title: "Tài sản cá nhân"
+    desc: "Thư viện tài sản và quản lý prompt"
     icon: Images
     group: workflow
     nav: assets
   - id: keys
-    title: 模型配置
-    desc: 文本与媒体供应商 API Key
+    title: "Cài đặt mô hình"
+    desc: "Số dư, gói cước và lịch sử giao dịch"
     icon: KeyRound
     group: workflow
-    nav: keys
+    nav: wallet
   - id: usage
-    title: 用量统计
-    desc: 请求、Token 与费用趋势
+    title: "Mức sử dụng"
+    desc: "Xu hướng yêu cầu, token và chi phí"
     icon: Activity
     group: workflow
     nav: usage
   - id: jobs
-    title: 任务队列
-    desc: 媒体后台队列与一键全流程进度
+    title: "Hàng đợi tác vụ"
+    desc: "Hàng đợi nền cho media và tiến độ quy trình một chạm"
     icon: ListTodo
     group: workflow
     nav: jobs
 
-# Platform playbooks for 爆款内容广场 (consumed by InspirePage; do not hardcode in JSX).
+# Platform playbooks for trang Khám phá (consumed by InspirePage; do not hardcode in JSX).
 inspirePlatforms:
   - id: douyin
-    label: 抖音
-    blurb: 竖屏 9–15s · 氛围/钩子两类主场
-    prompt: 做一条抖音原生竖屏短视频（9:16，约 10–15 秒）：要么走「AI 氛围感写真卡点」（首帧美人脸停滑、暖夜景 bokeh、卡点切镜、诗意标题+话题标签），要么走「短剧钩子」（前 3 秒强冲突、一次身份反转、结尾悬念）。对白/字幕短促清晰，不要水印。
+    label: "TikTok"
+    blurb: "Dọc 9–15 giây · chủ yếu là định dạng không khí và định dạng hook"
+    prompt: "Làm một video dọc TikTok (9:16, khoảng 10–15 giây): chọn kiểu \"chân dung điện ảnh AI cắt theo nhịp\" (khung đầu là gương mặt đẹp khiến người xem dừng lướt, bokeh đêm ấm, cắt cảnh theo nhịp, tiêu đề thơ + hashtag) hoặc kiểu \"móc câu phim ngắn\" (3 giây đầu xung đột mạnh, một lần lật thân phận, kết bỏ lửng). Thoại và phụ đề ngắn, rõ, không watermark."
   - id: tiktok
     label: TikTok
     blurb: Trend pacing · Part 2 CTA
     prompt: "Create a TikTok-native vertical short (9:16, 15–20s): cold open hook in 1s, trend-aware pacing, one clear plot twist, end card for Part 2. No watermark, punchy captions."
   - id: xhs
-    label: 小红书
-    blurb: 种草结构 · 可截图标题
-    prompt: 打造小红书种草向竖屏短片：开场痛点共鸣 → 3 个可执行方法/前后对比 → 温柔人设收尾 CTA。画面干净、标题句可截图，适合图文封面二创。
+    label: "Xiaohongshu"
+    blurb: "Cấu trúc gợi ý mua hàng · tiêu đề dễ chụp màn hình"
+    prompt: "Làm video dọc kiểu review gợi ý mua hàng cho Reels: mở đầu chạm đúng nỗi đau → 3 cách làm được ngay hoặc so sánh trước/sau → kết bằng lời kêu gọi nhẹ nhàng. Hình sạch, câu tiêu đề đáng chụp lại, dễ làm ảnh bìa."
   - id: reels
     label: Reels
     blurb: 7–15s lifestyle jump cuts
     prompt: "Instagram Reels workflow: 7–15s lifestyle cut, first frame must stop the scroll, jump cuts every 0.8–1.2s, trending audio space, soft product integration without hard sell."
   - id: shorts
     label: Shorts
-    blurb: 问答完播 · 高信息密度
-    prompt: YouTube Shorts 爆款结构：疑问句标题钩子 → 30 秒内完整回答一个问题 → 结尾 CTA 订阅/评论。信息密度高，画面以特写与字幕驱动。
+    blurb: "Hỏi đáp xem đến cuối · mật độ thông tin cao"
+    prompt: "Cấu trúc YouTube Shorts dễ lên xu hướng: tiêu đề dạng câu hỏi → trả lời trọn một câu hỏi trong 30 giây → kết kêu gọi đăng ký/bình luận. Nhiều thông tin, hình chủ yếu là cận cảnh và phụ đề."
   - id: bilibili
-    label: B站
-    blurb: 三分钟讲透 · 知识切片
-    prompt: B 站「三分钟讲透」口播短片：开头质疑常识，中段拆 3 个证据点，结尾金句总结。适合知识区与二创切片。
+    label: "YouTube dài"
+    blurb: "Giải thích trong ba phút · cắt lát kiến thức"
+    prompt: "Video nói \"giải thích trong 3 phút\": mở đầu đặt nghi vấn điều ai cũng tin, giữa phân tích 3 bằng chứng, cuối chốt một câu đáng nhớ. Hợp video kiến thức và cắt đoạn ngắn."
 
 # Real short-video viral scenarios (beat structure), not still-mood boards.
-# Grounded in observed Douyin/TikTok/小红书 feed patterns; not live chart scrapes.
+# Grounded in observed TikTok/Reels feed patterns; not live chart scrapes.
 viralScenarios:
   - id: douyin-ai-portrait-beat
-    platform: 抖音
-    title: AI 氛围感写真卡点
-    duration: 9–12 秒
-    genre: 氛围写真
-    hook: 首帧美人脸 + 夜景暖光 bokeh，0.5 秒内停滑
+    platform: "TikTok"
+    title: "Chân dung AI cắt theo nhịp"
+    duration: "9–12 giây"
+    genre: "Chân dung điện ảnh"
+    hook: "Khung đầu gương mặt đẹp + bokeh đêm ấm, dừng lướt trong 0,5 giây"
     workflow: portrait-match
     templateId: ref1
     whyItWorks:
-      - 几乎无剧情，全靠脸、光影、卡点音乐完成完播
-      - 诗意标题 + #写真摄影 #卡点音乐 走话题分发
-      - 评论区围绕「是不是 AI」讨论，二次加热
+      - "Gần như không có cốt truyện, giữ người xem bằng gương mặt, ánh sáng và nhạc cắt nhịp"
+      - "Tiêu đề thơ + #chandung #amnhac để vào đúng nhóm chủ đề"
+      - "Bình luận tranh cãi \"có phải AI không\" giúp đẩy tương tác lần hai"
     beats:
       - t: 0–1s
-        action: 特写回眸/微笑入画，暖色路灯虚化背景
+        action: "Cận cảnh ngoảnh lại, mỉm cười bước vào khung, đèn đường ấm làm mờ hậu cảnh"
       - t: 1–6s
-        action: 2–3 个姿态切换，切点对齐鼓点（持杯、侧身、风吹裙摆）
+        action: "Đổi 2–3 dáng, điểm cắt khớp nhịp trống (cầm cốc, nghiêng người, gió bay váy)"
       - t: 6–11s
-        action: 拉远半身城市夜景，标题句落版，循环感收尾
-    styleNotes: 9:16；电影感浅景深；AI 生成人物需自然肤质；平台会标「疑似 AI」；留卡点音乐位
-    prompt: 做一条约 11 秒抖音竖屏 AI 氛围感女像短片（9:16）：雨夜/城市河边暖光 bokeh，偶像感造型（麻花辫、针织开衫、格子裙、手持咖啡），前 1 秒特写回眸停滑，中段 2–3 个卡点切镜对齐鼓点，结尾半身拉远。标题气质像「雨夜回眸，晚风遇你」，带 #写真摄影 #氛围感 #卡点音乐。无对白，音乐驱动，不要水印。
-    referenceNote: 结构对标抖音搜索流常见「AI 写真卡点」赛道（约 10s 完播循环），非实时榜单抓取。走「写真对标」工作流：MiniMax H3 首尾帧身份锁。
+        action: "Lùi ra bán thân với cảnh đêm thành phố, hiện tiêu đề, kết theo vòng lặp"
+    styleNotes: "9:16; độ sâu trường ảnh nông kiểu điện ảnh; da nhân vật AI tự nhiên; nền tảng có thể gắn nhãn \"nghi là AI\"; chừa chỗ cho nhạc cắt nhịp"
+    prompt: "Làm video dọc TikTok khoảng 11 giây, chân dung nữ điện ảnh AI (9:16): bokeh ấm của phố đêm, tạo hình như thần tượng, giây đầu cận cảnh ngoảnh lại, giữa 2–3 cú cắt theo nhịp trống, cuối lùi ra bán thân. Tiêu đề thơ + #chandung #amnhac. Không thoại, nhạc dẫn dắt, không watermark."
+    referenceNote: "Cấu trúc theo dạng \"chân dung AI cắt nhịp\" phổ biến (vòng lặp khoảng 10 giây), không lấy từ bảng xếp hạng thời gian thực."
   - id: douyin-drama-hook
-    platform: 抖音
-    title: 竖屏短剧 15s 钩子
-    duration: 15–30 秒
-    genre: 短剧
-    hook: 前 3 秒强冲突（骂/打脸/身份羞辱）
+    platform: "TikTok"
+    title: "Móc câu phim ngắn dọc 15 giây"
+    duration: "15–30 giây"
+    genre: "Phim ngắn"
+    hook: "3 giây đầu xung đột mạnh (mắng, vạch mặt, hạ nhục thân phận)"
     whyItWorks:
-      - 冲突开场立刻抬完播意向
-      - 一次身份反转让中段有记忆点
-      - 结尾悬念驱动「下一条/全集」
+      - "Mở bằng xung đột giúp người xem muốn xem hết"
+      - "Một lần lật thân phận tạo điểm nhớ ở giữa"
+      - "Kết bỏ lửng kéo sang tập sau"
     beats:
       - t: 0–3s
-        action: 冷开场冲突特写 + 一句狠对白字幕
+        action: "Mở lạnh: cận cảnh xung đột kèm một câu thoại gắt"
       - t: 3–12s
-        action: 身份线索埋点，对手得意
+        action: "Cài manh mối thân phận, đối thủ đắc ý"
       - t: 12–20s
-        action: 反转亮牌，情绪翻转
+        action: "Lật bài, cảm xúc đảo chiều"
       - t: 20–30s
-        action: 悬念卡点 +「下集更刺激」文案
-    styleNotes: 对白短促；底部大字幕；都市夜戏冷暖对比
-    prompt: 做一条 15–30 秒竖屏抖音短剧钩子：前 3 秒强冲突开场，中间一次身份反转，结尾留悬念引导下一条。题材偏都市爽感，对白短促，字幕清晰，9:16。
-    referenceNote: 抖音/红果短剧切片通用结构。
+        action: "Dừng ở cao trào + chữ \"tập sau còn gắt hơn\""
+    styleNotes: "Thoại ngắn; phụ đề lớn ở đáy; phố đêm tương phản nóng lạnh"
+    prompt: "Làm móc câu phim ngắn dọc 15–30 giây: 3 giây đầu xung đột mạnh, giữa một lần lật thân phận, cuối bỏ lửng để dẫn sang tập sau. Đề tài đô thị sảng khoái, thoại ngắn, phụ đề rõ, 9:16."
+    referenceNote: "Cấu trúc chung của các đoạn cắt phim ngắn."
   - id: tiktok-cold-open
     platform: TikTok
     title: Cold-open trend short
@@ -551,24 +540,24 @@ viralScenarios:
     prompt: "Create a TikTok-native vertical short (9:16, 15–20s): cold open hook in 1s, trend-aware pacing, one clear plot twist, end card for Part 2. No watermark, punchy captions."
     referenceNote: Typical English-side FYP narrative short pattern.
   - id: xhs-seed-howto
-    platform: 小红书
-    title: 三步种草前后对比
-    duration: 20–35 秒
-    genre: 种草
-    hook: 开场痛点一句 + 可截图大标题
+    platform: "Xiaohongshu"
+    title: "Ba bước so sánh trước sau"
+    duration: "20–35 giây"
+    genre: "Review gợi ý"
+    hook: "Một câu chạm nỗi đau + tiêu đề lớn đáng chụp lại"
     whyItWorks:
-      - 痛点共鸣停滑
-      - 三步法便于收藏与二创封面
+      - "Đồng cảm nỗi đau khiến người xem dừng lướt"
+      - "Công thức ba bước dễ được lưu lại"
     beats:
       - t: 0–3s
-        action: 痛点画面 + 大标题
+        action: "Hình ảnh nỗi đau + tiêu đề lớn"
       - t: 3–22s
-        action: 方法 1/2/3 或 Before→After
+        action: "Cách 1/2/3 hoặc Trước→Sau"
       - t: 22–30s
-        action: 人设收尾 + 关注/收藏 CTA
-    styleNotes: 画面干净；标题可截图；竖屏
-    prompt: 打造小红书种草向竖屏短片：开场痛点共鸣 → 3 个可执行方法/前后对比 → 温柔人设收尾 CTA。画面干净、标题句可截图，适合图文封面二创。
-    referenceNote: 小红书笔记视频常见种草骨架。
+        action: "Kết thân thiện + kêu gọi theo dõi/lưu"
+    styleNotes: "Hình sạch; tiêu đề đáng chụp; video dọc"
+    prompt: "Làm video dọc kiểu review gợi ý mua hàng cho Reels: mở đầu chạm đúng nỗi đau → 3 cách làm được ngay hoặc so sánh trước/sau → kết bằng lời kêu gọi nhẹ nhàng. Hình sạch, câu tiêu đề đáng chụp lại, dễ làm ảnh bìa."
+    referenceNote: "Khung thường gặp của video review gợi ý."
   - id: reels-lifestyle
     platform: Reels
     title: Lifestyle jump-cut loop
@@ -590,161 +579,155 @@ viralScenarios:
     referenceNote: Reels lifestyle / UGC aesthetic loop.
   - id: shorts-qa
     platform: Shorts
-    title: 一问一答完播
-    duration: 30–45 秒
-    genre: 知识
-    hook: 疑问句标题钩子
+    title: "Hỏi đáp giữ chân người xem"
+    duration: "30–45 giây"
+    genre: "Kiến thức"
+    hook: "Tiêu đề dạng câu hỏi"
     whyItWorks:
-      - 承诺在 30 秒内答完，推高完播
-      - 特写+字幕信息密度高
+      - "Hứa trả lời trong 30 giây, tăng tỉ lệ xem hết"
+      - "Cận cảnh + phụ đề, mật độ thông tin cao"
     beats:
       - t: 0–3s
-        action: 疑问句标题 + 说话人特写
+        action: "Tiêu đề câu hỏi + cận cảnh người nói"
       - t: 3–25s
-        action: 分点回答，每点一切镜
+        action: "Trả lời từng ý, mỗi ý một cảnh"
       - t: 25–35s
-        action: 金句总结 + 订阅/评论 CTA
-    styleNotes: 高信息密度；字幕驱动
-    prompt: YouTube Shorts 爆款结构：疑问句标题钩子 → 30 秒内完整回答一个问题 → 结尾 CTA 订阅/评论。信息密度高，画面以特写与字幕驱动。
+        action: "Câu chốt + kêu gọi đăng ký/bình luận"
+    styleNotes: "Nhiều thông tin; phụ đề dẫn dắt"
+    prompt: "Cấu trúc YouTube Shorts dễ lên xu hướng: tiêu đề dạng câu hỏi → trả lời trọn một câu hỏi trong 30 giây → kết kêu gọi đăng ký/bình luận. Nhiều thông tin, hình chủ yếu là cận cảnh và phụ đề."
     referenceNote: Shorts Q&A / explainer pattern.
   - id: bilibili-explain
-    platform: B站
-    title: 三分钟讲透切片
-    duration: 60–180 秒
-    genre: 知识口播
-    hook: 开头质疑一条常识
+    platform: "Bilibili"
+    title: "Giải thích trong 3 phút"
+    duration: "60–180 giây"
+    genre: "Nói kiến thức"
+    hook: "Mở đầu nghi vấn một điều ai cũng tin"
     whyItWorks:
-      - 质疑开场提高停留
-      - 三点证据方便二创切片
+      - "Mở bằng nghi vấn giữ người xem lâu hơn"
+      - "Ba bằng chứng dễ cắt thành đoạn ngắn"
     beats:
-      - t: 开场
-        action: 质疑常识 / 抛冲突观点
-      - t: 中段
-        action: 拆 3 个证据点
-      - t: 结尾
-        action: 金句总结 + 三连引导
-    styleNotes: 竖/横皆可；口播清晰
-    prompt: B 站「三分钟讲透」口播短片：开头质疑常识，中段拆 3 个证据点，结尾金句总结。适合知识区与二创切片。
-    referenceNote: B 站知识区口播切片习惯结构。
+      - t: "Mở đầu"
+        action: "Nghi vấn điều hiển nhiên / nêu quan điểm trái chiều"
+      - t: "Giữa"
+        action: "Phân tích 3 bằng chứng"
+      - t: "Kết"
+        action: "Câu chốt + kêu gọi thích, chia sẻ, theo dõi"
+    styleNotes: "Dọc hay ngang đều được; lời nói rõ ràng"
+    prompt: "Video nói \"giải thích trong 3 phút\": mở đầu đặt nghi vấn điều ai cũng tin, giữa phân tích 3 bằng chứng, cuối chốt một câu đáng nhớ. Hợp video kiến thức và cắt đoạn ngắn."
+    referenceNote: "Cấu trúc quen thuộc của video kiến thức."
 
 inspirePrompts:
-  - tag: 抖音·AI写真
-    text: 做一条约 11 秒抖音竖屏 AI 氛围感女像短片（9:16）：城市夜景暖光 bokeh，偶像感造型，前 1 秒特写回眸停滑，中段 2–3 个卡点切镜对齐鼓点，结尾半身拉远。诗意标题 + #写真摄影 #氛围感 #卡点音乐。无对白，音乐驱动，不要水印。
-  - tag: 抖音·短剧
-    text: 做一条 15–30 秒竖屏抖音短剧钩子：前 3 秒强冲突开场，中间一次身份反转，结尾留悬念引导下一条。题材偏都市爽感，对白短促，字幕清晰，9:16。
+  - tag: "TikTok · Ảnh chân dung AI"
+    text: "Làm video dọc TikTok khoảng 11 giây, chân dung nữ điện ảnh AI (9:16): bokeh ấm của phố đêm, tạo hình như thần tượng, giây đầu cận cảnh ngoảnh lại, giữa 2–3 cú cắt theo nhịp trống, cuối lùi ra bán thân. Tiêu đề thơ + #chandung #amnhac. Không thoại, nhạc dẫn dắt, không watermark."
+  - tag: "TikTok · Phim ngắn"
+    text: "Làm móc câu phim ngắn dọc 15–30 giây: 3 giây đầu xung đột mạnh, giữa một lần lật thân phận, cuối bỏ lửng để dẫn sang tập sau. Đề tài đô thị sảng khoái, thoại ngắn, phụ đề rõ, 9:16."
   - tag: TikTok
     text: "Create a TikTok-native vertical short (9:16, 15–20s): cold open hook in 1s, trend-aware pacing, one clear plot twist, end card for Part 2. No watermark, punchy English/Chinese bilingual captions optional."
-  - tag: 小红书
-    text: 打造小红书种草向竖屏短片：开场痛点共鸣 → 3 个可执行方法/前后对比 → 温柔人设收尾 CTA。画面干净、标题句可截图，适合图文封面二创。
+  - tag: "Xiaohongshu"
+    text: "Làm video dọc kiểu review gợi ý mua hàng cho Reels: mở đầu chạm đúng nỗi đau → 3 cách làm được ngay hoặc so sánh trước/sau → kết bằng lời kêu gọi nhẹ nhàng. Hình sạch, câu tiêu đề đáng chụp lại, dễ làm ảnh bìa."
   - tag: Reels
     text: "Instagram Reels workflow: 7–15s lifestyle cut, first frame must stop the scroll, jump cuts every 0.8–1.2s, trending audio space, soft product integration without hard sell."
   - tag: Shorts
-    text: YouTube Shorts 爆款结构：疑问句标题钩子 → 30 秒内完整回答一个问题 → 结尾 CTA 订阅/评论。信息密度高，画面以特写与字幕驱动。
-  - tag: B站
-    text: B 站竖屏/横屏皆可的「三分钟讲透」口播短片：开头质疑常识，中段拆 3 个证据点，结尾金句总结。适合知识区与二创切片。
-  - tag: 剧情切片
-    text: 从长剧/短剧中切一条高完播切片：选冲突最强的 20–40 秒，补上下文字幕条，片头 1 秒钩子文案，片尾引导完整集。
-  - tag: 带货转化
-    text: 电商转化短视频工作流：痛点演示 → 产品解决过程特写 → 三连利益点字幕 → 限时催单 CTA。节奏快、证据感强、避免空镜。
+    text: "Cấu trúc YouTube Shorts dễ lên xu hướng: tiêu đề dạng câu hỏi → trả lời trọn một câu hỏi trong 30 giây → kết kêu gọi đăng ký/bình luận. Nhiều thông tin, hình chủ yếu là cận cảnh và phụ đề."
+  - tag: "Bilibili"
+    text: "Video nói \"giải thích trong 3 phút\": mở đầu đặt nghi vấn điều ai cũng tin, giữa phân tích 3 bằng chứng, cuối chốt một câu đáng nhớ. Hợp video kiến thức và cắt đoạn ngắn."
+  - tag: "Cắt lát cốt truyện"
+    text: "Cắt từ phim dài hoặc phim ngắn một đoạn giữ chân cao: chọn 20–40 giây xung đột mạnh nhất, thêm dải phụ đề, chữ móc câu ở giây đầu, cuối dẫn về tập đầy đủ."
+  - tag: "Chuyển đổi bán hàng"
+    text: "Quy trình video bán hàng: minh họa nỗi đau → cận cảnh sản phẩm giải quyết → ba dòng lợi ích → kêu gọi đặt hàng có thời hạn. Nhịp nhanh, có bằng chứng, tránh cảnh trống."
 
 challenges:
   - id: hook-15
-    title: 15 秒钩子挑战
-    prize: 创作积分 +50
-    brief: 用一集剧本写出前 15 秒必须抓住观众的冲突钩子，并生成至少 3 个分镜镜头。
+    title: "Thử thách hook 15 giây"
+    prize: "+50 tín dụng nhà sáng tạo"
+    brief: "Viết một tập kịch bản có móc xung đột giữ người xem trong 15 giây đầu, tạo ít nhất 3 phân cảnh."
   - id: character-loop
-    title: 角色一致性挑战
-    prize: 创作积分 +80
-    brief: 同一角色出 4 张不同情绪造型，保持脸型与服装主色一致。
+    title: "Thử thách nhất quán nhân vật"
+    prize: "+80 tín dụng nhà sáng tạo"
+    brief: "Cùng một nhân vật tạo 4 tạo hình cảm xúc khác nhau, giữ nguyên khuôn mặt và màu trang phục chính."
   - id: vertical-ep
-    title: 竖屏单集挑战
-    prize: 创作积分 +120
-    brief: 完成 9:16 单集：剧本 → 角色 → 场景 → 分镜 → 剪辑导出。
+    title: "Thử thách một tập dọc"
+    prize: "+120 tín dụng nhà sáng tạo"
+    brief: "Hoàn thành một tập 9:16: kịch bản → nhân vật → bối cảnh → phân cảnh → dựng và xuất."
 
 resources:
-  - title: OpenMontage AGENT_GUIDE
-    desc: 仓库总路由与制作规范
-    href: help
-    icon: FileText
-    external: false
-    group: docs
-  - title: 分步工坊说明
-    desc: 剧本 → 角色 → 场景 → 道具 → 工作台 → 分镜 → 配音 → 剪辑
+  - title: "Giới thiệu xưởng làm việc theo từng bước"
+    desc: "Kịch bản → Nhân vật → Bối cảnh → Đạo cụ → Bàn làm việc → Phân cảnh → Lồng tiếng → Biên tập"
     href: help
     icon: Film
     external: false
     group: docs
-  - title: Skill 专家
-    desc: 浏览内置导演与优化 Skill
+  - title: "Chuyên gia kỹ năng"
+    desc: "Duyệt các kỹ năng đạo diễn và tinh chỉnh tích hợp sẵn"
     href: skills
     icon: BookOpen
     external: false
     group: docs
-  - title: 个人资产
-    desc: 素材库与提示词管理
+  - title: "Tài sản cá nhân"
+    desc: "Thư viện tài sản và quản lý prompt"
     href: assets
     icon: Images
     external: false
     group: studio
-  - title: 爆款内容广场
-    desc: 真实短视频场景节拍 + 平台套路 + 画面气质墙
+  - title: "Trung tâm nội dung viral"
+    desc: "Nhịp cảnh video ngắn thực tế + công thức nền tảng + bảng cảm hứng hình ảnh"
     href: inspire
     icon: Flame
     external: false
     group: studio
-  - title: 文本大模型
-    desc: OpenAI / Claude / Gemini / 通义等控制台
+  - title: "LLM văn bản"
+    desc: "Bảng điều khiển của OpenAI / Claude / Gemini / Qwen và nhiều hơn nữa"
     href: https://platform.openai.com/api-keys
     icon: ExternalLink
     external: true
     group: providers
   - title: DeepSeek API
-    desc: 剧本模型文档
+    desc: "Tài liệu mô hình kịch bản"
     href: https://platform.deepseek.com/api-docs/
     icon: ExternalLink
     external: true
     group: providers
-  - title: 火山方舟
-    desc: Seedream / Seedance 控制台
+  - title: "Volcengine Ark"
+    desc: "Bảng điều khiển Seedream / Seedance"
     href: https://console.volcengine.com/ark
     icon: ExternalLink
     external: true
     group: providers
-  - title: FFmpeg 指南
-    desc: 剪辑与导出依赖
+  - title: "Hướng dẫn FFmpeg"
+    desc: "Phụ thuộc cho biên tập và xuất"
     href: https://ffmpeg.org/documentation.html
     icon: Mic2
     external: true
     group: providers
 
 helpSections:
-  - title: 快速开始
-    body: 1. 登录账号。2. 打开「模型配置」，填入文本大模型与火山 ARK Key（BYOK，密钥仅你可见）。3. 用创作 Agent「一键全流程成片」，或新建项目后逐步走分步工坊。
-  - title: 分步工坊
-    body: 剧本（文本大模型）→ 角色/场景/道具（Seedream）→ 工作台（片段）→ 分镜（Seedance）→ 配音 → 剪辑（FFmpeg）。也可用「一键全流程」后台自动跑通；每一步仍可单独重跑或换版本。
-  - title: 模型配置与能力
-    body: 支持智川云 Token（tokens.gpuhome.cc）、算桥/算家云（api.suanjiayun.com）、DeepSeek、OpenAI、Claude、Gemini、通义、Kimi、豆包、智谱、Grok、MiniMax、OpenRouter、Cursor Auto 等。出图/出片可用火山方舟，或在智川云租 GPU 后填写 ComfyUI 地址。密钥按账号隔离保存，热加载无需重启。
-  - title: 资产与画布
-    body: 资产库汇总角色/场景/道具图片与个人上传；提示词库可新建复用；无限画布展示当前项目节点进度；作品频道回看成片导出。
-  - title: 爆款内容广场
-    body: 顶部「真实短视频场景」展示抖音/TikTok/小红书等平台爆款的节拍结构（如 AI 氛围感写真卡点、短剧钩子），可一键带入创作；平台套路与工作流提示词可复制；下方画面墙仅作气质参考（多为静帧），不是热榜成片抓取。
+  - title: "Bắt đầu nhanh"
+    body: "1. Đăng nhập tài khoản. 2. Mở \"Ví & gói cước\" để nạp tiền hoặc chọn gói. 3. Tạo dự án và làm lần lượt: kịch bản, nhân vật, bối cảnh, phân cảnh, lồng tiếng, dựng phim."
+  - title: "Xưởng làm việc theo từng bước"
+    body: "Kịch bản (LLM văn bản) → Nhân vật / Bối cảnh / Đạo cụ (Seedream) → Bàn làm việc (các đoạn) → Phân cảnh (Seedance) → Lồng tiếng → Biên tập (FFmpeg). \"Quy trình trọn gói một chạm\" cũng có thể chạy từ đầu đến cuối ở nền; mỗi bước vẫn có thể chạy lại riêng hoặc đổi sang phiên bản khác."
+  - title: "Cài đặt mô hình & năng lực"
+    body: "Mọi mô hình AI do ThonIT cung cấp sẵn, bạn không cần khóa API riêng. Gói tháng có hạn mức; gói trả theo lượt trừ ví theo từng ảnh, giây video và token. Tài khoản trả sau được dùng trước trong hạn mức nợ."
+  - title: "Tài sản & canvas"
+    body: "Thư viện tài sản tập hợp ảnh nhân vật / bối cảnh / đạo cụ và các file bạn tải lên; thư viện prompt cho phép tạo và tái sử dụng prompt; canvas vô hạn hiển thị tiến độ các node của dự án hiện tại; kênh tác phẩm cho phép xem lại các bản dựng đã xuất."
+  - title: "Trung tâm nội dung viral"
+    body: "\"Cảnh video ngắn thực tế\" ở trên cùng hiển thị cấu trúc nhịp của các video viral trên TikTok / Reels và các nền tảng khác (VD: ảnh chân dung không khí AI cắt theo nhịp nhạc, cú hook của phim ngắn) và có thể đưa vào sáng tạo chỉ với một cú nhấp; công thức nền tảng và prompt quy trình có thể sao chép; bức tường ảnh bên dưới chỉ để tham khảo không khí (chủ yếu là ảnh tĩnh), không phải thu thập các bản dựng thịnh hành."
 
 splitStages:
   - startsAt: 0
-    title: 正在核对剧本与创作素材
-    detail: 识别本集角色、空镜场景、道具与视觉风格。
+    title: "Đang đối chiếu kịch bản và tư liệu sáng tạo"
+    detail: "Nhận diện nhân vật, bối cảnh trống, đạo cụ và phong cách hình ảnh của tập này."
   - startsAt: 25
-    title: 正在拆分剧情节拍与时长
-    detail: 按场景、对白、动作和情绪转折规划连续视频片段。
+    title: "Đang tách nhịp cốt truyện và thời lượng"
+    detail: "Lên kế hoạch các đoạn video liên tục theo bối cảnh, thoại, hành động và các bước ngoặt cảm xúc."
   - startsAt: 70
-    title: 正在规划镜头衔接与素材引用
-    detail: 匹配每个镜头出场的角色形象、场景和道具参考图。
+    title: "Đang lên kế hoạch chuyển cảnh và tham chiếu tài sản"
+    detail: "Ghép mỗi cảnh quay với ảnh tham chiếu của nhân vật, bối cảnh và đạo cụ xuất hiện trong đó."
   - startsAt: 130
-    title: 正在编写 Seedance 视频提示词
-    detail: 组织景别、运镜、动作、对白、声音和画面风格。
+    title: "Đang viết prompt video Seedance"
+    detail: "Sắp xếp cỡ cảnh, chuyển động máy quay, hành động, thoại, âm thanh và phong cách hình ảnh."
   - startsAt: 220
-    title: 正在检查完整性并组装结果
-    detail: 核对剧情覆盖、片段时长、素材引用和输出结构。
+    title: "Đang kiểm tra tính đầy đủ và lắp ráp kết quả"
+    detail: "Đối chiếu độ bao phủ cốt truyện, thời lượng đoạn, tham chiếu tài sản và cấu trúc đầu ra."
 
 seedreamModels:
   - id: doubao-seedream-5-0-pro-260628
@@ -775,83 +758,83 @@ seedanceModels:
 
 canvasSteps:
   - id: script
-    label: 剧本
+    label: "Kịch bản"
     x: 80
     y: 120
   - id: character
-    label: 角色
+    label: "Nhân vật"
     x: 280
     y: 40
   - id: scene
-    label: 场景
+    label: "Bối cảnh"
     x: 280
     y: 200
   - id: prop
-    label: 道具
+    label: "Đạo cụ"
     x: 280
     y: 360
   - id: storyboard
-    label: 分镜
+    label: "Phân cảnh"
     x: 520
     y: 120
   - id: audio
-    label: 配音
+    label: "Lồng tiếng"
     x: 520
     y: 280
   - id: edit
-    label: 剪辑
+    label: "Biên tập"
     x: 760
     y: 200
 
 skillSources:
   - id: all
-    label: 全部来源
+    label: "Mọi nguồn"
   - id: official
-    label: 官方精选
+    label: "Chính thức"
   - id: community
-    label: 用户分享
+    label: "Người dùng chia sẻ"
 
 skillCategories:
   - id: all
-    label: 全部分类
+    label: "Mọi danh mục"
   - id: text
-    label: 文本写作
+    label: "Viết"
   - id: image
-    label: 图片设计
+    label: "Thiết kế ảnh"
   - id: video
-    label: 视频创作
+    label: "Sáng tạo video"
   - id: audio
-    label: 音频音乐
+    label: "Âm thanh & nhạc"
   - id: film
-    label: 影视制作
+    label: "Làm phim"
   - id: business
-    label: 商业营销
+    label: "Tiếp thị"
   - id: productivity
-    label: 效率工具
+    label: "Công cụ hiệu suất"
   - id: other
-    label: 其他
+    label: "Khác"
 
 skillTags:
-  - 全部标签
-  - 短剧漫剧
-  - 剧本创作
-  - 分镜设计
-  - 角色设计
-  - 场景设计
-  - 提示词
-  - 镜头语言
-  - 表演指导
-  - 图片生成
-  - 视频生成
-  - 配音旁白
-  - 歌曲音乐
-  - 视频拆解
-  - 优化改写
-  - 广告营销
-  - 电商视觉
-  - 社媒运营
+  - "Mọi thẻ"
+  - "Phim ngắn"
+  - "Viết kịch bản"
+  - "Thiết kế phân cảnh"
+  - "Thiết kế nhân vật"
+  - "Thiết kế bối cảnh"
+  - "Prompt"
+  - "Ngôn ngữ máy quay"
+  - "Chỉ đạo diễn xuất"
+  - "Tạo ảnh"
+  - "Tạo video"
+  - "Lồng tiếng"
+  - "Bài hát & nhạc"
+  - "Phân tích video"
+  - "Tối ưu nội dung"
+  - "Quảng cáo"
+  - "Hình ảnh bán hàng"
+  - "Vận hành mạng xã hội"
   - Seedance
-  - 创作工作流
+  - "Quy trình sáng tạo"
 
 # Catalog metadata merged onto local SKILL.md; extras appear as official cards.
 # workshop.route: workshop | portrait | agent
@@ -859,107 +842,107 @@ skillTags:
 # workshop.aliasOf: catalog-only skills that open the runtime skill's workshop step
 skillCatalog:
   - id: drama-script
-    title: 分集剧本生成
-    summary: 根据题材与画幅生成可拍摄短剧分集剧本，并同步角色 / 场景 / 道具档案。
+    title: "Tạo kịch bản theo tập"
+    summary: "Tạo kịch bản phim ngắn quay được theo đề tài và khung hình, kèm hồ sơ nhân vật, bối cảnh, đạo cụ."
     source: official
     category: film
-    tags: [短剧漫剧, 剧本创作]
+    tags: ["Phim ngắn", "Viết kịch bản"]
     accent: "#7c6cff"
     workshop:
       route: workshop
       step: script
   - id: drama-entity-still
-    title: 资产定妆图
-    summary: 角色/场景/道具定妆出图，变体锁脸 + 质检失败经验回流，与工作台补图同一链路。
+    title: "Ảnh tạo hình tư liệu"
+    summary: "Tạo ảnh tạo hình nhân vật, bối cảnh, đạo cụ, khóa khuôn mặt giữa các biến thể và học từ lần kiểm tra không đạt."
     source: official
     category: image
-    tags: [短剧漫剧, 图片生成, 角色设计, 质检]
+    tags: ["Phim ngắn", "Tạo ảnh", "Thiết kế nhân vật", "Kiểm tra chất lượng"]
     accent: "#f472b6"
     workshop:
       route: workshop
       step: character
   - id: drama-shot-prompt
-    title: 影视分镜提示词
-    summary: 把定稿单集拆成 Seedance 可用镜头提示词，保留对白与素材引用。
+    title: "Prompt phân cảnh"
+    summary: "Tách một tập đã chốt thành prompt từng cảnh quay cho mô hình video, giữ thoại và tham chiếu tư liệu."
     source: official
     category: film
-    tags: [短剧漫剧, 分镜设计, 镜头语言, Seedance]
+    tags: ["Phim ngắn", "Thiết kế phân cảnh", "Ngôn ngữ máy quay", "Seedance"]
     accent: "#a78bfa"
     workshop:
       route: workshop
       step: workspace
   - id: script-brief
-    title: 爽剧创作需求优化
-    summary: 把一句话想法整理成可执行 brief，直接回填后续剧本生成。
+    title: "Tối ưu yêu cầu sáng tạo"
+    summary: "Biến một ý tưởng một câu thành yêu cầu rõ ràng để viết kịch bản."
     source: official
     category: text
-    tags: [优化改写, 剧本创作, 短剧漫剧]
+    tags: ["Tối ưu nội dung", "Viết kịch bản", "Phim ngắn"]
     accent: "#60a5fa"
     workshop:
       route: workshop
       step: script
   - id: portrait-idlock
-    title: 写真对标 · 首尾帧身份锁
-    summary: 抖音氛围写真 · MiniMax H3 首尾帧 idlock · 与短剧相同进入影视工坊工作台出片。
+    title: "Chân dung mẫu · khóa nhận diện khung đầu cuối"
+    summary: "Chân dung điện ảnh khóa nhận diện ở khung đầu và cuối, làm tiếp trong xưởng phim như phim ngắn."
     source: official
     category: video
-    tags: [视频生成, 写真对标, 身份锁, 短剧漫剧]
+    tags: ["Tạo video", "Chuẩn dọc", "Khóa nhận diện", "Phim ngắn"]
     accent: "#f472b6"
     workshop:
       route: portrait
       step: workspace
   - id: character-look
-    title: 角色造型设计
-    summary: 为短剧主角生成稳定造型描述与出图指引，保持多场戏一致。绑定工坊「资产定妆」链路。
+    title: "Thiết kế tạo hình nhân vật"
+    summary: "Mô tả tạo hình ổn định và hướng dẫn tạo ảnh cho nhân vật chính, giữ nhất quán qua các cảnh."
     source: official
     category: image
-    tags: [角色设计, 图片生成, 短剧漫剧]
+    tags: ["Thiết kế nhân vật", "Tạo ảnh", "Phim ngắn"]
     accent: "#f472b6"
-    prompt: 请按角色造型 Skill：为短剧主角设计稳定造型（发型服装妆面）、三视图要点与 Seedream 出图提示词。
+    prompt: "Theo kỹ năng tạo hình nhân vật: thiết kế tạo hình ổn định cho nhân vật chính (tóc, trang phục, trang điểm), ba góc nhìn và prompt tạo ảnh."
     workshop:
       route: workshop
       step: character
       aliasOf: drama-entity-still
   - id: scene-look
-    title: 场景空间设计
-    summary: 空镜与实景空间设定，输出光线、色调与可复用场景板。绑定工坊「空镜场景」定妆链路。
+    title: "Thiết kế không gian bối cảnh"
+    summary: "Thiết kế cảnh trống và không gian thật, đưa ra ánh sáng, tông màu và bảng bối cảnh dùng lại được."
     source: official
     category: image
-    tags: [场景设计, 图片生成]
+    tags: ["Thiết kế bối cảnh", "Tạo ảnh"]
     accent: "#34d399"
-    prompt: 请按场景设计 Skill：为一组短剧空镜设计空间、光线与色调，并给出可复用场景板提示词。
+    prompt: "Theo kỹ năng thiết kế bối cảnh: thiết kế không gian, ánh sáng và tông màu cho một bộ cảnh trống của phim ngắn, kèm prompt bảng bối cảnh."
     workshop:
       route: workshop
       step: scene
       aliasOf: drama-entity-still
   - id: director-workflow
-    title: 导演工作流
-    summary: 用导演思维串联剧本→素材→分镜→成片，控制品质与节奏。（对话创作）
+    title: "Quy trình đạo diễn"
+    summary: "Dùng tư duy đạo diễn nối kịch bản → tư liệu → phân cảnh → thành phim, kiểm soát chất lượng và nhịp."
     source: official
     category: productivity
-    tags: [创作工作流, 短剧漫剧, 对话创作]
+    tags: ["Quy trình sáng tạo", "Phim ngắn", "Trò chuyện"]
     accent: "#fbbf24"
-    prompt: 请按导演工作流 Skill：帮我规划从剧本到成片的六步计划，并指出每步验收标准。
+    prompt: "Theo quy trình đạo diễn: lập kế hoạch sáu bước từ kịch bản đến thành phim và tiêu chí nghiệm thu từng bước."
     workshop:
       route: agent
   - id: voice-guide
-    title: 角色配音旁白
-    summary: 为角色选择音色气质，生成旁白与对白配音说明。（对话创作）
+    title: "Lồng tiếng nhân vật"
+    summary: "Chọn chất giọng cho nhân vật, viết hướng dẫn lời dẫn và thoại."
     source: official
     category: audio
-    tags: [配音旁白, 短剧漫剧, 对话创作]
+    tags: ["Lồng tiếng", "Phim ngắn", "Trò chuyện"]
     accent: "#fb923c"
-    prompt: 请按配音旁白 Skill：为主要角色设定音色气质，并写一段开场旁白。
+    prompt: "Theo kỹ năng lồng tiếng: chọn chất giọng cho các nhân vật chính và viết một đoạn lời dẫn mở đầu."
     workshop:
       route: agent
   - id: seedance-clip
-    title: Seedance 镜头成片
-    summary: 针对单镜图生视频，控制时长、运镜与对白节奏。打开片段工作台出片。
+    title: "Dựng cảnh từ ảnh"
+    summary: "Tạo video từ ảnh cho từng cảnh, kiểm soát thời lượng, chuyển động máy và nhịp thoại."
     source: official
     category: video
-    tags: [视频生成, Seedance, 镜头语言]
+    tags: ["Tạo video", "Seedance", "Ngôn ngữ máy quay"]
     accent: "#22d3ee"
-    prompt: 请按 Seedance 镜头 Skill：把这一场戏拆成 4–15 秒可生成片段，写清景别运镜与对白。
+    prompt: "Theo kỹ năng cảnh quay: chia cảnh này thành các đoạn 4–15 giây tạo được, ghi rõ cỡ cảnh, chuyển động máy và thoại."
     workshop:
       route: workshop
       step: workspace
@@ -967,90 +950,90 @@ skillCatalog:
 toolHub:
   categories:
     - id: text
-      title: 文本创作
-      desc: AI剧本创作、短剧脚本、影视分镜、叙事构思
+      title: "Sáng tạo văn bản"
+      desc: "Kịch bản AI, kịch bản phim ngắn, phân cảnh phim, ý tưởng câu chuyện"
       accent: "from-[#1d4ed8] to-[#60a5fa]"
       nav: workshop
       step: script
     - id: visual
-      title: 视觉创作
-      desc: 概念设计、角色原画、场景绘制、视觉分镜
+      title: "Sáng tạo hình ảnh"
+      desc: "Thiết kế ý tưởng, nghệ thuật nhân vật, vẽ bối cảnh, phân cảnh hình ảnh"
       accent: "from-[#9d174d] to-[#f472b6]"
       nav: workshop
       step: character
     - id: audio
-      title: 音频创作
-      desc: 配音合成、音效设计、背景音乐、角色语音
+      title: "Sáng tạo âm thanh"
+      desc: "Tổng hợp giọng nói, thiết kế âm thanh, nhạc nền, giọng nhân vật"
       accent: "from-[#c2410c] to-[#fb923c]"
       nav: workshop
       step: audio
     - id: video
-      title: 视频创作
-      desc: AI视频生成、动态分镜、影像合成、特效制作
+      title: "Sáng tạo video"
+      desc: "Tạo video bằng AI, phân cảnh chuyển động, kết hợp hình ảnh, hiệu ứng"
       accent: "from-[#047857] to-[#34d399]"
       nav: workshop
       step: storyboard
     - id: workshop
-      title: 影视工坊
-      desc: 面向短剧、MV、广告等成片目标的专业场景化工作流
+      title: "Xưởng phim"
+      desc: "Quy trình chuyên nghiệp theo kịch bản cho phim ngắn, MV, quảng cáo và các bản dựng hoàn chỉnh khác"
       accent: "from-[#4c1d95] to-[#8b5cf6]"
       nav: workshop
     - id: canvas
-      title: 画布创作
-      desc: 可视化工作流编排，连接多个AI节点，创造无限可能
+      title: "Sáng tạo trên canvas"
+      desc: "Trình dựng quy trình trực quan: kết nối nhiều node AI và sáng tạo không giới hạn"
       accent: "from-[#a16207] to-[#fbbf24]"
       nav: canvas
   workflow:
-    title: AI短剧创作完整流程
-    description: 用导演思维驾驭AI创作：平台提供AI创作能力，你是导演——生成素材、把控品质、剪辑成片
+    title: "Quy trình phim ngắn AI hoàn chỉnh"
+    description: "Đạo diễn sản xuất AI của bạn: nền tảng cung cấp năng lực AI, bạn là đạo diễn — tạo tài sản, kiểm soát chất lượng, dựng bộ phim cuối cùng"
     steps:
-      - title: 定剧本
-        desc: AI生成分镜剧本，包含场景描述、角色对话、动作指示
+      - title: "Kịch bản"
+        desc: "AI viết kịch bản quay với mô tả cảnh, thoại và ghi chú hành động"
         step: script
-      - title: 选演员
-        desc: AI生成虚拟角色形象和场景概念图
+      - title: "Tuyển diễn viên"
+        desc: "AI tạo diện mạo nhân vật ảo và concept art bối cảnh"
         step: character
-      - title: 拍画面
-        desc: AI图生视频，让静态角色和场景动起来
+      - title: "Quay phim"
+        desc: "AI chuyển ảnh thành video, làm nhân vật và bối cảnh tĩnh trở nên sống động"
         step: storyboard
-      - title: 做配音
-        desc: AI生成旁白与对白配音，剪辑时可混入音轨
+      - title: "Lồng tiếng"
+        desc: "AI tạo giọng thuyết minh và hội thoại có thể trộn vào khi biên tập"
         step: audio
-      - title: 剪成片
-        desc: 把素材剪辑成完整短剧并导出
+      - title: "Dựng thành phẩm"
+        desc: "Dựng tư liệu thành một bộ phim ngắn hoàn chỉnh và xuất ra"
         step: edit
 
 pages:
   inspire:
     eyebrow: Viral Content
-    title: 爆款内容广场
-    description: 先看各大平台真实短视频爆款长什么样（节拍结构），再选平台套路一键带入创作；下方画面墙只作气质参考，不是成片模板。
+    title: "Trung tâm nội dung viral"
+    description: "Trước tiên hãy xem video ngắn viral thực tế trên từng nền tảng trông như thế nào (cấu trúc nhịp), rồi chọn công thức nền tảng và đưa vào sáng tạo chỉ với một cú nhấp; bức tường ảnh bên dưới chỉ để tham khảo không khí, không phải mẫu bản dựng."
   challenge:
     eyebrow: Challenge
-    title: 创作挑战
-    description: 限时主题任务，帮你练熟分步工坊节奏。完成进度会计入项目备注。
+    title: "Thử thách sáng tạo"
+    description: "Các nhiệm vụ theo chủ đề có giới hạn thời gian giúp bạn làm quen nhịp làm việc của xưởng từng bước. Tiến độ hoàn thành được ghi vào ghi chú dự án."
   tools:
     eyebrow: Creation center
-    title: AI创作中心
-    description: 直接描述创意，或选择专业分类开始创作
+    title: "Trung tâm sáng tạo AI"
+    description: "Mô tả ý tưởng của bạn trực tiếp, hoặc chọn một danh mục để bắt đầu"
   skills:
     eyebrow: Skills
-    title: Skill 专家 × 影视工坊
-    description: 官方 Skill 已绑定工坊步骤——一点即进入剧本 / 定妆 / 分镜 / 写真对标；对话类 Skill 仍走创作 Agent。
+    title: "Chuyên gia kỹ năng × Xưởng phim"
+    description: "Các kỹ năng chính thức được gắn với các bước của xưởng — một cú nhấp sẽ mở bước kịch bản / định trang / phân cảnh / chuẩn dọc; các kỹ năng trò chuyện vẫn đi qua Agent sáng tạo."
   resources:
     eyebrow: Resources
-    title: 资源中心
-    description: 文档、模型控制台与制作参考入口。
+    title: "Trung tâm tài nguyên"
+    description: "Tài liệu, bảng điều khiển mô hình và tài liệu tham khảo sản xuất."
   help:
     eyebrow: Help
-    title: 帮助中心
-    description: 影视工坊使用说明与常见问题。
+    title: "Trung tâm trợ giúp"
+    description: "Hướng dẫn dùng xưởng phim, cùng các câu hỏi thường gặp."
 
 # SaaS billing skeleton (workstream `billing`). Plan labels live in locales
 # (nameKey/descKey). No real payment gateway is wired; provider = mock/stub.
 billing:
   provider: mock            # mock | (future) stripe, ...
-  currency: USD
+  currency: VND
   defaultPlan: free
   creditUnit: credit        # 1 credit = smallest ledger unit
   plans:
@@ -1061,17 +1044,27 @@ billing:
       monthlyCredits: 50
       seats: 1
       features: [basic_models]
+    - id: payg
+      nameKey: billing_plan_payg_name
+      descKey: billing_plan_payg_desc
+      name: {vi: "Dùng bao nhiêu trả bấy nhiêu", en: "Pay as you go"}
+      desc: {vi: "Không phí tháng, trừ ví theo từng lượt tạo.", en: "No monthly fee; each generation is charged to your wallet."}
+      priceMonthly: 0
+      monthlyCredits: 0
+      seats: 1
+      features: [basic_models, premium_models]
+      payg: true
     - id: pro
       nameKey: billing_plan_pro_name
       descKey: billing_plan_pro_desc
-      priceMonthly: 19
+      priceMonthly: 199000
       monthlyCredits: 1000
       seats: 1
       features: [basic_models, premium_models, priority_queue]
     - id: team
       nameKey: billing_plan_team_name
       descKey: billing_plan_team_desc
-      priceMonthly: 79
+      priceMonthly: 799000
       monthlyCredits: 5000
       seats: 5
       features: [basic_models, premium_models, priority_queue, shared_workspace]
@@ -1121,3 +1114,30 @@ socialPublish:
   maxPending: 20           # queued+processing jobs per user
   maxBytes: 4294967296     # 4 GiB per video
   extensions: [.mp4, .mov, .webm, .m4v]
+
+# Activity log (admin console). Tunable at runtime from Admin -> Settings; rules live in config/activity.json.
+activity:
+  enabled: true
+  retentionDays: 90          # whole monthly partitions older than this are dropped
+  partitionsAhead: 2
+  defaultWindowDays: 7
+  maxWindowDays: 92
+  maxTextChars: 4000         # per stored string (prompts are truncated beyond this)
+  capturePrompts: true       # store prompt / command text (off = only the action name)
+  captureAllWrites: true     # also log unmatched POST/PATCH/DELETE as api.<method>
+  logMediaCreated: true      # one event per generated video / export / audio file
+
+# Customers never enter their own API keys: every model runs on the platform's keys (admin console).
+byok:
+  enabled: false
+
+# Money wallet (Admin -> Settings). Amounts in billing.currency's smallest unit.
+wallet:
+  enabled: true
+  overage: true            # above a subscription's limits, charge per unit instead of blocking
+  priceTokens1k: 100       # per 1000 LLM tokens
+  priceImage: 1500         # per generated image
+  priceVideoSecond: 3000   # per generated video second
+  minTopup: 50000
+  topupAmounts: "50000,100000,200000,500000"
+  bankInfo: ""             # bank / account shown to customers next to their reference code

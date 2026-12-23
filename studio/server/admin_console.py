@@ -76,7 +76,7 @@ class MockBilling:
             return new
 
     def get_plan(self, tenant_id: str) -> str:
-        return self._plan.get(tenant_id, config()["plans"][0])
+        return self._plan.get(tenant_id, default_plan())
 
     def set_plan(self, tenant_id: str, plan: str) -> None:
         self._plan[tenant_id] = plan
@@ -107,9 +107,58 @@ class MockJobs:
         return True
 
 
-_billing: Any = MockBilling()
-_jobs: Any = MockJobs()
-_mocks_active = True
+class StoreBilling:
+    """Real provider: plan + credit ledger live in admin_store (Postgres when available).
+
+    The plan really drives quotas: ``metering.set_plan_resolver(admin_store.plan_for_tenant)``.
+    """
+
+    def balance(self, tenant_id: str) -> int:
+        import admin_store
+
+        return admin_store.get().balance(tenant_id)
+
+    def adjust(self, tenant_id: str, delta: int, reason: str, actor: str) -> int:
+        import admin_store
+
+        return admin_store.get().add_ledger(tenant_id, delta, reason, actor)
+
+    def get_plan(self, tenant_id: str) -> str:
+        import admin_store
+
+        return admin_store.get().get_plan(tenant_id) or default_plan()
+
+    def set_plan(self, tenant_id: str, plan: str) -> None:
+        import admin_store
+        import wallet
+
+        wallet.store().set_fields(tenant_id, plan_until=0)  # granted by an admin: no renewal charge
+
+        admin_store.get().set_plan(tenant_id, plan)
+
+
+class SocialJobs:
+    """Real provider: failed social publish jobs across all tenants."""
+
+    def list_failed(self, limit: int) -> list[dict[str, Any]]:
+        import social_publish
+
+        return social_publish.admin_list("failed", limit)
+
+    def retry(self, job_id: str) -> bool:
+        import social_publish
+
+        return social_publish.admin_retry(job_id)
+
+    def cancel(self, job_id: str) -> bool:
+        import social_publish
+
+        return social_publish.admin_cancel(job_id)
+
+
+_billing: Any = StoreBilling()
+_jobs: Any = SocialJobs()
+_mocks_active = False
 
 
 def set_providers(*, billing: Any | None = None, jobs: Any | None = None) -> None:
@@ -157,7 +206,30 @@ class AuditLog:
         return rows[:limit]
 
 
-_audit = AuditLog()
+class StoreAudit:
+    """Persistent audit trail (admin_store: Postgres table or memory)."""
+
+    def record(self, actor: dict[str, Any], action: str, target: str, detail: dict[str, Any] | None = None) -> dict[str, Any]:
+        import admin_store
+
+        entry = {"id": uuid.uuid4().hex, "ts": int(time.time()), "actorId": actor.get("id"),
+                 "actorEmail": actor.get("email"), "action": action, "target": target, "detail": detail or {}}
+        admin_store.get().add_audit(entry)
+        return entry
+
+    def list(self, limit: int, action: str = "", target: str = "", q: str = "", offset: int = 0):
+        import admin_store
+
+        rows, _ = admin_store.get().query_audit(action=action, target=target, q=q, limit=limit, offset=offset)
+        return rows
+
+    def page(self, limit: int, offset: int, action: str = "", target: str = "", q: str = ""):
+        import admin_store
+
+        return admin_store.get().query_audit(action=action, target=target, q=q, limit=limit, offset=offset)
+
+
+_audit: Any = StoreAudit()
 
 
 def audit() -> AuditLog:
@@ -170,6 +242,40 @@ def set_audit(log: AuditLog) -> None:
 
 
 # --------------------------------------------------------------------------- access
+
+
+def admin_path() -> str:
+    """URL path of the admin UI (own entry point, not part of the normal app nav).
+
+    Set STUDIO_ADMIN_PATH to something unguessable in production, e.g. /console-7f3a9c.
+    """
+    cfg = config()
+    raw = (os.environ.get(cfg["pathEnv"]) or cfg["defaultPath"]).strip()
+    return "/" + raw.strip("/")
+
+
+def ip_allowed(headers: Any, peer: str) -> bool:
+    """Optional network allowlist (comma-separated IPs/CIDRs); empty = no restriction."""
+    import ipaddress
+
+    raw = os.environ.get(config()["allowedIpsEnv"], "")
+    nets = [t.strip() for t in raw.split(",") if t.strip()]
+    if not nets:
+        return True
+    from rate_limit import client_key
+
+    ip = client_key(headers, peer).removeprefix("ip:")
+    try:
+        addr = ipaddress.ip_address(ip)
+    except ValueError:
+        return False
+    for n in nets:
+        try:
+            if addr in ipaddress.ip_network(n, strict=False):
+                return True
+        except ValueError:
+            continue
+    return False
 
 
 def admin_emails() -> set[str]:
@@ -189,6 +295,31 @@ def is_admin(user: dict[str, Any] | None) -> bool:
 
 def _err(status: int, key: str, fallback: str) -> tuple[int, dict[str, Any]]:
     return status, {"ok": False, "error": fallback, "errorKey": key}
+
+
+def plan_ids() -> list[str]:
+    """Plan catalogue ids (admin-editable, see runtime_settings); admin.json is only the fallback."""
+    try:
+        from platform_config import load_platform_config
+
+        ids = [str(p["id"]) for p in (load_platform_config().get("billing") or {}).get("plans") or []]
+        if ids:
+            return ids
+    except Exception:  # noqa: BLE001
+        pass
+    return list(config()["plans"])
+
+
+def default_plan() -> str:
+    try:
+        from platform_config import load_platform_config
+
+        d = str((load_platform_config().get("billing") or {}).get("defaultPlan") or "")
+        if d in plan_ids():
+            return d
+    except Exception:  # noqa: BLE001
+        pass
+    return plan_ids()[0]
 
 
 def _forbidden() -> tuple[int, dict[str, Any]]:
@@ -240,7 +371,7 @@ def overview(user: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         return _forbidden()
     users = _all_users(tenancy.get_store())
     return 200, {"ok": True, "users": len(users), "disabled": sum(1 for u in users if u.get("disabled")),
-                 "plans": config()["plans"], "mocked": _mocks_active}
+                 "plans": plan_ids(), "mocked": _mocks_active}
 
 
 def list_users(user: dict[str, Any], query: dict[str, Any]) -> tuple[int, dict[str, Any]]:
@@ -274,7 +405,7 @@ def set_user_disabled(user: dict[str, Any], uid: str, disabled: bool, reason: st
 def set_org_plan(user: dict[str, Any], org_id: str, plan: str) -> tuple[int, dict[str, Any]]:
     if not is_admin(user):
         return _forbidden()
-    if plan not in config()["plans"]:
+    if plan not in plan_ids():
         return _err(400, "admin_invalid_plan", "unknown plan")
     if not tenancy.get_store().get_org(org_id):
         return _err(404, "admin_user_not_found", "organization not found")

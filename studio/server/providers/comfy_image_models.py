@@ -49,9 +49,7 @@ def build_comfy_image_workflow(ctx: ComfyImageContext) -> tuple[str, dict[str, A
         if model.match(ctx):
             return model.build(ctx)
     raise ComfyUIError(
-        "ComfyUI 已连通，但未发现可用中文出图模型。"
-        "当前镜像多为 MiniMax H3 视频权重 + SD1.5，中文角色定妆会漂。"
-        "请安装 SDXL（如 RealVisXL），或配置 COMFY_API_KEY 后选择「Qwen Image 3」。"
+        "Đã kết nối ComfyUI nhưng không có mô hình tạo ảnh phù hợp.\nHãy cài SDXL (ví dụ RealVisXL) hoặc cấu hình COMFY_API_KEY rồi chọn “Qwen Image 3”."
     )
 
 
@@ -78,15 +76,13 @@ class _QwenApiExplicit:
 
         if not ctx.qwen_api_ok:
             raise ComfyUIError(
-                f"已选择 {ctx.preferred}，但 ComfyUI 未安装 QwenImageTextToImageApi 节点（需 Comfy 登录/Partner Nodes）。"
+                f"Đã chọn {ctx.preferred} nhưng ComfyUI chưa cài node QwenImageTextToImageApi (cần đăng nhập Comfy/Partner Nodes)."
             )
         if not _comfy_org_api_key():
             strong = next((c for c in ctx.ckpts if not _is_weak_latin_only_ckpt(c)), None)
             raise ComfyUIError(
-                "已选择 Qwen Image 中文出图，但未配置 COMFY_API_KEY，且租机 ComfyUI 未登录 Partner Nodes。"
-                "请到 https://platform.comfy.org 创建 API Key，在设置里保存为 COMFY_API_KEY；"
-                "或在 ComfyUI 网页登录后再试。"
-                + (f" 临时可在顶部改选本地模型：{strong}。" if strong else "")
+                "Đã chọn Qwen Image nhưng chưa cấu hình COMFY_API_KEY và ComfyUI chưa đăng nhập Partner Nodes.\nTạo API Key tại https://platform.comfy.org và lưu thành COMFY_API_KEY, hoặc đăng nhập trên ComfyUI rồi thử lại."
+                + (f" Có thể tạm chọn mô hình cục bộ ở thanh trên: {strong}." if strong else "")
             )
         model_label = ctx.preferred if ctx.preferred in _QWEN_API_MODELS else "qwen-image-3.0-pro"
         workflow = _qwen_image_api_workflow(

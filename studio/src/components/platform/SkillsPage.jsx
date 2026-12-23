@@ -98,37 +98,37 @@ const FALLBACK_CATS = [
 ];
 
 // Tag values are skill data (they match `skill.tags`); only the chip label is translated.
-const ALL_TAGS = "全部标签";
+const ALL_TAGS = "Mọi thẻ";
 const FALLBACK_TAGS = [
   ALL_TAGS,
-  "短剧漫剧",
-  "剧本创作",
-  "分镜设计",
-  "角色设计",
-  "场景设计",
-  "提示词",
-  "镜头语言",
-  "图片生成",
-  "视频生成",
-  "配音旁白",
-  "优化改写",
+  "Phim ngắn",
+  "Viết kịch bản",
+  "Thiết kế phân cảnh",
+  "Thiết kế nhân vật",
+  "Thiết kế bối cảnh",
+  "Prompt",
+  "Ngôn ngữ máy quay",
+  "Tạo ảnh",
+  "Tạo video",
+  "Lồng tiếng",
+  "Tối ưu nội dung",
   "Seedance",
-  "创作工作流",
+  "Quy trình sáng tạo",
 ];
 const TAG_LABEL_KEYS = {
-  "全部标签": "ui_skills_all_tags",
-  "短剧漫剧": "ui_skills_short_comic_dramas",
-  "剧本创作": "ui_skills_script_writing",
-  "分镜设计": "ui_skills_storyboard_design",
-  "角色设计": "ui_skills_character_design",
-  "场景设计": "ui_skills_scene_design",
-  "提示词": "ui_skills_prompts",
-  "镜头语言": "ui_skills_camera_language",
-  "图片生成": "ui_skills_image_generation",
-  "视频生成": "ui_skills_video_generation",
-  "配音旁白": "ui_skills_voice_over_narration",
-  "优化改写": "ui_skills_rewrite_polish",
-  "创作工作流": "ui_skills_creative_workflow",
+  "Mọi thẻ": "ui_skills_all_tags",
+  "Phim ngắn": "ui_skills_short_comic_dramas",
+  "Viết kịch bản": "ui_skills_script_writing",
+  "Thiết kế phân cảnh": "ui_skills_storyboard_design",
+  "Thiết kế nhân vật": "ui_skills_character_design",
+  "Thiết kế bối cảnh": "ui_skills_scene_design",
+  "Prompt": "ui_skills_prompts",
+  "Ngôn ngữ máy quay": "ui_skills_camera_language",
+  "Tạo ảnh": "ui_skills_image_generation",
+  "Tạo video": "ui_skills_video_generation",
+  "Lồng tiếng": "ui_skills_voice_over_narration",
+  "Tối ưu nội dung": "ui_skills_rewrite_polish",
+  "Quy trình sáng tạo": "ui_skills_creative_workflow",
 };
 
 /** Server lists carry zh labels; prefer the translated built-in label for known ids. */
@@ -152,7 +152,7 @@ function Chip({ active, children, onClick }) {
 
 function skillPrompt(skill) {
   if (skill.prompt) return skill.prompt;
-  return `请按 Skill「${skill.title}」${skill.slash || `/${skill.id}`} 的规则帮我创作：\n\n${(skill.summary || "").trim()}`;
+  return `Hãy sáng tác theo kỹ năng “${skill.title}” ${skill.slash || `/${skill.id}`}:\n\n${(skill.summary || "").trim()}`;
 }
 
 function ctaLabel(skill) {
@@ -205,14 +205,14 @@ export function SkillsPage({ config, onUsePrompt, onUseSkill }) {
   }, []);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLocaleLowerCase("zh-CN");
+    const q = query.trim().toLocaleLowerCase("vi-VN");
     return skills.filter((s) => {
       if (source !== "all" && (s.source || "official") !== source) return false;
       if (category !== "all" && (s.category || "other") !== category) return false;
       if (tag !== ALL_TAGS && !(s.tags || []).includes(tag)) return false;
       if (!q) return true;
       const blob = `${s.title} ${s.summary} ${s.id} ${(s.tags || []).join(" ")} ${s.content || ""}`.toLocaleLowerCase(
-        "zh-CN",
+        "vi-VN",
       );
       return blob.includes(q);
     });

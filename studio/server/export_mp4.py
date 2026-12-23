@@ -75,7 +75,7 @@ def render_clip_from_board(
 ) -> Path:
     """Make a short MP4 from a generated PNG board (portable, no drawtext)."""
     if not ffmpeg_available():
-        raise RuntimeError("未检测到 FFmpeg，请安装并加入 PATH")
+        raise RuntimeError("Máy chủ chưa có FFmpeg, hãy cài và thêm vào PATH")
 
     w, h = _aspect_size(aspect)
     dur = max(1.0, float(shot.get("duration_sec") or 3))
@@ -124,7 +124,7 @@ def export_episode_mp4(
     shot_ids: list[str] | None = None,
 ) -> dict[str, Any]:
     if not ffmpeg_available():
-        raise RuntimeError("未检测到 FFmpeg，无法导出成片")
+        raise RuntimeError("Máy chủ chưa có FFmpeg, không xuất được phim")
 
     aspect = storyboard.get("aspect_ratio") or "9:16"
     w, h = _aspect_size(aspect)
@@ -136,7 +136,7 @@ def export_episode_mp4(
         shots = [s for s in shots if s["id"] in order]
 
     if not shots:
-        raise RuntimeError("没有可导出的镜头")
+        raise RuntimeError("Không có cảnh nào để xuất")
 
     export_dir = project / "exports"
     export_dir.mkdir(parents=True, exist_ok=True)

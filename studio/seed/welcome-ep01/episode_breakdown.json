@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "series_title": "欢迎来到 Drama Studio",
+  "series_title": "Chào mừng đến xưởng phim ThonIT",
   "aspect_ratio": "9:16",
   "target_episode_duration_seconds": 28,
   "active_episode_id": "ep01",
@@ -8,32 +8,32 @@
     {
       "id": "ep01",
       "index": 1,
-      "title": "欢迎来到 Drama Studio",
-      "logline": "周屿：太晚了。信号已经发出去了。",
-      "hook": "太晚了。信号已经发出去了。",
-      "cliffhanger": "够改写结局吗？",
+      "title": "Chào mừng đến xưởng phim ThonIT",
+      "logline": "Duy: Muộn rồi. Tín hiệu đã gửi đi.",
+      "hook": "Muộn rồi. Tín hiệu đã gửi đi.",
+      "cliffhanger": "Đủ để viết lại cái kết không?",
       "target_duration_seconds": 28,
       "scenes": [
         {
           "id": "ep01_sc01",
           "index": 1,
-          "title": "林夏：别回那通电话。",
+          "title": "Linh: Đừng gọi lại cuộc đó.",
           "location_id": "loc_sc01",
-          "purpose": "林夏：别回那通电话。",
+          "purpose": "Linh: Đừng gọi lại cuộc đó.",
           "characters": [
-            "char_周屿"
+            "char_duy"
           ],
           "estimated_duration_seconds": 12
         },
         {
           "id": "ep01_sc02",
           "index": 2,
-          "title": "空荡的便利店灯管闪了一下。林夏把手机扣在柜台上。",
+          "title": "Đèn ống cửa hàng tiện lợi vắng chớp một cái. Linh úp điện thoại xuống quầy.",
           "location_id": "loc_sc02",
-          "purpose": "空荡的便利店灯管闪了一下。林夏把手机扣在柜台上。",
+          "purpose": "Đèn ống cửa hàng tiện lợi vắng chớp một cái. Linh úp điện thoại xuống quầy.",
           "characters": [
-            "char_林夏",
-            "char_周屿"
+            "char_linh",
+            "char_duy"
           ],
           "estimated_duration_seconds": 16
         }

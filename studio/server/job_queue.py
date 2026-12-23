@@ -76,6 +76,13 @@ def queue_backend() -> str:
     return "redis" if get_redis() is not None else "thread_pool"
 
 
+def _actor() -> dict[str, Any]:
+    from auth_context import get_current_user
+
+    u = get_current_user() or {}
+    return {k: u[k] for k in ("userId", "tenantId", "email", "role", "saas") if u.get(k)}
+
+
 def enqueue(kind: str, payload: dict[str, Any], *, priority: int = 0) -> dict[str, Any]:
     """Enqueue a media job. Returns stub ``{jobId, queued, backend}``."""
     job_id = uuid.uuid4().hex[:16]
@@ -86,6 +93,7 @@ def enqueue(kind: str, payload: dict[str, Any], *, priority: int = 0) -> dict[st
         "priority": int(priority or 0),
         "enqueuedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "attempts": 0,
+        "actor": _actor(),
     }
     r = get_redis()
     if r is not None:
@@ -423,6 +431,18 @@ def ack_job(job: dict[str, Any] | None) -> None:
 
 def dispatch_job(job: dict[str, Any]) -> Any:
     """Execute one job dict (worker process or thread pool)."""
+    from auth_context import get_current_user, set_current_user
+
+    previous = get_current_user()
+    if job.get("actor"):
+        set_current_user(dict(job["actor"]))
+    try:
+        return _dispatch(job)
+    finally:
+        set_current_user(previous)
+
+
+def _dispatch(job: dict[str, Any]):
     kind = str(job.get("kind") or "")
     payload = job.get("payload") or {}
     handlers: dict[str, Callable[[dict[str, Any]], Any]] = {
@@ -612,7 +632,7 @@ def _defer_video_for_stills(payload: dict[str, Any]) -> str | None:
     try:
         assert_entity_refs_ready_for_video(state, list(shot.get("referenceEntityIds") or []))
     except EntityQaBlockedError as exc:
-        reason = "定妆未达标，先出图再出片"
+        reason = "Tạo hình chưa đạt, hãy tạo ảnh trước khi dựng video"
         now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         seg = shot.get("segmentOrder")
         episode_id = shot.get("episodeId")

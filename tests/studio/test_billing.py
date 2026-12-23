@@ -20,9 +20,9 @@ from payment_provider import (MockPaymentProvider, apply_payment_event,  # noqa:
 def test_plans_from_yaml_and_locale_keys():
     import json
     plans = {p.id: p for p in bp.list_plans()}
-    assert set(plans) == {"free", "pro", "team"}
+    assert set(plans) == {"free", "payg", "pro", "team"}
     assert plans["free"].price_monthly == 0 and plans["team"].seats > 1
-    for l in ("en", "zh"):
+    for l in ("en", "vi"):
         d = json.loads((ROOT / "studio/config/locales" / f"{l}.json").read_text())
         for p in plans.values():
             assert p.name_key in d and p.desc_key in d
@@ -72,7 +72,7 @@ def test_mock_checkout_flow_and_webhook_replay():
     prov = get_provider()
     assert isinstance(prov, MockPaymentProvider)
     s = start_checkout(prov, "t1", "subscription", "pro")
-    assert s.credits == 1000 and s.amount == 19
+    assert s.credits == 1000 and s.amount == 199000
     ev = prov.complete(s.id)
     assert apply_payment_event(lg, ev) is True
     assert apply_payment_event(lg, ev) is False  # replay

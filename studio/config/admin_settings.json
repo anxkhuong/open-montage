@@ -1,0 +1,202 @@
+{
+  "overrideTtlSec": 10,
+  "planFeatures": [
+    "basic_models",
+    "premium_models",
+    "priority_queue",
+    "shared_workspace",
+    "api_access",
+    "watermark_free"
+  ],
+  "locales": [
+    "vi",
+    "en"
+  ],
+  "groups": [
+    {
+      "id": "wallet",
+      "labelKey": "adm_set_g_wallet",
+      "settings": [
+        {
+          "key": "wallet.enabled",
+          "type": "bool",
+          "labelKey": "adm_set_wallet",
+          "helpKey": "adm_set_wallet_help"
+        },
+        {
+          "key": "wallet.overage",
+          "type": "bool",
+          "labelKey": "adm_set_overage",
+          "helpKey": "adm_set_overage_help"
+        },
+        {
+          "key": "wallet.priceTokens1k",
+          "type": "int",
+          "labelKey": "adm_set_price_tokens",
+          "helpKey": "adm_set_price_tokens_help",
+          "min": 0,
+          "max": 100000000
+        },
+        {
+          "key": "wallet.priceImage",
+          "type": "int",
+          "labelKey": "adm_set_price_image",
+          "helpKey": "adm_set_price_image_help",
+          "min": 0,
+          "max": 100000000
+        },
+        {
+          "key": "wallet.priceVideoSecond",
+          "type": "int",
+          "labelKey": "adm_set_price_video",
+          "helpKey": "adm_set_price_video_help",
+          "min": 0,
+          "max": 100000000
+        },
+        {
+          "key": "wallet.minTopup",
+          "type": "int",
+          "labelKey": "adm_set_min_topup",
+          "helpKey": "adm_set_min_topup_help",
+          "min": 1,
+          "max": 1000000000
+        },
+        {
+          "key": "wallet.topupAmounts",
+          "type": "string",
+          "labelKey": "adm_set_topup_amounts",
+          "helpKey": "adm_set_topup_amounts_help",
+          "pattern": "^[0-9]+(,[0-9]+)*$"
+        },
+        {
+          "key": "wallet.bankInfo",
+          "type": "string",
+          "labelKey": "adm_set_bank_info",
+          "helpKey": "adm_set_bank_info_help"
+        }
+      ]
+    },
+    {
+      "id": "billing",
+      "labelKey": "adm_set_g_billing",
+      "settings": [
+        {
+          "key": "billing.currency",
+          "type": "string",
+          "pattern": "^[A-Z]{3}$",
+          "labelKey": "adm_set_currency",
+          "helpKey": "adm_set_currency_help"
+        },
+        {
+          "key": "billing.defaultPlan",
+          "type": "plan",
+          "labelKey": "adm_set_default_plan",
+          "helpKey": "adm_set_default_plan_help"
+        }
+      ]
+    },
+    {
+      "id": "limits",
+      "labelKey": "adm_set_g_limits",
+      "settings": [
+        {
+          "key": "metering.enabled",
+          "type": "bool",
+          "env": "STUDIO_METERING_ENABLED",
+          "labelKey": "adm_set_metering",
+          "helpKey": "adm_set_metering_help"
+        },
+        {
+          "key": "metering.default_plan",
+          "type": "plan",
+          "labelKey": "adm_set_metering_plan",
+          "helpKey": "adm_set_metering_plan_help"
+        },
+        {
+          "key": "metering.video_seconds_per_shot",
+          "type": "int",
+          "min": 1,
+          "max": 120,
+          "labelKey": "adm_set_shot_seconds",
+          "helpKey": "adm_set_shot_seconds_help"
+        }
+      ]
+    },
+    {
+      "id": "activity",
+      "labelKey": "adm_set_g_activity",
+      "settings": [
+        {
+          "key": "activity.enabled",
+          "type": "bool",
+          "labelKey": "adm_set_act_enabled",
+          "helpKey": "adm_set_act_enabled_help"
+        },
+        {
+          "key": "activity.capturePrompts",
+          "type": "bool",
+          "labelKey": "adm_set_act_prompts",
+          "helpKey": "adm_set_act_prompts_help"
+        },
+        {
+          "key": "activity.captureAllWrites",
+          "type": "bool",
+          "labelKey": "adm_set_act_writes",
+          "helpKey": "adm_set_act_writes_help"
+        },
+        {
+          "key": "activity.logMediaCreated",
+          "type": "bool",
+          "labelKey": "adm_set_act_media",
+          "helpKey": "adm_set_act_media_help"
+        },
+        {
+          "key": "activity.retentionDays",
+          "type": "int",
+          "min": 1,
+          "max": 3650,
+          "labelKey": "adm_set_act_retention",
+          "helpKey": "adm_set_act_retention_help"
+        },
+        {
+          "key": "activity.maxTextChars",
+          "type": "int",
+          "min": 200,
+          "max": 20000,
+          "labelKey": "adm_set_act_chars",
+          "helpKey": "adm_set_act_chars_help"
+        }
+      ]
+    },
+    {
+      "id": "quality",
+      "labelKey": "adm_set_g_quality",
+      "settings": [
+        {
+          "key": "defaults.qaMinScore",
+          "type": "float",
+          "min": 0,
+          "max": 1,
+          "labelKey": "adm_set_qa_score",
+          "helpKey": "adm_set_qa_score_help"
+        },
+        {
+          "key": "defaults.entityQaMaxAttempts",
+          "type": "int",
+          "min": 1,
+          "max": 10,
+          "labelKey": "adm_set_qa_entity",
+          "helpKey": "adm_set_qa_entity_help"
+        },
+        {
+          "key": "defaults.videoQaMaxAttempts",
+          "type": "int",
+          "min": 1,
+          "max": 10,
+          "labelKey": "adm_set_qa_video",
+          "helpKey": "adm_set_qa_video_help"
+        }
+      ]
+    }
+  ]
+}

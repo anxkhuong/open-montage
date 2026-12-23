@@ -19,7 +19,7 @@ from auth_context import current_user_id, get_current_user
 from security_config import security_config
 
 LOCALES_DIR = Path(__file__).resolve().parents[1] / "config" / "locales"
-LOCALES = ("zh", "en", "vi")
+LOCALES = ("vi", "en")
 DOCS = ("terms", "privacy")
 
 

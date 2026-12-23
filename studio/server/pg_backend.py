@@ -86,6 +86,16 @@ CREATE INDEX IF NOT EXISTS idx_studio_inspire_updated
 """
 
 
+def media_disk_only() -> bool:
+    """STUDIO_MEDIA_STORAGE=disk: media files live only on disk (PROJECTS_ROOT).
+
+    Postgres then keeps project state and metadata, never the file bytes (no BYTEA
+    copy).  Default (unset) keeps the previous behaviour: MinIO when configured,
+    else a BYTEA copy in Postgres so ephemeral containers survive restarts.
+    """
+    return (os.environ.get("STUDIO_MEDIA_STORAGE") or "").strip().lower() in {"disk", "local", "filesystem"}
+
+
 def media_max_bytes() -> int:
     raw = (os.environ.get("STUDIO_MEDIA_MAX_BYTES") or "").strip()
     if raw.isdigit():
@@ -325,7 +335,7 @@ def upsert_media(
     data: bytes,
     content_type: str | None = None,
 ) -> None:
-    if not enabled() or not project_id or not rel_path:
+    if not enabled() or not project_id or not rel_path or media_disk_only():
         return
     if ".." in rel_path.replace("\\", "/").split("/"):
         raise ValueError("invalid media path")
@@ -374,7 +384,7 @@ def upsert_media(
 
 
 def load_media(project_id: str, rel_path: str) -> tuple[bytes, str] | None:
-    if not enabled() or not project_id or not rel_path:
+    if not enabled() or not project_id or not rel_path or media_disk_only():
         return None
     rel_norm = rel_path.replace("\\", "/")
     with connection() as conn:
@@ -422,7 +432,7 @@ def load_media(project_id: str, rel_path: str) -> tuple[bytes, str] | None:
 
 
 def media_exists(project_id: str, rel_path: str) -> bool:
-    if not enabled() or not project_id or not rel_path:
+    if not enabled() or not project_id or not rel_path or media_disk_only():
         return False
     with connection() as conn:
         with conn.cursor() as cur:
@@ -437,7 +447,7 @@ def media_exists(project_id: str, rel_path: str) -> bool:
 
 
 def list_media_paths(project_id: str) -> list[str]:
-    if not enabled() or not project_id:
+    if not enabled() or not project_id or media_disk_only():
         return []
     with connection() as conn:
         with conn.cursor() as cur:
@@ -466,7 +476,7 @@ def hydrate_media_to_disk(projects_root, project_id: str | None = None) -> int:
     from pathlib import Path
 
     root = Path(projects_root)
-    if not enabled():
+    if not enabled() or media_disk_only():
         return 0
     restored = 0
     with connection() as conn:
@@ -504,7 +514,7 @@ def migrate_disk_media_to_pg(projects_root, project_id: str | None = None) -> in
     from pathlib import Path
 
     root = Path(projects_root)
-    if not enabled() or not root.is_dir():
+    if not enabled() or media_disk_only() or not root.is_dir():
         return 0
     uploaded = 0
     projects = [root / project_id] if project_id else sorted(root.iterdir())
@@ -1019,11 +1029,11 @@ def upsert_inspire(
     from psycopg2 import Binary
 
     object_key = ""
-    store_blob = data
+    store_blob = None if media_disk_only() else data  # disk-only: row = metadata, file stays on disk
     try:
         import object_store as _oss
 
-        if _oss.enabled():
+        if _oss.enabled() and not media_disk_only():
             object_key = _oss.inspire_key(item_id)
             _oss.put_inspire(item_id, data, content_type or "image/jpeg")
             store_blob = None

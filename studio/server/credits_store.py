@@ -133,7 +133,7 @@ def _save(data: dict[str, Any], projects_root: Path | None = None) -> dict[str, 
                 # Fall through to disk so award isn't lost
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-                raise RuntimeError(f"保存积分到 Postgres 失败: {exc}") from exc
+                raise RuntimeError(f"Lưu điểm vào Postgres thất bại: {exc}") from exc
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     return data

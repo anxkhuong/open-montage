@@ -78,7 +78,7 @@ def extract_json(text: str) -> Any:
                 return {"shots": data}
             return data
     detail = f"：{last_err}" if last_err else ""
-    raise LlmError(f"模型未返回有效 JSON{detail}")
+    raise LlmError(f"Mô hình không trả về JSON hợp lệ{detail}")
 
 
 def _secret(name: str, default: str = "") -> str:
@@ -91,7 +91,29 @@ def _secret(name: str, default: str = "") -> str:
         return (os.environ.get(name) or default or "").strip()
 
 
+def _user_metas() -> list[dict[str, Any]]:
+    """Caller's own custom models (per user / workspace scope)."""
+    from settings_store import byok_enabled
+
+    if not byok_enabled():
+        return []
+    try:
+        from custom_models import provider_metas
+
+        return provider_metas()
+    except Exception:
+        return []
+
+
+def _meta_by_id(pid: str) -> dict[str, Any] | None:
+    if pid.startswith("user:"):
+        return next((m for m in _user_metas() if m["id"] == pid), None)
+    return provider_by_id(pid)
+
+
 def provider_configured(meta: dict[str, Any]) -> bool:
+    if meta.get("inline"):
+        return bool(meta["inline"].get("key") and meta["inline"].get("base"))
     if meta.get("keyOptional"):
         return True
     return bool(_secret(str(meta.get("keyEnv") or "")))
@@ -156,37 +178,40 @@ def _provider_order() -> tuple[str, ...]:
 def resolve_provider() -> dict[str, Any]:
     preferred = _llm_provider_pref()
     if preferred and preferred not in {"auto", "free"}:
-        meta = provider_by_id(preferred)
+        meta = _meta_by_id(preferred)
         if meta and provider_configured(meta):
             # Explicit user/platform pick always wins (BYOK / paid pin).
             return meta
         if meta and not provider_configured(meta):
-            raise LlmError(f"已选择 {meta['label']}，但未配置 API Key")
-    # Free pool / unset: walk free hosts first, then paid fallbacks
+            raise LlmError(f"Đã chọn {meta['label']} nhưng chưa cấu hình API Key")
+    # Free pool / unset: the user's own models first, then free hosts, then paid fallbacks
+    for meta in _user_metas():
+        if provider_configured(meta):
+            return meta
     for pid in _provider_order():
         meta = provider_by_id(pid)
         if meta and provider_configured(meta):
             return meta
-    raise LlmError("未配置任何文本大模型 API Key")
+    raise LlmError("Chưa cấu hình khóa mô hình văn bản")
 
 
 def provider_candidates() -> list[dict[str, Any]]:
     """Providers to try for chat. Free-pool: full cascade; pinned: single provider."""
     preferred = _llm_provider_pref()
     if preferred and preferred not in {"auto", "free"}:
-        meta = provider_by_id(preferred)
+        meta = _meta_by_id(preferred)
         if meta and provider_configured(meta):
             return [meta]
         if meta and not provider_configured(meta):
-            raise LlmError(f"已选择 {meta['label']}，但未配置 API Key")
-        raise LlmError(f"未知 LLM 供应商: {preferred}")
-    out: list[dict[str, Any]] = []
+            raise LlmError(f"Đã chọn {meta['label']} nhưng chưa cấu hình API Key")
+        raise LlmError(f"Nhà cung cấp LLM không xác định: {preferred}")
+    out: list[dict[str, Any]] = [m for m in _user_metas() if provider_configured(m)]
     for pid in _provider_order():
         meta = provider_by_id(pid)
         if meta and provider_configured(meta):
             out.append(meta)
     if not out:
-        raise LlmError("未配置任何文本大模型 API Key")
+        raise LlmError("Chưa cấu hình khóa mô hình văn bản")
     return out
 
 
@@ -214,11 +239,11 @@ def _http_json(method: str, url: str, headers: dict[str, str], body: dict[str, A
             return json.loads(resp.read().decode("utf-8") or "{}")
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", errors="replace")[:800]
-        raise LlmError(f"LLM API 错误 ({exc.code}): {detail}") from exc
+        raise LlmError(f"Lỗi API mô hình ({exc.code}): {detail}") from exc
     except urllib.error.URLError as exc:
-        raise LlmError(f"LLM 网络错误: {exc.reason}") from exc
+        raise LlmError(f"Lỗi mạng khi gọi mô hình: {exc.reason}") from exc
     except TimeoutError as exc:
-        raise LlmError("LLM 请求超时") from exc
+        raise LlmError("Mô hình phản hồi quá thời gian") from exc
 
 
 def _chat_openai_compat(
@@ -284,7 +309,7 @@ def _chat_openai_compat(
                 content = stripped[brace:]
                 break
     if not str(content).strip():
-        raise LlmError("模型返回空 content")
+        raise LlmError("Mô hình trả về nội dung rỗng")
     return str(content)
 
 
@@ -321,7 +346,7 @@ def _chat_anthropic(
     parts = raw.get("content") or []
     text = "".join(str(p.get("text") or "") for p in parts if isinstance(p, dict))
     if not text.strip():
-        raise LlmError("Claude 返回空 content")
+        raise LlmError("Claude trả về nội dung rỗng")
     return text
 
 
@@ -357,7 +382,7 @@ def _chat_gemini(
     parts = (((cands[0] if cands else {}).get("content") or {}).get("parts")) or []
     text = "".join(str(p.get("text") or "") for p in parts if isinstance(p, dict))
     if not text.strip():
-        raise LlmError("Gemini 返回空 content")
+        raise LlmError("Gemini trả về nội dung rỗng")
     return text
 
 
@@ -369,17 +394,50 @@ def _approx_tokens(text: str) -> int:
 def _prepare_provider_endpoint(meta: dict[str, Any]) -> tuple[str, str, str, str]:
     """Return provider_id, key, base, model for a catalog entry."""
     provider_id = str(meta.get("id") or "unknown")
+    if meta.get("inline"):
+        inl = meta["inline"]
+        from custom_models import validate_base_url
+
+        validate_base_url(inl["base"])  # re-check at call time (SSRF guard)
+        return provider_id, inl["key"], inl["base"], inl["model"]
     key = _secret(str(meta.get("keyEnv") or ""))
     base = _secret(str(meta.get("baseEnv") or ""), str(meta.get("defaultBase") or ""))
     model = _secret(str(meta.get("modelEnv") or ""), str(meta.get("defaultModel") or ""))
     if provider_id == "cloudflare" and not base:
         account = _secret("CF_ACCOUNT_ID")
         if not account:
-            raise LlmError("Cloudflare Workers AI 需要 CF_ACCOUNT_ID，或填写 CLOUDFLARE_AI_BASE_URL")
+            raise LlmError("Cloudflare Workers AI cần CF_ACCOUNT_ID hoặc CLOUDFLARE_AI_BASE_URL")
         base = f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1"
     if provider_id == "nvidia" and not base:
         base = "https://integrate.api.nvidia.com/v1"
     return provider_id, key, base, model
+
+
+def _record_prompt(provider: str, model: str, system: str, user: str, output: str, ok: bool, secs: float) -> None:
+    """Admin activity log: what was sent to which model (bounded + redacted in activity.record)."""
+    try:
+        import activity
+
+        d: dict[str, Any] = {"provider": provider, "model": model, "ms": int(secs * 1000),
+                             "chars_in": len(system) + len(user), "chars_out": len(output)}
+        if activity.cfg("capturePrompts", True):
+            d.update({"system": system, "prompt": user, "output" if ok else "error": output})
+        activity.record("llm.call", category="prompt", ok=ok, detail=d)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def output_language_rule() -> str:
+    """Every generated title/script/line is written in the product language, whatever language the
+    internal prompt template uses."""
+    from ui_messages import get_request_locale
+
+    name = {"vi": "Vietnamese (tiếng Việt, full diacritics)", "en": "English"}[get_request_locale()]
+    return (
+        f"OUTPUT LANGUAGE (overrides any other language instruction): write every human-readable string value "
+        f"(titles, synopsis, dialogue, narration, names, descriptions) in {name}. Never output Chinese. Write shot marks as 【Cảnh N】. "
+        f"Keep JSON keys and enum values exactly as specified. Image/video generation prompts may be in English."
+    )
 
 
 def chat_json(
@@ -396,6 +454,7 @@ def chat_json(
 
     assert_github_star_or_raise()
 
+    system = f"{system}\n\n{output_language_rule()}"
     candidates = provider_candidates()
     # Free-pool: short per-provider timeout so a cold NVIDIA does not block the product.
     pool = llm_free_pool_active()
@@ -429,9 +488,11 @@ def chat_json(
                     timeout=per_timeout,
                 )
                 if transport.returns_parsed:
+                    _record_prompt(provider_id, model, sys_prompt, user_prompt, json.dumps(payload, ensure_ascii=False)[:4000], True, time.time() - t0)
                     return payload
                 text = payload
                 data = extract_json(text)
+                _record_prompt(provider_id, model, sys_prompt, user_prompt, text, True, time.time() - t0)
                 try:
                     from usage_store import record_usage
 
@@ -455,6 +516,7 @@ def chat_json(
         if not pool:
             break
 
+    _record_prompt(tried[-1] if tried else "unknown", "", system, user, str(last_err or ""), False, time.time() - t0)
     try:
         from usage_store import record_usage
 
@@ -470,7 +532,7 @@ def chat_json(
         )
     except Exception:
         pass
-    detail = str(last_err) if last_err else "LLM 调用失败"
+    detail = str(last_err) if last_err else "Gọi mô hình văn bản thất bại"
     if pool and len(tried) > 1:
-        detail = f"{detail}（已尝试: {', '.join(tried)}）"
+        detail = f"{detail} (đã thử: {', '.join(tried)})"
     raise LlmError(detail)

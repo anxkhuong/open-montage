@@ -183,7 +183,7 @@ def video_backend() -> str:
 def require_video_backend(backend_id: str) -> VideoBackend:
     backend = VIDEO_BACKENDS.get(backend_id)
     if backend is None:
-        raise RuntimeError(f"未注册的出片后端: {backend_id}")
+        raise RuntimeError(f"Máy tạo video chưa được đăng ký: {backend_id}")
     return backend
 
 
@@ -210,7 +210,7 @@ def generate_video_file(
     assert_github_star_or_raise()
     backend = VIDEO_BACKENDS.get("comfyui")
     if backend is None or not hasattr(backend, "render_file"):
-        raise RuntimeError("ComfyUI 视频后端未注册")
+        raise RuntimeError("Máy tạo video ComfyUI chưa được đăng ký")
     return backend.render_file(
         prompt=prompt,
         ratio=ratio,
@@ -244,7 +244,7 @@ def run_registered_video_job(backend_id: str, **kwargs: Any) -> None:
 
 def _fail_unknown(store: Any, project_id: str | None, shot_id: str | None, backend_id: str) -> None:
     if store is None or not project_id or not shot_id:
-        raise RuntimeError(f"未注册的出片后端: {backend_id or 'none'}")
+        raise RuntimeError(f"Máy tạo video chưa được đăng ký: {backend_id or 'none'}")
     from drama_service import _now, _propagate_segment_video
 
     st = store.load(project_id)
@@ -252,7 +252,7 @@ def _fail_unknown(store: Any, project_id: str | None, shot_id: str | None, backe
     if not sh:
         return
     sh["status"] = "failed"
-    sh["error"] = f"未注册的出片后端: {backend_id or 'none'}"
+    sh["error"] = f"Máy tạo video chưa được đăng ký: {backend_id or 'none'}"
     sh["updatedAt"] = _now()
     _propagate_segment_video(st, sh)
     store.save(st)

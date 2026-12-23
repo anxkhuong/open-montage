@@ -10,14 +10,14 @@ from typing import Any
 from store import ProjectStore, _now, new_id
 
 _STEP_DEFS = [
-    ("brief", "优化创作需求"),
-    ("script", "生成剧本"),
-    ("confirm", "定稿首集"),
-    ("entities", "生成角色/场景图"),
-    ("storyboard", "拆分镜"),
-    ("videos", "生成分镜视频"),
-    ("audio", "合成配音"),
-    ("export", "剪辑导出成片"),
+    ("brief", "Tối ưu yêu cầu sáng tạo"),
+    ("script", "Viết kịch bản"),
+    ("confirm", "Chốt tập đầu"),
+    ("entities", "Tạo ảnh nhân vật/bối cảnh"),
+    ("storyboard", "Tách phân cảnh"),
+    ("videos", "Tạo video phân cảnh"),
+    ("audio", "Lồng tiếng"),
+    ("export", "Dựng và xuất phim"),
 ]
 
 # project_id → live worker thread (process-local; lost on container restart)
@@ -343,7 +343,7 @@ def _failure_can_resume(job: dict[str, Any]) -> bool:
     if str(job.get("status") or "") == "paused":
         return False
     err = str(job.get("error") or "")
-    if not any(s in err for s in ("素材质检未达标", "分镜视频全部失败", "导出失败")):
+    if not any(s in err for s in ("Tư liệu không đạt kiểm tra", "Tất cả video phân cảnh đều lỗi", "Xuất phim thất bại")):
         return False
     return int(job.get("autoResumeCount") or 0) < _AUTO_RESUME_MAX
 
@@ -422,10 +422,10 @@ def ensure_auto_produce_worker(store: ProjectStore, project_id: str) -> dict[str
     job_id = str(job.get("id") or "")
     if not _claim_auto_lock(project_id, job_id):
         return job
-    reason = "版本更新后断点续跑" if boot_resume else f"约 {int(age)}s 无进度"
+    reason = "Chạy tiếp sau khi cập nhật phiên bản" if boot_resume else f"khoảng {int(age)} giây không có tiến triển"
     ck = job.get("checkpoint") if isinstance(job.get("checkpoint"), dict) else {}
-    step_label = (ck or {}).get("step") or job.get("step") or "当前步骤"
-    _log(job, f"检测到任务中断（{reason}），正在从「{step_label}」续跑…")
+    step_label = (ck or {}).get("step") or job.get("step") or "bước hiện tại"
+    _log(job, f"Phát hiện tác vụ bị gián đoạn ({reason}), đang chạy tiếp từ “{step_label}”…")
     stamp_job_checkpoint(job)
     _save_job(store, project_id, job)
     _spawn_worker(store, project_id, job_id)
@@ -436,7 +436,7 @@ def cancel_auto_produce(
     store: ProjectStore,
     project_id: str,
     *,
-    reason: str = "已暂停：先修好剧本/分镜/定妆再出片",
+    reason: str = "Đã tạm dừng: hãy sửa kịch bản/phân cảnh/tạo hình trước khi dựng",
 ) -> dict[str, Any]:
     """Stop idle resume loops so entity fixes can run without the video worker thrashing."""
     job = get_job(store, project_id)
@@ -509,7 +509,7 @@ def _privacy_error(err: str | None) -> bool:
             "sensitive",
             "inputimagesensitive",
             "copyright",
-            "版权",
+            "版权", "bản quyền", "copyright",
             "真人",
             "实人",
         )
@@ -544,7 +544,7 @@ def _wait_shots(
         gen_n = sum(1 for s in shots if s.get("status") == "generating")
         fail_n = sum(1 for s in shots if s.get("status") == "failed")
         if job is not None and time.time() - last_beat >= 20:
-            _set_step(job, "videos", "running", f"成功 {ok_n} · 生成中 {gen_n} · 失败 {fail_n}")
+            _set_step(job, "videos", "running", f"Thành công {ok_n} · Đang tạo {gen_n} · Lỗi {fail_n}")
             _save_job(store, project_id, job)
             last_beat = time.time()
         if shots and all(s.get("status") in {"success", "failed"} for s in shots):
@@ -560,7 +560,7 @@ def start_auto_produce(store: ProjectStore, project_id: str, options: dict[str, 
         raise FileNotFoundError("project not found")
     existing = (state.get("project") or {}).get("autoProduce") or {}
     if existing.get("status") == "running":
-        raise RuntimeError("全流程任务已在运行中")
+        raise RuntimeError("Quy trình tự động đang chạy")
 
     opts = {
         # Full short-drama series: up to 10 episodes (not a single sample clip).
@@ -593,19 +593,19 @@ def start_auto_produce(store: ProjectStore, project_id: str, options: dict[str, 
         for step in job.get("steps") or []:
             if step.get("status") in {"failed", "pending"} and step.get("id") == (existing.get("step") or step.get("id")):
                 step["status"] = "pending"
-                if "暂停" in str(step.get("detail") or "") or "先修" in str(step.get("detail") or ""):
+                if "tạm dừng" in str(step.get("detail") or "") or "hãy sửa" in str(step.get("detail") or ""):
                     step["detail"] = ""
             if step.get("status") == "failed":
                 step["status"] = "pending"
                 step["detail"] = ""
-        _log(job, "从暂停/失败步骤续跑全流程…")
+        _log(job, "Đang chạy tiếp quy trình từ bước tạm dừng/lỗi…")
         _save_job(store, project_id, job)
         _spawn_worker(store, project_id, str(job.get("id") or ""))
         return job
 
     job = _empty_job(opts)
     job["status"] = "running"
-    _log(job, "已排队，开始全流程短剧制作")
+    _log(job, "Đã xếp hàng, bắt đầu sản xuất phim ngắn trọn quy trình")
     _save_job(store, project_id, job)
     _spawn_worker(store, project_id, job["id"])
     return job
@@ -640,7 +640,7 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
     try:
         brief = str((state.get("project") or {}).get("brief") or "").strip()
         if not brief:
-            raise RuntimeError("请先填写一句话想法或粘贴剧本")
+            raise RuntimeError("Hãy nhập một câu ý tưởng hoặc dán kịch bản trước")
 
         # Resolve target episodes early so resumed jobs can skip completed head steps.
         state = store.load(project_id) or state
@@ -656,7 +656,7 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
             should_optimize = bool(opts.get("optimizeBrief")) and len(brief) < 800
             if should_optimize:
                 _set_step(job, "brief", "running")
-                _log(job, "正在优化创作需求…")
+                _log(job, "Đang tối ưu yêu cầu sáng tạo…")
                 _save_job(store, project_id, job)
                 try:
                     proj = state.get("project") or {}
@@ -676,30 +676,30 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
                         state.setdefault("project", {})["brief"] = new_brief
                         store.save(state)
                         brief = new_brief
-                        _log(job, "创作需求已扩写")
+                        _log(job, "Đã mở rộng yêu cầu sáng tạo")
                     else:
-                        _log(job, "创作需求已足够完整，跳过扩写")
-                    _set_step(job, "brief", "done", "已优化")
+                        _log(job, "Yêu cầu đã đủ chi tiết, không cần mở rộng")
+                    _set_step(job, "brief", "done", "Đã tối ưu")
                 except Exception as exc:
-                    _log(job, f"需求优化失败，继续用原文：{exc}", ok=False)
+                    _log(job, f"Tối ưu yêu cầu thất bại, dùng nguyên văn: {exc}", ok=False)
                     _set_step(job, "brief", "skipped", str(exc)[:120])
             else:
-                _set_step(job, "brief", "skipped", "已有较长文本或关闭优化")
-                _log(job, "跳过需求优化，直接生成剧本")
+                _set_step(job, "brief", "skipped", "Nội dung đã đủ dài hoặc đã tắt tối ưu")
+                _log(job, "Bỏ qua tối ưu, viết kịch bản luôn")
             _save_job(store, project_id, job)
 
         # 2) script — generate full series (1–10 episodes) in ≤3-ep batches
         want_eps = max(1, min(10, int(opts.get("episodeCount") or 1)))
         if not _step_finished(job, "script"):
             _set_step(job, "script", "running")
-            _log(job, f"正在生成 {want_eps} 集完整短剧剧本（每批最多 3 集）…")
+            _log(job, f"Đang viết trọn kịch bản {want_eps} tập (mỗi đợt tối đa 3 tập)…")
             _save_job(store, project_id, job)
             # Prefer incremental batches with live logs (resume-safe if some eps already exist).
             state = store.load(project_id) or {}
             have = len([e for e in (state.get("episodes") or []) if not e.get("deletedAt")])
             if have <= 0:
                 first = min(3, want_eps)
-                _log(job, f"剧本批次：生成第 1–{first} 集…")
+                _log(job, f"Đợt kịch bản: viết tập 1–{first}…")
                 _save_job(store, project_id, job)
                 generate_script(store, project_id, first, planned=want_eps)
             state = store.load(project_id) or {}
@@ -708,7 +708,7 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
                 # After first batch, continue 1 ep at a time — large JSON batches truncate/break often.
                 chunk = 1 if have >= 3 else min(3, want_eps - have)
                 chunk = min(chunk, want_eps - have)
-                _log(job, f"剧本批次：续写第 {have + 1}–{have + chunk} 集…")
+                _log(job, f"Đợt kịch bản: viết tiếp tập {have + 1}–{have + chunk}…")
                 _set_step(job, "script", "running", f"{have}/{want_eps}")
                 _save_job(store, project_id, job)
                 from drama_service import continue_script as _continue_script
@@ -721,8 +721,7 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
                             project_id,
                             chunk,
                             instruction=(
-                                f"续写第 {have + 1}–{have + chunk} 集，承接已有剧情，共计划 {want_eps} 集。"
-                                "只输出精简合法 JSON（episodes/entities），每集 content 控制在 800 字内。"
+                                f"Viết tiếp tập {have + 1}–{have + chunk}, nối mạch truyện đã có, tổng dự kiến {want_eps} tập. Chỉ xuất JSON hợp lệ, gọn (episodes/entities), mỗi tập content không quá 800 từ."
                             ),
                             as_finale=have + chunk >= want_eps,
                         )
@@ -730,7 +729,7 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
                         break
                     except Exception as exc:  # noqa: BLE001
                         last_exc = exc
-                        _log(job, f"剧本续写失败（尝试 {attempt}/3）：{exc}", ok=False)
+                        _log(job, f"Viết tiếp kịch bản thất bại (lần {attempt}/3): {exc}", ok=False)
                         _save_job(store, project_id, job)
                         time.sleep(2 * attempt)
                 if last_exc is not None:
@@ -738,29 +737,29 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
                 state = store.load(project_id) or {}
                 now = len([e for e in (state.get("episodes") or []) if not e.get("deletedAt")])
                 if now <= have:
-                    raise RuntimeError(f"剧本续写未增加集数（仍为 {have}/{want_eps}）")
+                    raise RuntimeError(f"Viết tiếp kịch bản không tăng số tập (vẫn {have}/{want_eps})")
                 have = now
-                _log(job, f"剧本进度：已完成 {have}/{want_eps} 集")
+                _log(job, f"Tiến độ kịch bản: xong {have}/{want_eps} tập")
             state = store.load(project_id) or {}
             target_eps = _target_episodes(state, opts, job)
             if not target_eps:
-                raise RuntimeError("剧本生成后没有集数")
+                raise RuntimeError("Kịch bản tạo ra không có tập nào")
             job["episodeIds"] = [str(e.get("id")) for e in target_eps if e.get("id")]
             episode = target_eps[0]
             episode_id = str(episode["id"])
             job["episodeId"] = episode_id
             titles = "、".join(
-                f"第{e.get('episodeNumber')}集《{e.get('title') or ''}》" for e in target_eps[:3]
+                f"Tập {e.get('episodeNumber')} “{e.get('title') or ''}”" for e in target_eps[:3]
             )
-            more = f" 等{len(target_eps)}集" if len(target_eps) > 3 else f" 共{len(target_eps)}集"
+            more = f" và các tập khác ({len(target_eps)} tập)" if len(target_eps) > 3 else f" tổng {len(target_eps)} tập"
             _set_step(job, "script", "done", f"{titles}{more}")
-            _log(job, f"剧本就绪：共 {len(target_eps)} 集")
+            _log(job, f"Kịch bản đã sẵn sàng: {len(target_eps)} tập")
             _save_job(store, project_id, job)
         else:
             state = store.load(project_id) or {}
             target_eps = _target_episodes(state, opts, job)
             if not target_eps:
-                raise RuntimeError("续跑失败：找不到剧本集")
+                raise RuntimeError("Không chạy tiếp được: không tìm thấy tập kịch bản")
             job["episodeIds"] = [str(e.get("id")) for e in target_eps if e.get("id")]
             episode = target_eps[0]
             episode_id = str(episode["id"])
@@ -774,15 +773,15 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
             ids = [str(e["id"]) for e in target_eps if e.get("id")]
             set_episode_status(store, project_id, ids, "confirmed")
             job["episodeIds"] = ids
-            _set_step(job, "confirm", "done", f"{len(ids)} 集")
-            _log(job, f"已定稿 {len(ids)} 集")
+            _set_step(job, "confirm", "done", f"{len(ids)} tập")
+            _log(job, f"Đã chốt {len(ids)} tập")
             _save_job(store, project_id, job)
 
         # 4) entity images — full cast / scenes / props with QA bar
         if not _step_finished(job, "entities"):
             if opts.get("generateEntities"):
                 _set_step(job, "entities", "running")
-                _log(job, "正在生成角色/场景/道具参考图（质检不达标将自动强化重试）…")
+                _log(job, "Đang tạo ảnh tham chiếu nhân vật/bối cảnh/đạo cụ (không đạt kiểm tra sẽ tự làm lại kỹ hơn)…")
                 _save_job(store, project_id, job)
                 state = store.load(project_id) or {}
                 entities = [e for e in (state.get("entities") or []) if not e.get("deletedAt")]
@@ -806,7 +805,7 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
                 total_n = len(targets)
                 _log(
                     job,
-                    f"素材出图共 {total_n} 张（角色 {len(chars)} + 场景 {len(scenes)} + 道具 {len(props)}）",
+                    f"Tổng {total_n} ảnh tư liệu (nhân vật {len(chars)} + bối cảnh {len(scenes)} + đạo cụ {len(props)})",
                 )
                 _set_step(job, "entities", "running", f"0/{total_n}")
                 _save_job(store, project_id, job)
@@ -848,13 +847,13 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
                 for idx, ent in enumerate(targets, start=1):
                     eid = str(ent.get("id") or "")
                     name = ent.get("name") or eid
-                    kind_label = {"character": "角色", "scene": "场景", "prop": "道具"}.get(
-                        ent.get("kind"), "素材"
+                    kind_label = {"character": "Nhân vật", "scene": "Bối cảnh", "prop": "Đạo cụ"}.get(
+                        ent.get("kind"), "Tư liệu"
                     )
                     live = _ent_live(eid)
                     if _ent_qa_ok(live):
-                        _log(job, f"素材图已达标，跳过 {idx}/{total_n}：{name}")
-                        _set_step(job, "entities", "running", f"{ok_n}/{total_n} · 已有「{name}」")
+                        _log(job, f"Ảnh đã đạt, bỏ qua {idx}/{total_n}: {name}")
+                        _set_step(job, "entities", "running", f"{ok_n}/{total_n} · đã có “{name}”")
                         _save_job(store, project_id, job)
                         continue
                     # Injury ladder already exhausted — do not burn more attempts on re-runs.
@@ -873,10 +872,10 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
                     ):
                         _log(
                             job,
-                            f"素材策略梯已用尽，跳过重试 {idx}/{total_n}：{name}",
+                            f"Đã thử hết cách, bỏ qua làm lại {idx}/{total_n}: {name}",
                             ok=False,
                         )
-                        _set_step(job, "entities", "running", f"{ok_n}/{total_n} · 「{name}」已用尽")
+                        _set_step(job, "entities", "running", f"{ok_n}/{total_n} · “{name}” đã hết lượt thử")
                         _save_job(store, project_id, job)
                         continue
                     t0 = time.time()
@@ -884,9 +883,9 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
                         job,
                         "entities",
                         "running",
-                        f"{idx - 1}/{total_n} · 正在生成{kind_label}「{name}」",
+                        f"{idx - 1}/{total_n} · đang tạo {kind_label} “{name}”",
                     )
-                    _log(job, f"开始出图 {idx}/{total_n}：{kind_label}「{name}」…")
+                    _log(job, f"Bắt đầu tạo ảnh {idx}/{total_n}: {kind_label} “{name}”…")
                     _save_job(store, project_id, job)
                     try:
                         version = generate_entity_image(
@@ -901,20 +900,20 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
                             ok_n += 1
                             _log(
                                 job,
-                                f"素材图达标 {idx}/{total_n}：{name}（{took}s, score={qa.get('score')}, attempts={qa.get('attempts')}）",
+                                f"Ảnh đạt {idx}/{total_n}: {name} ({took} giây, score={qa.get('score')}, attempts={qa.get('attempts')})",
                             )
                         else:
                             _log(
                                 job,
-                                f"素材图未达标 {idx}/{total_n}：{name}（{took}s, reason={qa.get('reason')}）",
+                                f"Ảnh chưa đạt {idx}/{total_n}: {name} ({took} giây, reason={qa.get('reason')})",
                                 ok=False,
                             )
                         _set_step(job, "entities", "running", f"{ok_n}/{total_n} · 「{name}」")
                         _save_job(store, project_id, job)
                     except Exception as exc:
                         took = int(time.time() - t0)
-                        _log(job, f"素材图失败 {idx}/{total_n}（{name}，{took}s）：{exc}", ok=False)
-                        _set_step(job, "entities", "running", f"{ok_n}/{total_n} · 「{name}」失败")
+                        _log(job, f"Tạo ảnh lỗi {idx}/{total_n} ({name}, {took} giây): {exc}", ok=False)
+                        _set_step(job, "entities", "running", f"{ok_n}/{total_n} · “{name}” lỗi")
                         _save_job(store, project_id, job)
 
                 ok_n = sum(1 for e in targets if _ent_qa_ok(_ent_live(str(e.get("id")))))
@@ -923,12 +922,11 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
                     if opts.get("requireEntityQa", True) and char_ok < 1:
                         _set_step(job, "entities", "failed", f"{ok_n}/{total_n}")
                         raise RuntimeError(
-                            f"素材质检未达标（{ok_n}/{total_n}，角色达标 {char_ok}/{len(chars)}）。"
-                            "已阻断出片；请检查 Comfy 出图/视觉 QA 后重试。"
+                            f"Tư liệu không đạt kiểm tra ({ok_n}/{total_n}, nhân vật đạt {char_ok}/{len(chars)}). Đã chặn bước dựng video; hãy kiểm tra máy tạo ảnh và thử lại."
                         )
                     _log(
                         job,
-                        f"素材出图部分达标（{ok_n}/{total_n}，角色 {char_ok}/{len(chars)}），继续分镜",
+                        f"Ảnh tư liệu đạt một phần ({ok_n}/{total_n}, nhân vật {char_ok}/{len(chars)}), tiếp tục phân cảnh",
                         ok=False,
                     )
                     _set_step(job, "entities", "done", f"{ok_n}/{total_n} partial")
@@ -936,7 +934,7 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
                     _set_step(job, "entities", "done", f"{ok_n}/{total_n}")
             else:
                 _set_step(job, "entities", "skipped")
-                _log(job, "跳过素材出图，后续视频将尽量纯文本生成")
+                _log(job, "Bỏ qua tạo ảnh tư liệu, video sau sẽ tạo chủ yếu từ mô tả chữ")
             _save_job(store, project_id, job)
 
         target_ids = {str(e.get("id")) for e in target_eps if e.get("id")}
@@ -945,7 +943,7 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
         # 5) storyboard — every target episode
         if not _step_finished(job, "storyboard"):
             _set_step(job, "storyboard", "running")
-            _log(job, f"正在为 {len(target_eps)} 集拆分镜…")
+            _log(job, f"Đang tách phân cảnh cho {len(target_eps)} tập…")
             _save_job(store, project_id, job)
             total_shots = 0
             # Density floor: skip only when an episode already has a dense board.
@@ -965,16 +963,16 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
                     total_shots += min(len(existing), max_shots)
                     _log(
                         job,
-                        f"第{ep.get('episodeNumber')}集已有密分镜（{len(existing)} 镜 / {existing_dur}s），跳过",
+                        f"Tập {ep.get('episodeNumber')} đã có phân cảnh chi tiết ({len(existing)} cảnh / {existing_dur} giây), bỏ qua",
                     )
                     continue
                 if existing:
                     _log(
                         job,
-                        f"第{ep.get('episodeNumber')}集原分镜过稀（{len(existing)} 镜 / {existing_dur}s），按 12–30 镜 / 3–6 分钟重拆…",
+                        f"Tập {ep.get('episodeNumber')} phân cảnh cũ quá thưa ({len(existing)} cảnh / {existing_dur} giây), tách lại theo 12–30 cảnh / 3–6 phút…",
                     )
-                _log(job, f"拆分镜：第{ep.get('episodeNumber')}集《{ep.get('title') or ''}》…")
-                _set_step(job, "storyboard", "running", f"第{ep.get('episodeNumber')}集")
+                _log(job, f"Tách phân cảnh: tập {ep.get('episodeNumber')} “{ep.get('title') or ''}”…")
+                _set_step(job, "storyboard", "running", f"Tập {ep.get('episodeNumber')}")
                 _save_job(store, project_id, job)
                 shots = generate_storyboard(store, project_id, eid)
                 if len(shots) > max_shots:
@@ -991,15 +989,15 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
                     state["shots"] = trimmed
                     store.save(state)
                     shots = shots[:max_shots]
-                    _log(job, f"第{ep.get('episodeNumber')}集仅保留前 {max_shots} 镜")
+                    _log(job, f"Tập {ep.get('episodeNumber')} chỉ giữ {max_shots} cảnh đầu")
                 shot_dur = sum(int(s.get("duration") or 0) for s in shots)
                 total_shots += len(shots)
                 _log(
                     job,
-                    f"第{ep.get('episodeNumber')}集分镜完成：{len(shots)} 镜 / 约 {shot_dur}s",
+                    f"Tập {ep.get('episodeNumber')} đã tách xong: {len(shots)} cảnh / khoảng {shot_dur} giây",
                 )
-            _set_step(job, "storyboard", "done", f"{len(target_eps)} 集 / {total_shots} 镜")
-            _log(job, f"全部分镜完成：{len(target_eps)} 集共 {total_shots} 镜")
+            _set_step(job, "storyboard", "done", f"{len(target_eps)} tập / {total_shots} cảnh")
+            _log(job, f"Đã tách xong phân cảnh: {len(target_eps)} tập, {total_shots} cảnh")
             _save_job(store, project_id, job)
 
         state = store.load(project_id) or {}
@@ -1082,8 +1080,7 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
             total_segs = len(segment_jobs) or len(shots)
             _log(
                 job,
-                f"开始生成视频：{len(target_eps)} 集 / {total_segs} 段"
-                f"（model={model}, {resolution}, QA={'on' if require_vqa else 'off'}）…",
+                f"Bắt đầu tạo video: {len(target_eps)} tập / {total_segs} đoạn (model={model}, {resolution}, QA={'on' if require_vqa else 'off'})…",
             )
             _save_job(store, project_id, job)
 
@@ -1101,7 +1098,7 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
                 # Clear deploy/crash zombies so we do not spin on「正在生成」forever.
                 zapped = reset_zombie_generating_shots(store, project_id)
                 if zapped:
-                    _log(job, f"已重置 {zapped} 个空转出片状态，继续提交")
+                    _log(job, f"Đã đặt lại {zapped} trạng thái dựng bị treo, tiếp tục gửi")
 
                 remaining = list(segment_jobs)
                 cycles = 0
@@ -1119,7 +1116,7 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
                     video_parallel = max(1, min(4, int(_raw_par)))
                 except Exception:
                     video_parallel = 3
-                _log(job, f"出片并行度={video_parallel}（质检仍开启）")
+                _log(job, f"Số video dựng song song={video_parallel} (vẫn bật kiểm tra chất lượng)")
 
                 def _produce_one_segment(job_seg: dict[str, Any]) -> tuple[str, dict[str, Any], str]:
                     """Returns (ok|defer|fail, job_seg, message)."""
@@ -1154,11 +1151,11 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
                                 wait_generate=False,
                             )
                         except Exception as exc:
-                            return ("defer", job_seg, f"第{epn}集段{so} 出图提交失败：{exc}")
+                            return ("defer", job_seg, f"Tập {epn} đoạn {so} gửi tạo ảnh thất bại: {exc}")
                         names = "、".join(
                             str(b.get("name") or b.get("entityId") or "") for b in blockers[:4]
                         )
-                        return ("defer", job_seg, f"第{epn}集段{so} 等待素材：{names}")
+                        return ("defer", job_seg, f"Tập {epn} đoạn {so} đang chờ tư liệu: {names}")
                     try:
                         if job_seg.get("shotOnly") and job_seg.get("leadId"):
                             lead_id = str(job_seg["leadId"])
@@ -1172,7 +1169,7 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
                                     skip_refs=text_only,
                                 )
                             except RuntimeError as exc:
-                                if "正在生成" not in str(exc):
+                                if "Đang tạo" not in str(exc):
                                     raise
                             finished = _wait_shots(
                                 store,
@@ -1183,11 +1180,11 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
                             )
                             lead = finished[0] if finished else {}
                             if lead.get("status") == "success":
-                                return ("ok", job_seg, f"片段达标：第{epn}集 · 片段 {so}")
+                                return ("ok", job_seg, f"Đoạn đạt: tập {epn} · đoạn {so}")
                             return (
                                 "fail",
                                 job_seg,
-                                f"片段失败 第{epn}集段{so}：{lead.get('error')}",
+                                f"Đoạn lỗi: tập {epn} đoạn {so}: {lead.get('error')}",
                             )
                         try:
                             ensure_segment_video_qa(
@@ -1201,7 +1198,7 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
                             )
                         except RuntimeError as exc:
                             msg = str(exc)
-                            if "正在生成" not in msg:
+                            if "Đang tạo" not in msg:
                                 raise
                             # Wait out the in-flight render instead of counting as fail.
                             lead_id = str(job_seg.get("leadId") or "")
@@ -1236,44 +1233,44 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
                                         resolution=resolution,
                                         skip_refs=text_only,
                                     )
-                                    return ("ok", job_seg, f"片段达标：第{epn}集 · 片段 {so}")
+                                    return ("ok", job_seg, f"Đoạn đạt: tập {epn} · đoạn {so}")
                                 return (
                                     "fail",
                                     job_seg,
-                                    f"片段未达标：第{epn}集段{so} — {lead.get('error') or msg}",
+                                    f"Đoạn chưa đạt: tập {epn} đoạn {so} — {lead.get('error') or msg}",
                                 )
                             raise
-                        return ("ok", job_seg, f"片段达标：第{epn}集 · 片段 {so}")
+                        return ("ok", job_seg, f"Đoạn đạt: tập {epn} · đoạn {so}")
                     except Exception as exc:
-                        return ("fail", job_seg, f"片段未达标：第{epn}集段{so} — {exc}")
+                        return ("fail", job_seg, f"Đoạn chưa đạt: tập {epn} đoạn {so} — {exc}")
 
                 while remaining:
                     if _job_cancelled(store, project_id, job_id):
-                        _log(job, "全流程已暂停，停止出片循环")
+                        _log(job, "Quy trình đã tạm dừng, ngừng vòng dựng video")
                         return
                     cycles += 1
                     if cycles > 1:
                         zapped = reset_zombie_generating_shots(store, project_id)
                         if zapped:
-                            _log(job, f"第 {cycles} 轮前重置 {zapped} 个空转状态")
+                            _log(job, f"Trước vòng {cycles} đã đặt lại {zapped} trạng thái bị treo")
                     deferred: list[dict[str, Any]] = []
                     batch = remaining
                     _set_step(
                         job,
                         "videos",
                         "running",
-                        f"出片 {ok_vids}/{total_segs} · 并行≤{video_parallel} · 第{cycles}轮",
+                        f"Dựng video {ok_vids}/{total_segs} · song song ≤{video_parallel} · vòng {cycles}",
                     )
                     _log(
                         job,
-                        f"出片+质检：第 {cycles} 轮，剩余 {len(batch)} 段（并行 {min(video_parallel, len(batch))}）…",
+                        f"Dựng + kiểm tra: vòng {cycles}, còn {len(batch)} đoạn (song song {min(video_parallel, len(batch))})…",
                     )
                     _save_job(store, project_id, job)
                     with ThreadPoolExecutor(max_workers=min(video_parallel, len(batch))) as pool:
                         futs = [pool.submit(_produce_one_segment, js) for js in batch]
                         for fut in as_completed(futs):
                             if _job_cancelled(store, project_id, job_id):
-                                _log(job, "全流程已暂停，停止出片循环")
+                                _log(job, "Quy trình đã tạm dừng, ngừng vòng dựng video")
                                 return
                             kind, job_seg, msg = fut.result()
                             if kind == "ok":
@@ -1292,14 +1289,14 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
                         break
                     # Cap empty spin: after many cycles with zero progress, stop.
                     if cycles >= 40 and ok_vids == 0:
-                        _log(job, f"出片空转已达 {cycles} 轮且无成功片段，停止循环", ok=False)
+                        _log(job, f"Đã chạy {cycles} vòng mà không có đoạn nào thành công, dừng lại", ok=False)
                         break
                     _log(
                         job,
-                        f"本轮还有 {len(deferred)}/{total_segs} 段未达标，继续出图或重试（第 {cycles} 轮）",
+                        f"Vòng này còn {len(deferred)}/{total_segs} đoạn chưa đạt, tiếp tục tạo hoặc thử lại (vòng {cycles})",
                         ok=False,
                     )
-                    _set_step(job, "videos", "running", f"循环 {ok_vids}/{total_segs} · 剩余 {len(deferred)}")
+                    _set_step(job, "videos", "running", f"Vòng lặp {ok_vids}/{total_segs} · còn {len(deferred)}")
                     _save_job(store, project_id, job)
                     remaining = deferred
                     time.sleep(12)
@@ -1323,7 +1320,7 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
                             skip_refs=text_only,
                         )
                     except Exception as exc:
-                        _log(job, f"提交镜头失败：{exc}", ok=False)
+                        _log(job, f"Gửi cảnh quay thất bại: {exc}", ok=False)
                     time.sleep(1.5)
                 finished = _wait_shots(store, project_id, shot_ids, timeout_s=wait_s, job=job)
                 ok_vids = sum(
@@ -1332,16 +1329,16 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
                 fail_vids = sum(1 for s in finished if s.get("status") == "failed")
                 total_segs = len(shot_ids)
 
-            _log(job, f"视频阶段结束：成功 {ok_vids}/{total_segs}，失败 {fail_vids}")
+            _log(job, f"Xong bước video: thành công {ok_vids}/{total_segs}, lỗi {fail_vids}")
             if ok_vids <= 0:
-                _set_step(job, "videos", "failed", f"成功 {ok_vids}/{total_segs}")
+                _set_step(job, "videos", "failed", f"Thành công {ok_vids}/{total_segs}")
                 raise RuntimeError(
-                    f"分镜视频全部失败（成功 {ok_vids}/{total_segs}），已停止配音与导出。"
+                    f"Tất cả video phân cảnh đều lỗi (thành công {ok_vids}/{total_segs}), đã dừng lồng tiếng và xuất phim."
                 )
             if ok_vids < total_segs:
                 _log(
                     job,
-                    f"部分片段失败（成功 {ok_vids}/{total_segs}），继续用成功片段配音/导出",
+                    f"Một số đoạn bị lỗi (thành công {ok_vids}/{total_segs}), tiếp tục lồng tiếng/xuất với các đoạn thành công",
                     ok=False,
                 )
             _set_step(job, "videos", "done", f"{ok_vids}/{total_segs}")
@@ -1390,7 +1387,7 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
                         if force_dub and not has_inline:
                             lines = dialogue_lines_for_episode((ep or {}).get("content") or "", ep_shots)
                             if lines:
-                                _log(job, f"第{ep.get('episodeNumber')}集：合成分角色配音…")
+                                _log(job, f"Tập {ep.get('episodeNumber')}: đang lồng tiếng theo từng nhân vật…")
                                 rel = f"media/audio/{eid}.mp3"
                                 out = store._dir(project_id) / rel
                                 meta = synthesize_dialogue_mp3(lines, out)
@@ -1413,12 +1410,12 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
                         state = store.load(project_id) or {}
                         state["audios"] = audios
                         store.save(state)
-                        _log(job, f"第{ep.get('episodeNumber')}集配乐完成")
-                    _set_step(job, "audio", "done", f"{len(target_eps)} 集 BGM")
-                    _log(job, f"配乐完成：{len(target_eps)} 集")
+                        _log(job, f"Tập {ep.get('episodeNumber')} đã ghép nhạc xong")
+                    _set_step(job, "audio", "done", f"{len(target_eps)} tập nhạc nền")
+                    _log(job, f"Đã ghép nhạc: {len(target_eps)} tập")
                 except Exception as exc:
                     _set_step(job, "audio", "failed", str(exc)[:120])
-                    raise RuntimeError(f"配乐未完成，已停止导出：{exc}") from exc
+                    raise RuntimeError(f"Chưa ghép được nhạc, đã dừng xuất: {exc}") from exc
             else:
                 _set_step(job, "audio", "skipped")
             _save_job(store, project_id, job)
@@ -1427,7 +1424,7 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
         if not _step_finished(job, "export"):
             if not opts.get("skipExport"):
                 _set_step(job, "export", "running")
-                _log(job, f"正在剪辑导出 {len(target_eps)} 集成片…")
+                _log(job, f"Đang dựng và xuất {len(target_eps)} tập phim…")
                 _save_job(store, project_id, job)
                 exports: list[dict[str, Any]] = list(job.get("exports") or [])
                 exported_ids = {str(x.get("episodeId")) for x in exports if x.get("episodeId")}
@@ -1436,7 +1433,7 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
                     if not eid:
                         continue
                     if eid in exported_ids:
-                        _log(job, f"第{ep.get('episodeNumber')}集已有成片，跳过")
+                        _log(job, f"Tập {ep.get('episodeNumber')} đã có phim, bỏ qua")
                         continue
                     state = store.load(project_id) or {}
                     ep_shots = [
@@ -1452,22 +1449,22 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
                     if not ready:
                         _log(
                             job,
-                            f"第{ep.get('episodeNumber')}集无可用视频，跳过导出",
+                            f"Tập {ep.get('episodeNumber')} không có video dùng được, không xuất",
                             ok=False,
                         )
                         continue
                     if len(ready) < len(ep_shots):
                         _log(
                             job,
-                            f"第{ep.get('episodeNumber')}集部分镜头无视频（{len(ready)}/{len(ep_shots)}），仅用成功镜头导出",
+                            f"Tập {ep.get('episodeNumber')} thiếu video một số cảnh ({len(ready)}/{len(ep_shots)}), chỉ xuất các cảnh thành công",
                             ok=False,
                         )
-                    _set_step(job, "export", "running", f"第{ep.get('episodeNumber')}集")
+                    _set_step(job, "export", "running", f"Tập {ep.get('episodeNumber')}")
                     _save_job(store, project_id, job)
                     ensure_edit_draft(store, project_id, eid)
                     result = export_edit_mp4(store, project_id, eid)
                     if not (result.get("path") or result.get("url")):
-                        _log(job, f"第{ep.get('episodeNumber')}集导出未返回路径", ok=False)
+                        _log(job, f"Tập {ep.get('episodeNumber')} xuất xong nhưng không có đường dẫn", ok=False)
                         continue
                     item = {
                         "episodeId": eid,
@@ -1481,16 +1478,16 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
                     job["exports"] = exports
                     job["exportPath"] = item["path"]
                     job["exportUrl"] = item["url"]
-                    _log(job, f"第{ep.get('episodeNumber')}集成片：{item['url'] or item['path']}")
+                    _log(job, f"Phim tập {ep.get('episodeNumber')}: {item['url'] or item['path']}")
                     _save_job(store, project_id, job)
                 if not exports:
-                    raise RuntimeError("导出失败：没有任何成片")
+                    raise RuntimeError("Xuất phim thất bại: không có bản phim nào")
                 job["exports"] = exports
                 job["exportPath"] = exports[0].get("path") or ""
                 job["exportUrl"] = exports[0].get("url") or ""
                 # Continuous play: stitch all episode finals into one series file.
                 if len(exports) >= 2:
-                    _log(job, f"正在拼接 {len(exports)} 集为连续播放成片…")
+                    _log(job, f"Đang ghép {len(exports)} tập thành một bản phát liền mạch…")
                     _save_job(store, project_id, job)
                     series = _concat_series_exports(store, project_id, exports)
                     if series:
@@ -1498,32 +1495,32 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
                         job["seriesUrl"] = series["url"]
                         job["exportPath"] = series["path"]
                         job["exportUrl"] = series["url"]
-                        _log(job, f"连续播放成片已就绪：{series['url']}")
+                        _log(job, f"Bản phát liền mạch đã sẵn sàng: {series['url']}")
                     else:
-                        _log(job, "连续拼接未完成（将保留分集成片）", ok=False)
-                _set_step(job, "export", "done", f"{len(exports)}/{len(target_eps)} 集成片")
-                _log(job, f"成片导出完成：{len(exports)}/{len(target_eps)} 集")
+                        _log(job, "Chưa ghép liền mạch được (vẫn giữ bản từng tập)", ok=False)
+                _set_step(job, "export", "done", f"{len(exports)}/{len(target_eps)} tập thành phim")
+                _log(job, f"Đã xuất xong: {len(exports)}/{len(target_eps)} tập")
             else:
                 _set_step(job, "export", "skipped")
 
         job["status"] = "success"
         job["error"] = None
         n_done = len(job.get("exports") or []) or len(target_eps)
-        _log(job, f"全流程完成：{n_done} 集短剧" + (f"；连续播放 {job.get('seriesUrl')}" if job.get("seriesUrl") else ""))
+        _log(job, f"Hoàn tất toàn bộ quy trình: {n_done} tập phim ngắn" + (f"; phát liền mạch {job.get('seriesUrl')}" if job.get("seriesUrl") else ""))
         _save_job(store, project_id, job)
     except Exception as exc:
         text = str(exc)
         resumes = int(job.get("autoResumeCount") or 0)
-        retryable = any(s in text for s in ("素材质检未达标", "分镜视频全部失败", "导出失败"))
+        retryable = any(s in text for s in ("Tư liệu không đạt kiểm tra", "Tất cả video phân cảnh đều lỗi", "Xuất phim thất bại"))
         if retryable and resumes < _AUTO_RESUME_MAX:
             job["autoResumeCount"] = resumes + 1
             job["status"] = "running"
             job["error"] = text
             step_id = str(job.get("step") or "entities")
-            _set_step(job, step_id, "pending", f"断点续跑 {resumes + 1}/{_AUTO_RESUME_MAX}")
+            _set_step(job, step_id, "pending", f"Chạy tiếp {resumes + 1}/{_AUTO_RESUME_MAX}")
             _log(
                 job,
-                f"未完成，将从「{step_id}」自动断点续跑（{resumes + 1}/{_AUTO_RESUME_MAX}）：{text}",
+                f"Chưa xong, sẽ tự chạy tiếp từ “{step_id}” ({resumes + 1}/{_AUTO_RESUME_MAX}): {text}",
                 ok=False,
             )
         else:
@@ -1531,7 +1528,7 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
             job["error"] = text
             if job.get("step"):
                 _set_step(job, str(job["step"]), "failed", text[:160])
-            _log(job, f"全流程失败：{text}", ok=False)
+            _log(job, f"Quy trình thất bại: {text}", ok=False)
         try:
             _save_job(store, project_id, job)
         except Exception:

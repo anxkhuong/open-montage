@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "visual_style": "当代都市夜戏，冷青与琥珀对比",
+  "visual_style": "Phố đêm đô thị, tương phản xanh lạnh và hổ phách",
   "palette": [
     "#0B1C24",
     "#E8F2F5",
@@ -9,28 +9,28 @@
   ],
   "characters": [
     {
-      "id": "char_周屿",
-      "display_name": "周屿",
+      "id": "char_duy",
+      "display_name": "Duy",
       "role": "protagonist",
-      "appearance": "周屿，短剧角色，外貌待定稿",
+      "appearance": "Duy, nhân vật phim ngắn, ngoại hình chờ chốt",
       "wardrobe_variants": [
         {
           "id": "w_default",
-          "label": "默认",
-          "description": "日常装"
+          "label": "Mặc định",
+          "description": "Đồ thường ngày"
         }
       ]
     },
     {
-      "id": "char_林夏",
-      "display_name": "林夏",
+      "id": "char_linh",
+      "display_name": "Linh",
       "role": "supporting",
-      "appearance": "林夏，短剧角色，外貌待定稿",
+      "appearance": "Linh, nhân vật phim ngắn, ngoại hình chờ chốt",
       "wardrobe_variants": [
         {
           "id": "w_default",
-          "label": "默认",
-          "description": "日常装"
+          "label": "Mặc định",
+          "description": "Đồ thường ngày"
         }
       ]
     }
@@ -38,13 +38,13 @@
   "locations": [
     {
       "id": "loc_sc01",
-      "name": "林夏：别回那通电话。",
-      "description": "周屿：太晚了。信号已经发出去了。"
+      "name": "Linh: Đừng gọi lại cuộc đó.",
+      "description": "Duy: Muộn rồi. Tín hiệu đã gửi đi."
     },
     {
       "id": "loc_sc02",
-      "name": "空荡的便利店灯管闪了一下。林夏把手机扣在",
-      "description": "林夏：我们还有最后三分钟。\n周屿：够改写结局吗？"
+      "name": "Đèn ống cửa hàng tiện lợi vắng chớp một cái. Linh úp điện thoại",
+      "description": "Linh: Mình còn ba phút cuối.\nDuy: Đủ để viết lại cái kết không?"
     }
   ],
   "props": []

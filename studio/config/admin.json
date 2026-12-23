@@ -3,8 +3,26 @@
   "auditLogPathEnv": "STUDIO_AUDIT_LOG_PATH",
   "pageSize": 50,
   "maxPageSize": 200,
-  "maxCreditAdjust": 100000,
-  "plans": ["free", "pro", "team"],
-  "auditActions": ["user.disable", "user.enable", "user.sessions_revoked", "plan.set", "credits.adjust", "job.retry", "job.cancel"],
-  "i18nPacks": {"zh": "admin.zh.json", "en": "admin.en.json", "vi": "admin.vi.json"}
+  "maxCreditAdjust": 1000000000,
+  "plans": [
+    "free",
+    "pro",
+    "team"
+  ],
+  "auditActions": [
+    "user.disable",
+    "user.enable",
+    "user.sessions_revoked",
+    "plan.set",
+    "credits.adjust",
+    "job.retry",
+    "job.cancel"
+  ],
+  "i18nPacks": {
+    "en": "admin.en.json",
+    "vi": "admin.vi.json"
+  },
+  "pathEnv": "STUDIO_ADMIN_PATH",
+  "defaultPath": "/admin",
+  "allowedIpsEnv": "STUDIO_ADMIN_ALLOWED_IPS"
 }

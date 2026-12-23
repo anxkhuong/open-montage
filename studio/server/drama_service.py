@@ -65,7 +65,7 @@ def optimize_brief(store: ProjectStore, payload: dict) -> dict:
     )
     brief = (data.get("brief") or "").strip()
     if not brief:
-        raise RuntimeError("AI 未返回有效的创作需求")
+        raise RuntimeError("AI không trả về yêu cầu sáng tạo hợp lệ")
     return {
         "brief": brief[:100_000],
         "genreDetected": data.get("genreDetected") or "",
@@ -93,7 +93,7 @@ def _apply_generated_script(state: dict, generated: dict, *, replace_episodes: b
                 "id": new_id("ep_"),
                 "projectId": pid,
                 "episodeNumber": num,
-                "title": ep.get("title") or f"第{num}集",
+                "title": ep.get("title") or f"Tập {num}",
                 "content": ep.get("content") or "",
                 "status": "draft",
                 "createdAt": ts,
@@ -177,7 +177,7 @@ def _apply_generated_script(state: dict, generated: dict, *, replace_episodes: b
         if not looks:
             looks = [
                 {
-                    "name": "默认形象",
+                    "name": "Tạo hình mặc định",
                     "description": ch.get("description") or ch.get("introduction") or "",
                     "episodes": [],
                 }
@@ -185,8 +185,8 @@ def _apply_generated_script(state: dict, generated: dict, *, replace_episodes: b
         for look in looks:
             upsert_entity(
                 "character",
-                ch.get("name") or "角色",
-                look.get("name") or "默认形象",
+                ch.get("name") or "Nhân vật",
+                look.get("name") or "Tạo hình mặc định",
                 look.get("description") or "",
                 _ep_list(look.get("episodes")),
                 metadata={
@@ -202,7 +202,7 @@ def _apply_generated_script(state: dict, generated: dict, *, replace_episodes: b
             continue
         upsert_entity(
             "scene",
-            sc.get("name") or "场景",
+            sc.get("name") or "Bối cảnh",
             "",
             sc.get("description") or "",
             _ep_list(sc.get("episodes")),
@@ -213,7 +213,7 @@ def _apply_generated_script(state: dict, generated: dict, *, replace_episodes: b
             continue
         upsert_entity(
             "prop",
-            prop.get("name") or "道具",
+            prop.get("name") or "Đạo cụ",
             "",
             prop.get("description") or "",
             _ep_list(prop.get("episodes")),
@@ -253,7 +253,7 @@ def generate_script(store: ProjectStore, project_id: str, episode_count: int, pl
             "visualStylePrompt": resolve_style_prompt(p.get("visualStyle") or ""),
             "ratio": p.get("ratio"),
             "seriesTotal": count,
-            "note": f"先写出第 1–{batch} 集，后续集将续写；保持人物与伏笔可贯穿全 {count} 集。",
+            "note": f"Viết trước tập 1–{batch}, các tập sau viết tiếp; giữ nhân vật và chi tiết cài cắm xuyên suốt {count} tập.",
         },
         ensure_ascii=False,
     )
@@ -288,7 +288,7 @@ def generate_script(store: ProjectStore, project_id: str, episode_count: int, pl
         now = len([e for e in (state.get("episodes") or []) if not e.get("deletedAt")])
         if now <= have:
             raise RuntimeError(
-                f"剧本续写未增加集数（仍为 {have}/{count}）。请重试或减少单次集数。"
+                f"Viết tiếp kịch bản không tăng số tập (vẫn {have}/{count}). Hãy thử lại hoặc giảm số tập mỗi lần."
             )
     state = store.load(project_id) or state
     return state
@@ -357,13 +357,13 @@ def rewrite_script(store: ProjectStore, project_id: str, start: int, count: int,
     end = start + count - 1
     targets = [e for e in state.get("episodes") or [] if start <= e["episodeNumber"] <= end]
     if not targets:
-        raise RuntimeError("指定范围内没有分集")
+        raise RuntimeError("Phạm vi đã chọn không có tập nào")
     # block rewrite if confirmed and has shots
     for e in targets:
         if e.get("status") == "confirmed":
             has_shots = any(s.get("episodeId") == e["id"] and not s.get("deletedAt") for s in state.get("shots") or [])
             if has_shots:
-                raise RuntimeError(f"第{e['episodeNumber']}集已有分镜，请先清除分镜再改写")
+                raise RuntimeError(f"Tập {e['episodeNumber']} đã có phân cảnh, hãy xóa phân cảnh trước khi viết lại")
     skill = load_skill("drama-script")
     p = state["project"]
     user = json.dumps(
@@ -416,7 +416,7 @@ def patch_episode(store: ProjectStore, project_id: str, episode_id: str, fields:
                         for s in state.get("shots") or []
                     )
                     if has_shots:
-                        raise RuntimeError(f"第{e['episodeNumber']}集已有分镜，无法取消定稿")
+                        raise RuntimeError(f"Tập {e['episodeNumber']} đã có phân cảnh, không thể bỏ chốt")
                 e["status"] = fields["status"]
             e["updatedAt"] = _now()
             if content_changed:
@@ -443,7 +443,7 @@ def set_episode_status(store: ProjectStore, project_id: str, episode_ids: list[s
         if status == "draft":
             has_shots = any(s.get("episodeId") == e["id"] and not s.get("deletedAt") for s in state.get("shots") or [])
             if has_shots:
-                raise RuntimeError(f"第{e['episodeNumber']}集已有分镜，无法取消定稿")
+                raise RuntimeError(f"Tập {e['episodeNumber']} đã có phân cảnh, không thể bỏ chốt")
         e["status"] = status
         e["updatedAt"] = _now()
     return store.save(state)
@@ -490,7 +490,7 @@ def upsert_entity(store: ProjectStore, project_id: str, payload: dict) -> dict:
         "projectId": project_id,
         "kind": kind,
         "name": (payload.get("name") or "").strip(),
-        "variant": payload.get("variant") or ("默认形象" if kind == "character" else ""),
+        "variant": payload.get("variant") or ("Tạo hình mặc định" if kind == "character" else ""),
         "description": (payload.get("description") or "").strip(),
         "episodes": payload.get("episodes") or [],
         "category": payload.get("category") or "",
@@ -501,7 +501,7 @@ def upsert_entity(store: ProjectStore, project_id: str, payload: dict) -> dict:
         "updatedAt": ts,
     }
     if not ent["name"] or not ent["description"]:
-        raise ValueError("名称和视觉描述不能为空")
+        raise ValueError("Tên và mô tả hình ảnh không được để trống")
     state.setdefault("entities", []).append(ent)
     store.save(state)
     return ent
@@ -667,7 +667,7 @@ def preview_entity_prompt(
     }
 
 
-_DEFAULT_STILL_VARIANTS = {"", "默认形象", "默认造型", "default"}
+_DEFAULT_STILL_VARIANTS = {"", "Tạo hình mặc định", "默认造型", "default"}
 _STILL_REF_LOCK = {
     # Do NOT say "injury" here — that word flips vision QA into the injury strategy
     # and wrongly demands white gauze on default cast stills.
@@ -816,7 +816,7 @@ def start_entity_image_job(
         except Exception:
             fresh = False
         if fresh:
-            raise RuntimeError(f"「{ent.get('name') or entity_id}」正在出图")
+            raise RuntimeError(f"“{ent.get('name') or entity_id}” đang được tạo ảnh")
     ent["imageStatus"] = "generating"
     ent["imageError"] = None
     ent.pop("qaFailed", None)
@@ -1410,8 +1410,8 @@ def fill_entity_stills(
 
         names: set[str] = set()
         for s in ep_shots:
-            for m in _re.finditer(r"@([^\s@,，。；;（）()]+)", s.get("prompt") or ""):
-                names.add(m.group(1).split("-")[0])
+            for tag in _ref_tags(s.get("prompt") or "", [e.get("name") for e in alive]):
+                names.add(tag.split("-")[0])
             if s.get("sceneName"):
                 names.add(str(s["sceneName"]))
         for ent in alive:
@@ -1559,7 +1559,7 @@ def effective_segment_video_prompt(
     segments = group_shots_by_segment(ep_shots)
     seg = next((g for g in segments if int(g["segmentOrder"]) == int(segment_order)), None)
     if not seg:
-        raise FileNotFoundError(f"片段 {segment_order} 不存在")
+        raise FileNotFoundError(f"Đoạn {segment_order} không tồn tại")
     combined = build_segment_prompt(seg)
     lead = seg.get("lead") or {}
     entities = {e["id"]: e for e in state.get("entities") or [] if not e.get("deletedAt")}
@@ -1598,7 +1598,7 @@ def effective_segment_video_prompt(
         "duration": int(seg.get("duration") or lead.get("segmentDuration") or 12),
         "references": refs,
         "shots": shot_prompts,
-        "note": "videoPrompt 为合并后发给 Seedance/Comfy 的正文；references 会作为参考图一并提交。",
+        "note": "videoPrompt là nội dung đã gộp gửi cho Seedance/Comfy; references được gửi kèm làm ảnh tham chiếu.",
     }
 
 
@@ -1636,7 +1636,7 @@ def recheck_video_qa(
             sh["error"] = None
         else:
             sh["status"] = "failed"
-            sh["error"] = f"质检未达标: {qa.get('reason') or 'mismatch'}"
+            sh["error"] = f"Không đạt kiểm tra: {qa.get('reason') or 'mismatch'}"
         sh["updatedAt"] = _now()
         results.append(
             {
@@ -1805,7 +1805,7 @@ def punch_entity_image_alpha(
         raise FileNotFoundError("entity not found")
     kind = str(ent.get("kind") or "")
     if kind not in {"character", "prop"}:
-        raise ValueError("仅角色与道具支持抠透明底")
+        raise ValueError("Chỉ tách nền được cho nhân vật và đạo cụ")
     sid = image_id or ent.get("selectedImageId")
     hit = next((i for i in (ent.get("images") or []) if i.get("id") == sid), None)
     if not hit or not hit.get("path"):
@@ -1868,36 +1868,36 @@ def _compose_short_drama_prompt(
 ) -> str:
     """Build one beat: shot mark, who/where, one action, lip-sync, close lips."""
     chars = [str(c).strip() for c in (characters or []) if str(c).strip()]
-    lead = f"@{chars[0]}" if chars else "@主角"
+    lead = f"@{chars[0]}" if chars else "@Nhân vật chính"
     other = f"@{chars[1]}" if len(chars) > 1 else ""
-    scene = f"@{scene_name}" if scene_name else "场景中"
-    act = (action or "完成一个明确可见动作").strip()
+    scene = f"@{scene_name}" if scene_name else "bối cảnh"
+    act = (action or "làm một động tác rõ ràng, dễ thấy").strip().rstrip("。.")
     speaker, spoken = _spoken_line(dialogue)
     dur = max(2, min(8, int(duration or 4)))
-    head = f"【分镜{max(1, int(shot_order))}】{dur}s: "
+    head = f"【Cảnh {max(1, int(shot_order))}】{dur}s: "
     if shot_order and int(shot_order) > 1:
-        head += f"承接分镜{int(shot_order) - 1}。"
+        head += f"Nối tiếp cảnh {int(shot_order) - 1}. "
     else:
-        head += "起始："
+        head += "Mở đầu: "
     body = (
-        f"中近景固定。画面主体为 {lead}"
-        + (f"，{other} 在其对面或画面另一侧仅见肩线" if other else "，画面内仅此人")
-        + f"。在 {scene}：{act}。"
+        f"Trung cận cảnh, máy cố định. Chủ thể là {lead}"
+        + (f", {other} ở phía đối diện hoặc mép kia khung hình, chỉ thấy bờ vai" if other else ", trong khung chỉ có người này")
+        + f". Tại {scene}: {act}. "
     )
     if spoken:
         who_say = f"@{speaker}" if speaker else lead
         line = spoken.rstrip("。.!！?？")
         body += (
-            f"{who_say}（语气克制、字字咬实）：{line}。"
-            f"说完最后一个字闭唇，跟一个微动作。"
-            + (f"{other} 闭唇、唇部未动。" if other and (not speaker or speaker != chars[1]) else "")
+            f"{who_say} (giọng kìm nén, rõ từng chữ): {line}. "
+            "Nói xong chữ cuối thì khép môi, kèm một động tác nhỏ. "
+            + (f"{other} khép môi, không mấp máy. " if other and (not speaker or speaker != chars[1]) else "")
         )
     else:
-        body += "无对白。"
-    body += "光源写清方向与种类。环境音自然。保持人物样貌与服装与参考图一致，无字幕，无解说旁白。"
+        body += "Không có thoại. "
+    body += "Ghi rõ hướng và loại nguồn sáng. Âm thanh môi trường tự nhiên. Giữ ngoại hình và trang phục đúng ảnh tham chiếu, không phụ đề, không lời dẫn."
     prompt = head + body
     if style_hint and style_hint[:10] not in prompt:
-        prompt = f"{style_hint.strip()}。{prompt}"
+        prompt = f"{style_hint.strip().rstrip('。.')}. {prompt}"
     return _JUNK_TRIGGER.sub("", prompt).strip()
 
 
@@ -1905,19 +1905,23 @@ def _normalize_short_drama_prompt(prompt: str, *, dialogue: str = "") -> str:
     """Strip junk triggers; ensure close-lips + no narration; at most one dialogue line."""
     text = _JUNK_TRIGGER.sub("", (prompt or "").strip())
     speaker, spoken = _spoken_line(dialogue)
-    if spoken and spoken not in text and f"「{spoken}」" not in text and spoken not in text:
-        who = f"@{speaker}" if speaker else "角色"
-        text = f"{text.rstrip('。')}。{who}（语气克制）：{spoken}。说完最后一个字闭唇。"
-    if spoken and "闭唇" not in text:
-        text = f"{text.rstrip('。')}。说完最后一个字闭唇。"
-    if "无解说旁白" not in text:
-        text = f"{text.rstrip('。')}。保持人物样貌与服装与参考图一致，无字幕，无解说旁白"
+
+    def add(sentence: str) -> str:
+        return f"{text.rstrip('。. ')}. {sentence}" if text.strip("。. ") else sentence
+
+    if spoken and spoken.rstrip("。.!！?？") not in text:
+        who = f"@{speaker}" if speaker else "Nhân vật"
+        text = add(f"{who} (giọng kìm nén): {spoken.rstrip('。.!！?？')}. Nói xong chữ cuối thì khép môi")
+    if spoken and "闭唇" not in text and "khép môi" not in text:
+        text = add("Nói xong chữ cuối thì khép môi")
+    if "无解说旁白" not in text and "không lời dẫn" not in text:
+        text = add("Giữ ngoại hình và trang phục đúng ảnh tham chiếu, không phụ đề, không lời dẫn")
     return text.strip("。 ")
 
 
 def _parse_ref_tags(prompt: str, entities: list[dict], *, require_image: bool = False) -> list[str]:
     """Map @Name or @Name-Variant tags to entity ids (max 9)."""
-    tags = re.findall(r"@([^\s@,，。；;]+)", prompt or "")
+    tags = _ref_tags(prompt, [e.get("name") for e in entities])
     ids = []
     for tag in tags:
         name, _, variant = tag.partition("-")
@@ -1933,6 +1937,14 @@ def _parse_ref_tags(prompt: str, entities: list[dict], *, require_image: bool = 
         if len(ids) >= 9:
             break
     return ids
+
+
+def _ref_tags(prompt: str, names) -> list[str]:
+    """`@name[-variant]` tags; known names first because Vietnamese names contain spaces."""
+    plain = r"[^\s@,，。；;（）().:!?]+"
+    known = "|".join(re.escape(n) for n in sorted({str(n) for n in names if n}, key=len, reverse=True))
+    head = rf"(?:(?:{known})(?!\w)|{plain})" if known else plain
+    return re.findall(rf"@({head}(?:-{plain})?)", prompt or "")
 
 
 def _resolve_shot_entity_ids(
@@ -2088,8 +2100,8 @@ def _materialize_one_beat(
         )
     else:
         prompt = _normalize_short_drama_prompt(prompt, dialogue=dialogue)
-        if f"【分镜{shot_order}】" not in prompt and "【分镜" not in prompt[:12]:
-            prompt = f"【分镜{shot_order}】{duration}s: {prompt}"
+        if "【Cảnh " not in prompt[:40] and "【分镜" not in prompt[:40]:
+            prompt = f"【Cảnh {shot_order}】{duration}s: {prompt}"
     is_lead = int(beat_index) == 1
     draft = {
         "prompt": prompt,
@@ -2238,8 +2250,8 @@ def _materialize_storyboard_segments(
             seg_dur = max(_SEGMENT_DUR_MIN, min(_SEGMENT_DUR_MAX, total or _SEGMENT_DUR_MIN))
         for x in seg_shots:
             x["segmentDuration"] = seg_dur
-            if meta.get("ambientSound") and "环境音" not in (x.get("prompt") or "") and x.get("isSegmentLead"):
-                x["prompt"] = f"{(x.get('prompt') or '').rstrip('。')}。环境音：{meta['ambientSound']}"
+            if meta.get("ambientSound") and not any(w in (x.get("prompt") or "") for w in ("环境音", "Âm thanh môi trường")) and x.get("isSegmentLead"):
+                x["prompt"] = f"{(x.get('prompt') or '').rstrip('。. ')}. Âm thanh môi trường: {meta['ambientSound']}"
         shots.extend(seg_shots)
     return shots
 
@@ -2272,22 +2284,22 @@ def build_segment_prompt(segment: dict) -> str:
     parts: list[str] = []
     loc = (lead.get("location") or lead.get("sceneName") or "").strip()
     if loc:
-        parts.append(f"地点：{loc}")
+        parts.append(f"Địa điểm: {loc}")
     if lead.get("timeOfDay"):
-        parts.append(f"时间：{lead['timeOfDay']}")
+        parts.append(f"Thời gian: {lead['timeOfDay']}")
     if lead.get("weather"):
-        parts.append(f"天气：{lead['weather']}")
+        parts.append(f"Thời tiết: {lead['weather']}")
     if lead.get("openingState"):
-        parts.append(f"起始画面状态：{lead['openingState']}")
+        parts.append(f"Trạng thái khung đầu: {lead['openingState']}")
     if lead.get("setDressing"):
-        parts.append(f"场上布景：{lead['setDressing']}")
+        parts.append(f"Bày trí: {lead['setDressing']}")
     for beat in segment.get("shots") or []:
         p = (beat.get("prompt") or "").strip()
         if p:
             parts.append(p)
     if lead.get("ambientSound"):
-        parts.append(f"环境音：{lead['ambientSound']}")
-    parts.append("保持人物样貌与服装与参考图一致，无字幕，无解说旁白。")
+        parts.append(f"Âm thanh môi trường: {lead['ambientSound']}")
+    parts.append("Giữ ngoại hình và trang phục đúng ảnh tham chiếu, không phụ đề, không lời dẫn.")
     return "\n".join(parts)
 
 
@@ -2312,13 +2324,8 @@ def _top_up_shot_durations(shots: list[dict], need_sec: int) -> None:
             prompt = str(s.get("prompt") or "")
             order = int(s.get("shotOrder") or 0)
             dur = int(s["duration"])
-            if order and f"【分镜{order}】" in prompt:
-                s["prompt"] = re.sub(
-                    rf"【分镜{order}】\d+s:",
-                    f"【分镜{order}】{dur}s:",
-                    prompt,
-                    count=1,
-                )
+            if order:
+                s["prompt"] = re.sub(rf"(【(?:分镜|Cảnh )\s*{order}】)\d+s:", rf"\g<1>{dur}s:", prompt, count=1)
         if not progressed:
             break
 
@@ -2379,10 +2386,10 @@ def generate_storyboard(store: ProjectStore, project_id: str, episode_id: str) -
     if not ep:
         raise FileNotFoundError("episode not found")
     if ep.get("status") != "confirmed":
-        raise RuntimeError("请先定稿本集再拆分镜")
+        raise RuntimeError("Hãy chốt tập này trước khi tách phân cảnh")
     # remove existing shots for episode
     if any(s.get("episodeId") == episode_id and s.get("status") == "generating" for s in state.get("shots") or []):
-        raise RuntimeError("仍有视频正在生成，完成后才能重新拆分")
+        raise RuntimeError("Vẫn còn video đang tạo, đợi xong mới tách lại được")
     state["shots"] = [s for s in (state.get("shots") or []) if s.get("episodeId") != episode_id]
     # clear edit for episode
     state["edits"] = [e for e in (state.get("edits") or []) if e.get("episodeId") != episode_id]
@@ -2434,8 +2441,7 @@ def generate_storyboard(store: ProjectStore, project_id: str, episode_id: str) -
         "episodeDurationSecMax": dur_max,
         "episodeDurationSecTarget": dur_target,
         "note": (
-            f"必须输出 segments 数组：{seg_min}–{seg_max} 个片段，每段 {beats} 个 beats，每段 duration {seg_dur} 秒。"
-            "对齐《染血玉令》密度：一段一次出片；一镜一节拍；对白与反应拆镜；写清机位/承接/闭唇/光源。"
+            f"Phải xuất mảng segments: {seg_min}–{seg_max} đoạn, mỗi đoạn {beats} beats, mỗi đoạn duration {seg_dur} giây.\nMật độ: mỗi đoạn dựng một lần; mỗi cảnh một nhịp; tách thoại và phản ứng thành cảnh riêng; ghi rõ vị trí máy/nối cảnh/khép môi/nguồn sáng."
         ),
     }
     system = (
@@ -2499,9 +2505,7 @@ def generate_storyboard(store: ProjectStore, project_id: str, episode_id: str) -
                 for g in segments[-3:]
             ],
             "note": (
-                f"已有 {len(segments)} 段 / {len(shots)} 拍 / {total_dur}s，"
-                f"请续写接下来约 {need_seg} 个 segments（每段 {beats} beats），"
-                f"补足至至少 {seg_min} 段且总时长≥{dur_min}s。"
+                f"Đã có {len(segments)} đoạn / {len(shots)} nhịp / {total_dur} giây, hãy viết tiếp khoảng {need_seg} segments (mỗi đoạn {beats} beats), đủ ít nhất {seg_min} đoạn và tổng thời lượng ≥{dur_min} giây."
             ),
         }
         more_data = chat_json(
@@ -2566,8 +2570,7 @@ def generate_storyboard(store: ProjectStore, project_id: str, episode_id: str) -
     segments = group_shots_by_segment(shots)
     if len(segments) < seg_min:
         raise RuntimeError(
-            f"片段过少（{len(segments)} 段 / {len(shots)} 拍），"
-            f"整集需对齐 {seg_min}–{seg_max} 段（每段 {beats} 镜，约 {seg_dur}s）。请重试拆分。"
+            f"Quá ít đoạn ({len(segments)} đoạn / {len(shots)} nhịp), cả tập cần {seg_min}–{seg_max} đoạn (mỗi đoạn {beats} cảnh, khoảng {seg_dur} giây). Hãy tách lại."
         )
 
     from prompt_consistency import entity_name_set, repair_shot_prompt
@@ -2600,7 +2603,7 @@ def _mark_shots_stale(state: dict, *, entity_id: str | None = None, episode_id: 
         if not (s.get("videos") or s.get("selectedVideoId")):
             continue
         s["status"] = "stale"
-        s["staleReason"] = reason or "上游素材或提示词已变更，建议重新生成视频"
+        s["staleReason"] = reason or "Tư liệu hoặc prompt phía trước đã đổi, nên tạo lại video"
         s["updatedAt"] = _now()
         n += 1
     return n
@@ -2613,7 +2616,7 @@ def patch_shot(store: ProjectStore, project_id: str, shot_id: str, fields: dict)
     for s in state.get("shots") or []:
         if s["id"] == shot_id and not s.get("deletedAt"):
             if s.get("status") == "generating":
-                raise RuntimeError("生成中不可编辑")
+                raise RuntimeError("Đang tạo, không thể sửa")
             changed_creative = False
             for key in ("prompt", "duration", "referenceEntityIds", "dialogue", "action", "sceneName"):
                 if key in fields and fields[key] != s.get(key):
@@ -2624,7 +2627,7 @@ def patch_shot(store: ProjectStore, project_id: str, shot_id: str, fields: dict)
                 s["duration"] = max(4, min(15, int(fields["duration"])))
             if changed_creative and s.get("status") == "success" and (s.get("videos") or s.get("selectedVideoId")):
                 s["status"] = "stale"
-                s["staleReason"] = "镜头提示词/对白/参考已修改，成片可能过期，请重新生成"
+                s["staleReason"] = "Prompt/thoại/tham chiếu của cảnh đã sửa, phim có thể đã cũ, hãy tạo lại"
             s["updatedAt"] = _now()
             store.save(state)
             return s
@@ -2711,7 +2714,7 @@ def soft_delete_shot(store: ProjectStore, project_id: str, shot_id: str) -> dict
     for s in state.get("shots") or []:
         if s["id"] == shot_id and not s.get("deletedAt"):
             if s.get("status") == "generating":
-                raise RuntimeError("生成中不可删除")
+                raise RuntimeError("Đang tạo, không thể xóa")
             s["deletedAt"] = _now()
             s["updatedAt"] = _now()
             # drop from edit clips
@@ -2756,7 +2759,7 @@ def _propagate_segment_video(state: dict, lead: dict) -> None:
             s["providerTaskId"] = lead.get("providerTaskId")
         elif lead.get("status") == "failed":
             s["status"] = "failed"
-            s["error"] = lead.get("error") or "片段生成失败"
+            s["error"] = lead.get("error") or "Tạo đoạn thất bại"
             s["providerTaskId"] = None
         s["updatedAt"] = now
 
@@ -2769,7 +2772,7 @@ class EntityQaBlockedError(RuntimeError):
         labels = []
         for b in self.blockers[:6]:
             name = b.get("name") or b.get("entityId") or "?"
-            kind = b.get("kindLabel") or b.get("kind") or "素材"
+            kind = b.get("kindLabel") or b.get("kind") or "Tư liệu"
             labels.append(f"{kind}「{name}」")
         summary = "、".join(labels) + ("…" if len(self.blockers) > 6 else "")
         super().__init__(
@@ -2797,7 +2800,7 @@ def entity_ref_qa_blockers(
     """Return blockers for referenced entities whose selected still is not QA-ready."""
     from prompt_qa import is_soft_pass_qa, qa_meets_bar
 
-    kind_label = {"character": "角色", "scene": "场景", "prop": "道具"}
+    kind_label = {"character": "Nhân vật", "scene": "Bối cảnh", "prop": "Đạo cụ"}
     blockers: list[dict[str, Any]] = []
     seen: set[str] = set()
     for eid in entity_ids or []:
@@ -2812,15 +2815,15 @@ def entity_ref_qa_blockers(
                     "entityId": eid,
                     "name": eid,
                     "kind": "unknown",
-                    "kindLabel": "素材",
+                    "kindLabel": "Tư liệu",
                     "issue": "missing_entity",
-                    "reason": "引用的素材不存在",
+                    "reason": "Tư liệu được tham chiếu không tồn tại",
                 }
             )
             continue
         name = (ent.get("name") or eid).strip() or eid
         kind = str(ent.get("kind") or "unknown")
-        label = kind_label.get(kind, "素材")
+        label = kind_label.get(kind, "Tư liệu")
         img = _selected_entity_image(ent)
         if not img or not img.get("path"):
             blockers.append(
@@ -2830,7 +2833,7 @@ def entity_ref_qa_blockers(
                     "kind": kind,
                     "kindLabel": label,
                     "issue": "no_image",
-                    "reason": "尚无可用参考图",
+                    "reason": "Chưa có ảnh tham chiếu dùng được",
                 }
             )
             continue
@@ -2841,13 +2844,13 @@ def entity_ref_qa_blockers(
             continue
         if soft:
             issue = "soft_pass"
-            reason = str(qa.get("reason") or "质检无效（软通过/跳过）")
+            reason = str(qa.get("reason") or "Kiểm tra không hợp lệ (soft-pass/bỏ qua)")
         elif img.get("qaPass") is False or not qa_meets_bar(qa):
             issue = "qa_fail"
-            reason = str(qa.get("reason") or ent.get("qaFailReason") or "质检未达标")
+            reason = str(qa.get("reason") or ent.get("qaFailReason") or "Không đạt kiểm tra")
         else:
             issue = "qa_pending"
-            reason = str(qa.get("reason") or "尚未通过质检")
+            reason = str(qa.get("reason") or "Chưa qua kiểm tra")
         blockers.append(
             {
                 "entityId": eid,
@@ -2910,9 +2913,9 @@ def revise_segment(
     segments = group_shots_by_segment(ep_shots)
     seg = next((g for g in segments if int(g["segmentOrder"]) == int(segment_order)), None)
     if not seg:
-        raise FileNotFoundError(f"片段 {segment_order} 不存在")
+        raise FileNotFoundError(f"Đoạn {segment_order} không tồn tại")
     if any(s.get("status") == "generating" for s in seg["shots"]):
-        raise RuntimeError(f"片段 {segment_order} 正在生成，请稍后再改")
+        raise RuntimeError(f"Đoạn {segment_order} đang tạo, hãy sửa sau")
 
     instruction = (instruction or "").strip()
     rewritten: dict[str, str] = {}
@@ -2931,7 +2934,7 @@ def revise_segment(
             data = chat_json(
                 system=(
                     "你是短剧分镜改写助手。根据用户的画面调整要求，改写每个 beat 的 prompt。"
-                    "保留人物名、台词口型、景别连贯与「承接分镜N」结构；不要加字幕/解说旁白；"
+                    "保留人物名、台词口型、景别连贯与「Nối tiếp cảnh N」结构；改写后的 prompt 必须用越南语；不要加字幕/解说旁白；"
                     "输出 JSON：{beats:[{beatIndex, prompt}]}。"
                 ),
                 user=(
@@ -2958,16 +2961,16 @@ def revise_segment(
         else:
             prompt = str(beat.get("prompt") or "").strip()
             if instruction:
-                note = f"画面调整要求：{instruction}"
+                note = f"Yêu cầu chỉnh hình: {instruction}"
                 if note not in prompt:
-                    prompt = f"{prompt.rstrip('。')}。{note}" if prompt else note
+                    prompt = f"{prompt.rstrip('。. ')}. {note}" if prompt else note
         if dialogue:
             prompt = _normalize_short_drama_prompt(prompt, dialogue=dialogue)
         if prompt != (beat.get("prompt") or ""):
             beat["prompt"] = prompt
             if beat.get("status") in ("success", "stale") and (beat.get("videos") or beat.get("selectedVideoId")):
                 beat["status"] = "stale"
-                beat["staleReason"] = "画面/台词已调整，请重新生成本段"
+                beat["staleReason"] = "Hình/thoại đã chỉnh, hãy tạo lại đoạn này"
             beat["updatedAt"] = now
 
     # Prefer refreshed refs after dialogue/speaker changes.
@@ -3017,12 +3020,12 @@ def start_segment_video(
     segments = group_shots_by_segment(ep_shots)
     seg = next((g for g in segments if int(g["segmentOrder"]) == int(segment_order)), None)
     if not seg:
-        raise FileNotFoundError(f"片段 {segment_order} 不存在")
+        raise FileNotFoundError(f"Đoạn {segment_order} không tồn tại")
     lead = seg["lead"]
     if _reset_stale_segment_generating(seg["shots"]):
         store.save(state)
     if any(s.get("status") == "generating" for s in seg["shots"]):
-        raise RuntimeError(f"片段 {segment_order} 正在生成")
+        raise RuntimeError(f"Đoạn {segment_order} đang tạo")
     # Union reference images from all beats in the segment.
     ref_ids: list[str] = []
     for s in seg["shots"]:
@@ -3086,7 +3089,7 @@ def start_segment_video(
                 continue
             if s.get("status") == "generating" and not s.get("providerTaskId"):
                 s["status"] = "pending"
-                s["error"] = "提交失败，已重置"
+                s["error"] = "Gửi thất bại, đã đặt lại"
                 s["updatedAt"] = _now()
                 touched = True
         if touched:
@@ -3127,14 +3130,14 @@ def start_shot_video(
             zombie = not shot.get("providerTaskId") and not (shot.get("videos") or shot.get("selectedVideoId"))
             limit = 90 if zombie else 20 * 60
             if age_s < limit:
-                raise RuntimeError("该镜头正在生成")
+                raise RuntimeError("Cảnh này đang được tạo")
             shot["status"] = "pending"
-            shot["error"] = "空转生成状态已重置" if zombie else "上次生成超时，已自动重置"
+            shot["error"] = "Đã đặt lại trạng thái tạo bị treo" if zombie else "Lần tạo trước quá thời gian, đã tự đặt lại"
             shot["providerTaskId"] = None
         except RuntimeError:
             raise
         except Exception:
-            raise RuntimeError("该镜头正在生成")
+            raise RuntimeError("Cảnh này đang được tạo")
 
     entities = {e["id"]: e for e in state.get("entities") or [] if not e.get("deletedAt")}
     override = (shot.get("_segmentPromptOverride") or "").strip()
@@ -3196,7 +3199,7 @@ def start_shot_video(
             ]
             if bad_prompts:
                 raise RuntimeError(
-                    "本镜提示词未达标（缺角色/场景/动作/运镜/转镜/光影之一）。请先在工作台补全提示词。"
+                    "Prompt cảnh này chưa đạt (thiếu nhân vật/bối cảnh/hành động/chuyển động máy/chuyển cảnh/ánh sáng). Hãy bổ sung prompt ở bàn làm việc trước."
                 )
 
     # Segment path already asserted; re-assert for single-shot / retry paths.
@@ -3250,10 +3253,10 @@ def start_shot_video(
     backend = video_backend()
     if backend == "none":
         raise RuntimeError(
-            "未配置出片后端：请填写火山 Seedance Key，或配置智川云 ComfyUI（MiniMax H3）地址。"
+            "Dịch vụ tạo video chưa được cấu hình. Vui lòng liên hệ quản trị viên."
         )
     if idlock and backend != "comfyui":
-        raise RuntimeError("写真对标首尾帧身份锁需要 ComfyUI · MiniMax H3，请在顶部切换出片后端。")
+        raise RuntimeError("Chế độ khóa nhận diện khung đầu cuối cần máy ComfyUI · MiniMax H3, hãy chuyển máy tạo video ở thanh trên.")
 
     shot["status"] = "generating"
     shot["providerTaskId"] = None
@@ -3386,7 +3389,7 @@ def _wait_shot_terminal(
     shot = poll_shot(store, project_id, shot_id)
     if shot.get("status") == "generating":
         shot["status"] = "failed"
-        shot["error"] = shot.get("error") or "生成超时"
+        shot["error"] = shot.get("error") or "Tạo quá thời gian"
         shot["updatedAt"] = _now()
         state = store.load(project_id) or {}
         for s in state.get("shots") or []:
@@ -3432,7 +3435,7 @@ def _reset_stale_segment_generating(
         if age_s < limit:
             continue
         shot["status"] = "pending"
-        shot["error"] = "上次生成超时，已自动重置" if not zombie else "空转生成状态已重置"
+        shot["error"] = "Lần tạo trước quá thời gian, đã tự đặt lại" if not zombie else "Đã đặt lại trạng thái tạo bị treo"
         shot["providerTaskId"] = None
         shot["updatedAt"] = _now()
         changed = True
@@ -3512,8 +3515,8 @@ def ensure_segment_video_qa(
             )
         else:
             instruction = (
-                f"质检重试 {attempt}/{attempts}：画面必须严格符合分镜提示词。"
-                + (f"失败原因：{last_reason}" if last_reason else "")
+                f"Thử lại {attempt}/{attempts}: hình phải bám sát prompt phân cảnh. "
+                + (f"Lý do lỗi: {last_reason}" if last_reason else "")
             )
             lead = revise_segment(
                 store,
@@ -3528,7 +3531,7 @@ def ensure_segment_video_qa(
             )
         lead_id = str((lead or {}).get("id") or "")
         if not lead_id:
-            raise RuntimeError(f"片段 {segment_order} 未返回 lead shot")
+            raise RuntimeError(f"Đoạn {segment_order} không trả về cảnh dẫn")
         finished = _wait_shot_terminal(store, project_id, lead_id, timeout_s=1200)
         vids = finished.get("videos") or []
         selected = next((v for v in vids if v.get("id") == finished.get("selectedVideoId")), None)
@@ -3550,7 +3553,7 @@ def ensure_segment_video_qa(
                 s["updatedAt"] = _now()
         store.save(state)
     raise RuntimeError(
-        f"片段 {segment_order} 质检未达标（{attempts} 次）：{last_reason or 'unknown'}"
+        f"Đoạn {segment_order} không đạt kiểm tra ({attempts} lần): {last_reason or 'unknown'}"
     )
 
 
@@ -3576,15 +3579,15 @@ def sync_shot_video(store: ProjectStore, project_id: str, shot_id: str) -> dict:
         raise FileNotFoundError("shot not found")
     task_id = shot.get("providerTaskId")
     if not task_id:
-        raise RuntimeError("该镜头没有 providerTaskId，无法同步")
+        raise RuntimeError("Cảnh này không có providerTaskId, không đồng bộ được")
 
     result = query_task(task_id)
     status = result.get("status")
     if status not in {"succeeded", "success"}:
-        raise RuntimeError(f"任务未成功：{status or 'unknown'}")
+        raise RuntimeError(f"Tác vụ không thành công: {status or 'unknown'}")
     video_url = result.get("videoUrl")
     if not video_url:
-        raise RuntimeError("任务成功但未返回 video_url")
+        raise RuntimeError("Tác vụ thành công nhưng không trả về video_url")
 
     existing = None
     if shot.get("selectedVideoId"):
@@ -3599,7 +3602,7 @@ def sync_shot_video(store: ProjectStore, project_id: str, shot_id: str) -> dict:
     dest = store._dir(project_id) / rel
     _download(video_url, dest)
     if not dest.is_file():
-        raise RuntimeError("视频下载失败")
+        raise RuntimeError("Tải video thất bại")
     store.persist_media(project_id, rel)
 
     version = existing or {
@@ -3741,7 +3744,7 @@ def export_edit_mp4(store: ProjectStore, project_id: str, episode_id: str) -> di
     from export_mp4 import ffmpeg_available
 
     if not ffmpeg_available():
-        raise RuntimeError("未检测到 FFmpeg")
+        raise RuntimeError("Máy chủ chưa có FFmpeg")
     state = store.load(project_id)
     if not state:
         raise FileNotFoundError("project not found")
@@ -3752,7 +3755,7 @@ def export_edit_mp4(store: ProjectStore, project_id: str, episode_id: str) -> di
     shots_by_id = {s["id"]: s for s in state.get("shots") or []}
     enabled = [c for c in edit.get("clips") or [] if c.get("enabled")]
     if not enabled:
-        raise RuntimeError("至少需要启用一个剪辑片段")
+        raise RuntimeError("Cần bật ít nhất một đoạn dựng")
 
     import subprocess
     import tempfile
@@ -3770,13 +3773,13 @@ def export_edit_mp4(store: ProjectStore, project_id: str, episode_id: str) -> di
         for i, clip in enumerate(enabled):
             shot = shots_by_id.get(clip["shotId"])
             if not shot:
-                raise RuntimeError(f"镜头缺失: {clip['shotId']}")
+                raise RuntimeError(f"Thiếu cảnh quay: {clip['shotId']}")
             vid = next((v for v in shot.get("videos") or [] if v["id"] == shot.get("selectedVideoId")), None)
             if not vid or not vid.get("path"):
-                raise RuntimeError(f"镜头 {shot.get('shotOrder')} 缺少可用视频")
+                raise RuntimeError(f"Cảnh {shot.get('shotOrder')} chưa có video dùng được")
             src = project / vid["path"]
             if not src.is_file():
-                raise RuntimeError(f"视频文件不存在: {vid['path']}")
+                raise RuntimeError(f"File video không tồn tại: {vid['path']}")
             start = float(clip.get("start") or 0)
             end = float(clip.get("end") or vid.get("duration") or shot.get("duration") or 5)
             dur = max(0.1, end - start)

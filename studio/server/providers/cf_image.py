@@ -49,7 +49,7 @@ def generate_image(*, prompt: str, ratio: str, out_path: Path) -> Path:
     token = api_token()
     account = account_id()
     if not token or not account:
-        raise CfImageError("未配置 CF_ACCOUNT_ID + CF_API_TOKEN（Cloudflare Workers AI）")
+        raise CfImageError("Chưa cấu hình CF_ACCOUNT_ID + CF_API_TOKEN (Cloudflare Workers AI)")
     model = active_model()
     aspect = {
         "9:16": "vertical 9:16 portrait composition",
@@ -78,7 +78,7 @@ def generate_image(*, prompt: str, ratio: str, out_path: Path) -> Path:
         detail = exc.read().decode("utf-8", errors="replace")[:400]
         raise CfImageError(f"Cloudflare Workers AI {exc.code}: {detail}") from exc
     except urllib.error.URLError as exc:
-        raise CfImageError(f"Cloudflare 连接失败: {exc.reason}") from exc
+        raise CfImageError(f"Kết nối Cloudflare thất bại: {exc.reason}") from exc
 
     result = payload.get("result") if isinstance(payload, dict) else None
     image_b64 = ""
@@ -87,13 +87,13 @@ def generate_image(*, prompt: str, ratio: str, out_path: Path) -> Path:
     elif isinstance(payload, dict):
         image_b64 = str(payload.get("image") or "")
     if not image_b64:
-        raise CfImageError(f"Cloudflare 未返回图片: {str(payload)[:240]}")
+        raise CfImageError(f"Cloudflare không trả về ảnh: {str(payload)[:240]}")
     try:
         blob = base64.b64decode(image_b64)
     except Exception as exc:
-        raise CfImageError("Cloudflare 图片 base64 解码失败") from exc
+        raise CfImageError("Giải mã base64 ảnh từ Cloudflare thất bại") from exc
     if not blob:
-        raise CfImageError("Cloudflare 返回空图片")
+        raise CfImageError("Cloudflare trả về ảnh rỗng")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_bytes(blob)
     return out_path

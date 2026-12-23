@@ -26,7 +26,7 @@ def _resolve_path() -> Path:
 
 
 @lru_cache(maxsize=1)
-def load_platform_config() -> dict[str, Any]:
+def _load_base() -> dict[str, Any]:
     """Load product config from shipped YAML (image is source of truth).
 
     Postgres only mirrors a snapshot for ops/backup — never override a newer
@@ -50,8 +50,62 @@ def load_platform_config() -> dict[str, Any]:
     return data
 
 
+# --- runtime overrides (admin console) -------------------------------------------------
+# The provider returns (version, {dotted.path: value}); it owns its own TTL cache so this stays
+# a dict lookup on the hot path.  The merged dict is rebuilt only when the version changes.
+_provider: Any = None
+_merged: tuple[Any, dict[str, Any]] | None = None
+
+
+def set_override_provider(fn: Any) -> None:
+    global _provider, _merged
+    _provider, _merged = fn, None
+
+
+def _apply(cfg: dict[str, Any], overrides: dict[str, Any]) -> dict[str, Any]:
+    import copy
+
+    out = copy.deepcopy(cfg)
+    for path, value in overrides.items():
+        node = out
+        parts = path.split(".")
+        for part in parts[:-1]:
+            nxt = node.get(part)
+            if not isinstance(nxt, dict):
+                nxt = node[part] = {}
+            node = nxt
+        node[parts[-1]] = value
+    return out
+
+
+def load_platform_config() -> dict[str, Any]:
+    global _merged
+    base = _load_base()
+    if _provider is None:
+        return base
+    try:
+        version, overrides = _provider()
+    except Exception:
+        return base
+    if not overrides:
+        return base
+    token = (id(base), version)
+    if _merged is None or _merged[0] != token:
+        _merged = (token, _apply(base, overrides))
+    return _merged[1]
+
+
+def _clear() -> None:
+    global _merged
+    _load_base.cache_clear()
+    _merged = None
+
+
+load_platform_config.cache_clear = _clear  # type: ignore[attr-defined]
+
+
 def reload_platform_config() -> dict[str, Any]:
-    load_platform_config.cache_clear()
+    _clear()
     return load_platform_config()
 
 
@@ -176,10 +230,10 @@ def _load_locale_pack(locale: str) -> dict[str, str]:
 
 def i18n_payload() -> dict[str, Any]:
     cfg = load_platform_config().get("i18n") or {}
-    locales = [str(x) for x in (cfg.get("locales") or ["zh", "en", "vi"]) if str(x).strip()]
+    locales = [str(x) for x in (cfg.get("locales") or ["vi", "en"]) if str(x).strip()]
     if not locales:
-        locales = ["zh", "en", "vi"]
-    default_locale = str(cfg.get("defaultLocale") or locales[0] or "zh")
+        locales = ["vi", "en"]
+    default_locale = str(cfg.get("defaultLocale") or locales[0] or "vi")
     messages = {loc: _load_locale_pack(loc) for loc in locales}
     return {
         "defaultLocale": default_locale,

@@ -62,8 +62,23 @@ _EVIDENCE: list[dict[str, Any]] = [
     },
 ]
 
+_EVIDENCE_VI = {
+    'scar': (('vết sẹo', 'sẹo', 'cổ tay'), ('sẹo', 'cổ tay'), 'Đại đặc tả vết sẹo trắng nhạt mặt trong cổ tay, ngón cái ấn lên, vết sẹo là chủ thể'),
+    'ring': (('chiếc nhẫn', 'nhẫn'), ('nhẫn',), 'Chủ thể là chiếc nhẫn này'),
+    'letter': (('lá thư', 'phong thư', 'bức thư'), ('lá thư', 'phong thư', 'bức thư'), 'Chủ thể là lá thư này'),
+    'photo': (('bức ảnh', 'tấm ảnh', 'tấm hình'), ('bức ảnh', 'tấm ảnh', 'tấm hình'), 'Chủ thể là bức ảnh này'),
+    'key': (('chìa khóa',), ('chìa khóa',), 'Chủ thể là chiếc chìa khóa này'),
+    'gun': (('khẩu súng', 'súng'), ('súng',), 'Trong khung có khẩu súng này'),
+    'blade': (('con dao', 'thanh kiếm', 'lưỡi dao'), ('con dao', 'thanh kiếm', 'lưỡi dao'), 'Chủ thể là món binh khí này'),
+}
+for _ev in _EVIDENCE:
+    _d, _m, _focus = _EVIDENCE_VI.get(_ev["id"], ((), (), ""))
+    _ev["dialogue"] = (*_d, *_ev["dialogue"])  # first entry is the one shown to users
+    _ev["must"] = (*_ev["must"], *_m)
+    _ev["focus"] = _focus or _ev["focus"]
+
 # Props that often hijack a shot when the line is about something else.
-_DISTRACTORS = ("手机", "屏幕", "平板", "偷拍")
+_DISTRACTORS = ("手机", "屏幕", "平板", "偷拍", "điện thoại", "màn hình", "máy tính bảng", "quay lén")
 
 _SPEAKER_RE = re.compile(r"^([^：:\n（(]{1,12})[：:]")
 _AT_RE = re.compile(r"@([^\s@,，。；;（）()]+)")
@@ -84,11 +99,11 @@ def _speaker(dialogue: str) -> str:
 
 
 def _strip_clauses(prompt: str, token: str) -> str:
-    parts = re.split(r"[。；;]", prompt)
+    parts = re.split(r"[。；;]|\.\s+", prompt)
     kept = [p.strip() for p in parts if p.strip() and token not in p]
     if not kept:
         return prompt
-    return "。".join(kept) + "。"
+    return ". ".join(k.rstrip(".") for k in kept) + "."
 
 
 def check_shot_prompt(
@@ -108,7 +123,7 @@ def check_shot_prompt(
         issues.append(
             {
                 "code": "speaker_missing",
-                "detail": f"对白说话人「{speaker}」没有出现在提示词里",
+                "detail": f"Người nói “{speaker}” không xuất hiện trong prompt",
             }
         )
 
@@ -120,7 +135,7 @@ def check_shot_prompt(
         issues.append(
             {
                 "code": "evidence_missing",
-                "detail": f"对白提到「{ev['dialogue'][0]}」，提示词没有把它画出来",
+                "detail": f"Thoại nhắc đến “{ev['dialogue'][0]}” nhưng prompt không vẽ ra",
             }
         )
 
@@ -131,22 +146,25 @@ def check_shot_prompt(
             line_has_other = any(
                 any(tok in body or tok in dialogue for tok in ev["dialogue"]) for ev in _EVIDENCE
             )
-            if line_has_other or token in ("手机", "屏幕", "偷拍"):
+            if line_has_other or token in ("手机", "屏幕", "偷拍", "điện thoại", "màn hình", "quay lén"):
                 if line_has_other:
                     issues.append(
                         {
                             "code": "distractor_prop",
-                            "detail": f"对白没提「{token}」，提示词却把它写成了画面",
+                            "detail": f"Thoại không nhắc “{token}” nhưng prompt lại đưa vào hình",
                         }
                     )
 
-    for tag in _AT_RE.findall(prompt):
+    for m in _AT_RE.finditer(prompt):
+        tag = m.group(1).rstrip(".:!?")
         base = tag.split("-", 1)[0]
-        if names and base not in names:
+        rest = prompt[m.start(1):]
+        # Vietnamese names contain spaces ("@Nữ chính"), so also match the whole name.
+        if names and base not in names and not any(rest.startswith(n) for n in names):
             issues.append(
                 {
                     "code": "unknown_asset",
-                    "detail": f"提示词 @{base} 不在本集角色/场景/道具库",
+                    "detail": f"Prompt @{base} không có trong kho nhân vật/bối cảnh/đạo cụ của tập",
                 }
             )
 
@@ -156,7 +174,7 @@ def check_shot_prompt(
         issues.append(
             {
                 "code": "scene_missing",
-                "detail": f"镜头场景「{scene}」没有写进提示词",
+                "detail": f"Bối cảnh “{scene}” chưa được ghi vào prompt",
             }
         )
 
@@ -190,14 +208,14 @@ def repair_shot_prompt(
 
     speaker = _speaker(dialogue)
     if speaker and speaker not in prompt:
-        prompt = f"说话人 @{speaker}。" + prompt
+        prompt = f"Người nói @{speaker}. " + prompt
 
     for ev in _EVIDENCE:
         if not any(tok in body or tok in dialogue for tok in ev["dialogue"]):
             continue
         if any(tok in prompt for tok in ev["must"]):
             continue
-        prompt = f"{ev['focus']}。" + prompt
+        prompt = f"{ev['focus']}. " + prompt
 
     line_has_other = any(
         any(tok in body or tok in dialogue for tok in ev["dialogue"]) for ev in _EVIDENCE
@@ -209,7 +227,7 @@ def repair_shot_prompt(
 
     scene = str(shot.get("sceneName") or "").strip()
     if scene and scene not in prompt:
-        prompt = prompt.rstrip("。") + f"。场景：{scene}。"
+        prompt = prompt.rstrip("。. ") + f". Bối cảnh: {scene}."
 
     shot_view = {**shot, "prompt": prompt}
     after = check_shot_prompt(shot_view, entity_names=entity_names)

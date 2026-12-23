@@ -194,13 +194,6 @@ export function AuthPage({ brand, tagline, authConfig, onAuthed, onClose, mode =
             <div className="flex rounded-lg border border-[var(--line)] p-0.5 text-[11px]">
               <button
                 type="button"
-                className={`rounded-md px-2 py-1 ${locale === "zh" ? "bg-white/10 text-white" : "text-white/50"}`}
-                onClick={() => setLocale("zh")}
-              >
-                {t("shell_locale_zh")}
-              </button>
-              <button
-                type="button"
                 className={`rounded-md px-2 py-1 ${locale === "en" ? "bg-white/10 text-white" : "text-white/50"}`}
                 onClick={() => setLocale("en")}
               >

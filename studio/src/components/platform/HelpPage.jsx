@@ -33,7 +33,7 @@ export function HelpPage({ config, onNeedKeys, onNavigate }) {
       description={page.description || tr("ui_help_how_to_use_the_film_workshop")}
       actions={
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="btn-secondary" onClick={() => onNeedKeys?.()}>{tr("ui_help_set_up_keys")}</button>
+          <button type="button" className="btn-secondary" onClick={() => onNeedKeys?.()}>{tr("shell_nav_wallet_label")}</button>
           <button type="button" className="btn-secondary" onClick={() => onNavigate?.("assets")}>{tr("ui_help_my_assets")}</button>
         </div>
       }

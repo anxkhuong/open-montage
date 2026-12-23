@@ -231,12 +231,12 @@ export function InspirePage({ config, onUsePrompt, onStartPortrait }) {
 
   const allLabel = t("inspire_filter_all");
   const promptList =
-    promptFilter === allLabel || promptFilter === "全部"
+    promptFilter === allLabel 
       ? prompts
       : prompts.filter((p) => p.tag === promptFilter);
 
   const scenarioList =
-    scenarioFilter === allLabel || scenarioFilter === "全部"
+    scenarioFilter === allLabel 
       ? scenarios
       : scenarios.filter((s) => s.platform === scenarioFilter);
 

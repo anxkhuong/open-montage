@@ -38,9 +38,9 @@ def _docx_text(data: bytes) -> str:
         parts = [p.text.strip() for p in doc.paragraphs if p.text and p.text.strip()]
         return "\n\n".join(parts)
     except ImportError as exc:
-        raise RuntimeError("服务器未安装 python-docx，无法解析 DOCX") from exc
+        raise RuntimeError("Máy chủ chưa cài python-docx, không đọc được DOCX") from exc
     except Exception as exc:
-        raise RuntimeError(f"DOCX 解析失败：{exc}") from exc
+        raise RuntimeError(f"Đọc DOCX thất bại: {exc}") from exc
 
 
 _SPEAKER_LINE = re.compile(r"^([^：:\n「」\"“]{1,24})\s*[：:]\s*(.+)$")

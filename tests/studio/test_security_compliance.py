@@ -192,7 +192,7 @@ def test_csrf_http(client):
     assert r.status_code == 403
 
 
-@pytest.mark.parametrize("loc", ["zh", "en", "vi"])
+@pytest.mark.parametrize("loc", ["vi", "en"])
 def test_legal_all_locales(client, loc):
     c, *_ = client
     for doc in ("terms", "privacy"):
@@ -201,8 +201,8 @@ def test_legal_all_locales(client, loc):
 
 
 def test_locale_packs_same_keys():
-    packs = {l: json.loads((ROOT / "studio/config/locales" / f"security.{l}.json").read_text()) for l in ("zh", "en", "vi")}
-    assert packs["zh"]["ui"].keys() == packs["en"]["ui"].keys() == packs["vi"]["ui"].keys()
+    packs = {l: json.loads((ROOT / "studio/config/locales" / f"security.{l}.json").read_text()) for l in ("vi", "en")}
+    assert packs["en"]["ui"].keys() == packs["vi"]["ui"].keys()
 
 
 # ---------- export / delete ----------

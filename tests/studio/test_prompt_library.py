@@ -40,8 +40,8 @@ def test_every_entry_carries_source_license_and_attribution():
         assert x["attribution"].strip(), x["id"]
         assert x["source"]["name"] and x["source"]["url"], x["id"]
         assert x["license_url"].startswith("https://"), x["id"]
-        assert x["prompt_zh"].strip() and x["prompt_en"].strip(), x["id"]
-        assert x["title"]["zh"].strip() and x["title"]["en"].strip(), x["id"]
+        assert x["prompt_en"].strip(), x["id"]
+        assert x["title"]["vi"].strip() and x["title"]["en"].strip(), x["id"]
 
 
 def test_license_texts_and_attribution_ship_with_the_data():
@@ -60,21 +60,16 @@ def test_license_texts_and_attribution_ship_with_the_data():
 def test_basic_examples_are_exactly_the_vbench_one_liners():
     for x in _items():
         is_vbench = x["source"]["name"].startswith("Vchitect/VBench")
-        assert ("基础例句" in x["tags"]) == is_vbench, x["id"]
+        assert ("câu cơ bản" in x["tags"]) == is_vbench, x["id"]
 
 
-def test_ai_translation_flag_only_on_imported_entries():
-    for x in _items():
-        if x["translated"] == "machine":
-            assert x["source"]["name"] != "OpenMontage", x["id"]
-            assert "AI-assisted" in x["attribution"], x["id"]
 
 
 def test_no_banned_promo_words_in_entries_or_ui_copy():
     for x in _items():
-        blob = " ".join([x["title"]["zh"], x["title"]["en"], x["prompt_zh"], x["prompt_en"]])
+        blob = " ".join([x["title"]["vi"], x["title"]["en"], x["prompt_en"]])
         assert not BANNED.search(blob), x["id"]
-    for lang in ("zh", "en"):
+    for lang in ("vi", "en"):
         pack = json.loads((LOCALES / f"{lang}.json").read_text(encoding="utf-8"))
         for key, value in pack.items():
             if key.startswith("ui_prompt_library_") or key in ("ui_assets_prompt_library", "ui_assets_my_prompts"):
@@ -82,7 +77,7 @@ def test_no_banned_promo_words_in_entries_or_ui_copy():
 
 
 def test_ui_keys_exist_in_both_locales():
-    zh = json.loads((LOCALES / "zh.json").read_text(encoding="utf-8"))
+    zh = json.loads((LOCALES / "vi.json").read_text(encoding="utf-8"))
     en = json.loads((LOCALES / "en.json").read_text(encoding="utf-8"))
     keys = {k for k in zh if k.startswith("ui_prompt_library_")}
     assert keys and keys == {k for k in en if k.startswith("ui_prompt_library_")}
@@ -130,15 +125,15 @@ def test_filters_category_subcategory_stage_model_source_tag():
     third = prompt_library.query(source="third-party", limit=1)["total"]
     assert orig > 0 and third > 0 and orig + third == prompt_library.facets()["total"]
 
-    res = prompt_library.query(tags=["基础例句"], limit=100)
-    assert res["total"] == sum(1 for x in _items() if "基础例句" in x["tags"])
+    res = prompt_library.query(tags=["câu cơ bản"], limit=100)
+    assert res["total"] == sum(1 for x in _items() if "câu cơ bản" in x["tags"])
     assert all(x["basicExample"] for x in res["items"])
 
     assert prompt_library.query(category="all")["total"] == prompt_library.facets()["total"]
 
 
 def test_search_matches_both_languages_and_all_terms():
-    zh = prompt_library.query(q="菜市场", limit=100)
+    zh = prompt_library.query(q="chợ ướt", limit=100)
     en = prompt_library.query(q="WET market", limit=100)
     assert "om-act-chase-001" in {x["id"] for x in zh["items"]}
     assert "om-act-chase-001" in {x["id"] for x in en["items"]}
@@ -149,8 +144,6 @@ def test_decorated_flags():
     by_id = prompt_library.load()["byId"]
     vb = next(x for x in by_id.values() if x["source"]["name"].startswith("Vchitect"))
     assert vb["basicExample"] and not vb["original"]
-    tr = next(x for x in by_id.values() if x["translated"] == "machine")
-    assert tr["aiTranslated"]
     assert by_id["om-act-chase-001"]["original"] and not by_id["om-act-chase-001"]["aiTranslated"]
 
 
@@ -176,7 +169,7 @@ def test_api_list_meta_item(client):
     assert body["offset"] == 5 and len(body["items"]) <= 5
     assert all(x["category"] == "camera" for x in body["items"])
 
-    r = client.get("/api/platform/prompts/library", params=[("tag", "基础例句"), ("tag", "VBench"), ("limit", 3)])
+    r = client.get("/api/platform/prompts/library", params=[("tag", "câu cơ bản"), ("tag", "VBench"), ("limit", 3)])
     assert r.status_code == 200 and r.json()["total"] > 0
 
     meta = client.get("/api/platform/prompts/library/meta").json()

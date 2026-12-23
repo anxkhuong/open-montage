@@ -1,6 +1,6 @@
-林夏：别回那通电话。
-周屿：太晚了。信号已经发出去了。
+Linh: Đừng gọi lại cuộc đó.
+Duy: Muộn rồi. Tín hiệu đã gửi đi.
 
-空荡的便利店灯管闪了一下。林夏把手机扣在柜台上。
-林夏：我们还有最后三分钟。
-周屿：够改写结局吗？
+Đèn ống cửa hàng tiện lợi vắng chớp một cái. Linh úp điện thoại xuống quầy.
+Linh: Mình còn ba phút cuối.
+Duy: Đủ để viết lại cái kết không?

@@ -196,7 +196,7 @@ def test_admin_console_and_is_admin_flag(env, monkeypatch):
 
 
 def test_legal_pages_are_public_and_localized(env):
-    for loc in ("zh", "en", "vi"):
+    for loc in ("vi", "en"):
         r = env.get(f"/api/legal/privacy?locale={loc}")
         assert r.status_code == 200 and r.json()["sections"] and r.json()["ui"]["privacy_export"]
 

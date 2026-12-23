@@ -80,7 +80,7 @@ def test_credits_and_plan_validation_and_audit():
     assert ac.adjust_credits(boss, org, 100, "")[1]["errorKey"] == "admin_reason_required"
     assert ac.adjust_credits(boss, org, 0, "r")[0] == 400
     assert ac.adjust_credits(boss, org, True, "r")[0] == 400
-    assert ac.adjust_credits(boss, org, 10**9, "r")[0] == 400
+    assert ac.adjust_credits(boss, org, 10**10, "r")[0] == 400
     assert ac.adjust_credits(boss, org, -1, "r")[1]["errorKey"] == "admin_balance_negative"
     assert ac.adjust_credits(boss, org, 100, "gift")[1]["balance"] == 100
     assert ac.adjust_credits(boss, "nope", 1, "r")[0] == 404
@@ -111,7 +111,7 @@ def test_audit_jsonl_file(tmp_path):
 def test_i18n_packs_complete():
     d = ROOT / "studio" / "config" / "locales"
     packs = {l: json.loads((d / f).read_text(encoding="utf-8")) for l, f in ac.config()["i18nPacks"].items()}
-    assert set(packs) == {"zh", "en", "vi"}
-    assert set(packs["zh"]) == set(packs["en"]) == set(packs["vi"])
+    assert set(packs) == {"vi", "en"}
+    assert set(packs["en"]) == set(packs["vi"])
     for p in packs.values():
         assert all(v.strip() for v in p.values())

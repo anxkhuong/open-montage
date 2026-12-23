@@ -44,11 +44,11 @@ def _set(**kwargs: Any) -> None:
 
 
 def _svg_keyframe(shot: dict, style: str, aspect: str) -> str:
-    desc_raw = (shot.get("description") or "镜头")[:180]
+    desc_raw = (shot.get("description") or "Cảnh quay")[:180]
     dialogue = xml.escape((shot.get("dialogue") or "")[:120])
     intent = xml.escape(str(shot.get("shot_intent") or "shot"))
     sid = xml.escape(str(shot.get("id") or ""))
-    style_e = xml.escape((style or "电影感")[:80])
+    style_e = xml.escape((style or "Điện ảnh")[:80])
     if aspect == "16:9":
         w, h = 1280, 720
     elif aspect == "1:1":
@@ -88,7 +88,7 @@ def _write_keyframe(project: Path, shot: dict, bible: dict | None) -> Path:
     out_dir = project / "renders" / "keyframes"
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"{shot['id']}.svg"
-    style = (bible or {}).get("visual_style") or "当代都市夜戏"
+    style = (bible or {}).get("visual_style") or "Phố đêm đô thị đương đại"
     aspect = shot.get("aspect_ratio") or "9:16"
     path.write_text(_svg_keyframe(shot, style, aspect), encoding="utf-8")
     return path
@@ -234,8 +234,8 @@ def write_entity_board(project: Path, entity: str, item: dict, visual_style: str
     blurb = xml.escape(
         str(item.get("appearance") or item.get("description") or item.get("look") or "")[:200]
     )
-    style = xml.escape((visual_style or "短剧定妆")[:60])
-    kind_label = {"character": "角色定妆", "location": "场景空镜", "prop": "关键道具"}.get(entity, entity)
+    style = xml.escape((visual_style or "Tạo hình phim ngắn")[:60])
+    kind_label = {"character": "Tạo hình nhân vật", "location": "Cảnh trống", "prop": "Đạo cụ chính"}.get(entity, entity)
     path = out_dir / f"{eid}.svg"
     path.write_text(
         f"""<?xml version="1.0" encoding="UTF-8"?>

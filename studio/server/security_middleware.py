@@ -24,12 +24,10 @@ from security_config import security_config
 
 MESSAGES = {
     "rate_limited": {
-        "zh": "请求过于频繁，请 {retry} 秒后再试",
         "en": "Too many requests, retry in {retry}s",
         "vi": "Quá nhiều yêu cầu, vui lòng thử lại sau {retry} giây",
     },
     "csrf_blocked": {
-        "zh": "跨站请求被拒绝",
         "en": "Cross-site request rejected",
         "vi": "Yêu cầu từ trang khác bị từ chối",
     },

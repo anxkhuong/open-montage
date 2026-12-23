@@ -52,10 +52,10 @@ def _size_for_ratio(ratio: str) -> tuple[int, int]:
 
 def generate_image(*, prompt: str, ratio: str, out_path: Path) -> Path:
     if not configured():
-        raise PollinationsImageError("Pollinations 出图已关闭（POLLINATIONS_IMAGE=0）")
+        raise PollinationsImageError("Tạo ảnh Pollinations đã tắt (POLLINATIONS_IMAGE=0)")
     text = (prompt or "").strip()[:1800]
     if not text:
-        raise PollinationsImageError("prompt 为空")
+        raise PollinationsImageError("prompt đang trống")
     width, height = _size_for_ratio(ratio)
     model = active_model()
     qs = urllib.parse.urlencode(
@@ -84,10 +84,10 @@ def generate_image(*, prompt: str, ratio: str, out_path: Path) -> Path:
         detail = exc.read().decode("utf-8", errors="replace")[:400]
         raise PollinationsImageError(f"Pollinations {exc.code}: {detail}") from exc
     except urllib.error.URLError as exc:
-        raise PollinationsImageError(f"Pollinations 连接失败: {exc.reason}") from exc
+        raise PollinationsImageError(f"Kết nối Pollinations thất bại: {exc.reason}") from exc
     if not blob or ("json" in ctype and blob[:1] == b"{"):
         raise PollinationsImageError(
-            f"Pollinations 未返回图片: {(blob[:200] or b'').decode('utf-8', errors='replace')}"
+            f"Pollinations không trả về ảnh: {(blob[:200] or b'').decode('utf-8', errors='replace')}"
         )
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_bytes(blob)

@@ -129,6 +129,31 @@ def _write_disk_map(path: Path, data: dict[str, str]) -> None:
         pass
 
 
+def byok_enabled() -> bool:
+    """``byok.enabled`` in platform.yaml.  Off (ThonIT default): only platform keys are used."""
+    env = os.environ.get("STUDIO_BYOK", "").strip()
+    if env:
+        return env != "0"
+    try:
+        from platform_config import load_platform_config
+
+        return bool((load_platform_config().get("byok") or {}).get("enabled"))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def is_preference_key(name: str) -> bool:
+    """Non-secret choices a user may still keep for themselves (which model / backend)."""
+    return name.endswith(("_MODEL", "_BACKEND", "_VOICE")) or name in {"LLM_PROVIDER", "STUDIO_FREE_FIRST", "STUDIO_MEDIA_QA"}
+
+
+def _restrict(loaded: dict[str, str], shared: dict[str, str]) -> dict[str, str]:
+    """BYOK off: platform values only, overlaid with the caller's preference keys."""
+    if byok_enabled():
+        return loaded
+    return {**shared, **{k: v for k, v in loaded.items() if is_preference_key(k)}}
+
+
 def _read_merged_secrets() -> dict[str, str]:
     """Current-user secrets overlaid on shared instance secrets."""
     global _cache, _cache_key
@@ -140,7 +165,7 @@ def _read_merged_secrets() -> dict[str, str]:
     # kept serving the previous checkpoint to background jobs.
     if _pg_enabled():
         _invalidate_cache()
-    cache_key = f"pg:{_pg_enabled()}:{path}"
+    cache_key = f"pg:{_pg_enabled()}:{byok_enabled()}:{path}"
     if _cache is not None and _cache_key == cache_key:
         return _cache
 
@@ -152,12 +177,12 @@ def _read_merged_secrets() -> dict[str, str]:
         # If user key missing entirely, treat as empty overlay (not disk).
         if user is None:
             user = {}
-        loaded = {**shared, **user}
+        loaded = _restrict({**shared, **user}, shared)
         # One-time migrate: PG empty but disk has data → push disk into PG.
         if not loaded:
             disk_shared = _load_file(shared_path)
             disk_user = _load_file(path) if path != shared_path else {}
-            migrated = {**disk_shared, **disk_user}
+            migrated = _restrict({**disk_shared, **disk_user}, disk_shared)
             if migrated:
                 if disk_shared:
                     try:
@@ -175,9 +200,10 @@ def _read_merged_secrets() -> dict[str, str]:
         if path.name == "secrets.json":
             shared = Path(_projects_root) / ".studio_secrets.json"
             if shared.is_file() and shared != path:
-                merged = dict(_load_file(shared))
-                merged.update(loaded)
-                loaded = merged
+                base_vals = _load_file(shared)
+                loaded = _restrict({**base_vals, **loaded}, base_vals)
+            elif not byok_enabled():
+                loaded = _restrict(loaded, {})
 
     _cache = loaded
     _cache_key = cache_key
@@ -347,7 +373,7 @@ def _comfyui_public() -> dict[str, Any]:
             "deviceName": "",
             "error": "",
             "hint": (
-                "本机填 http://127.0.0.1:8188；云端可租 gpuhome.cc/market 的 ComfyUI 镜像并开放端口。"
+                "Máy cục bộ điền http://127.0.0.1:8188; trên mây thuê image ComfyUI tại gpuhome.cc/market và mở cổng."
             ),
             **api_meta,
         }
@@ -391,9 +417,9 @@ def _studio_image_models(
     from providers.nvidia_flux import MODELS
 
     labels = {
-        "flux-3-image-klein": "FLUX 3 Image Klein（免费 · NVIDIA）",
-        "flux.1-schnell": "FLUX.1 schnell（免费 · NVIDIA）",
-        "flux.2-klein-4b": "FLUX.2 klein 4B（免费 · NVIDIA）",
+        "flux-3-image-klein": "FLUX 3 Image Klein (miễn phí · NVIDIA)",
+        "flux.1-schnell": "FLUX.1 schnell (miễn phí · NVIDIA)",
+        "flux.2-klein-4b": "FLUX.2 klein 4B (miễn phí · NVIDIA)",
     }
     for mid in MODELS:
         out.append(
@@ -417,7 +443,7 @@ def _studio_image_models(
                     "id": f"cloudflare:{mid}",
                     "backend": "cloudflare",
                     "model": mid,
-                    "label": "FLUX.1 schnell（免费 · Cloudflare Neurons）",
+                    "label": "FLUX.1 schnell (miễn phí · Cloudflare Neurons)",
                     "group": "免费 · Cloudflare",
                     "freeTier": True,
                 }
@@ -435,7 +461,7 @@ def _studio_image_models(
                     "id": f"pollinations:{mid}",
                     "backend": "pollinations",
                     "model": mid,
-                    "label": f"{mid}（免费 · Pollinations 免 Key）",
+                    "label": f"{mid} (miễn phí · Pollinations)",
                     "group": "免费 · Pollinations",
                     "freeTier": True,
                 }
@@ -453,7 +479,7 @@ def _studio_image_models(
                     "id": f"hf:{mid}",
                     "backend": "hf",
                     "model": mid,
-                    "label": f"{mid.split('/')[-1]}（免费 · Hugging Face）",
+                    "label": f"{mid.split('/')[-1]} (miễn phí · Hugging Face)",
                     "group": "免费 · Hugging Face",
                     "freeTier": True,
                 }
@@ -597,35 +623,35 @@ def _studio_audio_models() -> list[dict[str, Any]]:
             "id": "edge:multi",
             "backend": "edge",
             "model": "multi",
-            "label": "Edge · 按角色分音色",
+            "label": "Edge · mỗi nhân vật một giọng",
             "group": "Edge TTS",
         },
         {
-            "id": "edge:zh-CN-XiaoxiaoNeural",
+            "id": "edge:vi-VN-HoaiMyNeural",
             "backend": "edge",
-            "model": "zh-CN-XiaoxiaoNeural",
-            "label": "Edge · 晓晓",
+            "model": "vi-VN-HoaiMyNeural",
+            "label": "Edge · Hoài My",
             "group": "Edge TTS",
         },
         {
-            "id": "edge:zh-CN-YunxiNeural",
+            "id": "edge:vi-VN-NamMinhNeural",
             "backend": "edge",
-            "model": "zh-CN-YunxiNeural",
-            "label": "Edge · 云希",
+            "model": "vi-VN-NamMinhNeural",
+            "label": "Edge · Nam Minh",
             "group": "Edge TTS",
         },
         {
-            "id": "edge:zh-CN-YunjianNeural",
+            "id": "edge:en-US-GuyNeural",
             "backend": "edge",
-            "model": "zh-CN-YunjianNeural",
-            "label": "Edge · 云健",
+            "model": "en-US-GuyNeural",
+            "label": "Edge · Guy",
             "group": "Edge TTS",
         },
         {
-            "id": "edge:zh-CN-XiaoyiNeural",
+            "id": "edge:en-US-JennyNeural",
             "backend": "edge",
-            "model": "zh-CN-XiaoyiNeural",
-            "label": "Edge · 晓伊",
+            "model": "en-US-JennyNeural",
+            "label": "Edge · Jenny",
             "group": "Edge TTS",
         },
     ]
@@ -865,7 +891,7 @@ def save_secrets(
         except Exception as exc:
             # Last-resort disk write if PG fails mid-request.
             _write_disk_map(path, current)
-            raise RuntimeError(f"保存密钥到 Postgres 失败: {exc}") from exc
+            raise RuntimeError(f"Lưu khóa vào Postgres thất bại: {exc}") from exc
     else:
         _write_disk_map(path, current)
 

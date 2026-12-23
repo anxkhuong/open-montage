@@ -107,5 +107,5 @@ def transport_for(kind: str) -> LlmTransport:
         return found
     fallback = LLM_TRANSPORTS.get("openai")
     if fallback is None:
-        raise RuntimeError(f"未注册的 LLM 协议: {kind}")
+        raise RuntimeError(f"Giao thức LLM chưa được đăng ký: {kind}")
     return fallback

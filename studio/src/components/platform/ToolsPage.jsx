@@ -254,11 +254,11 @@ export function ToolsPage({ config, onOpenTool, onNavigate, onStartCreate }) {
         <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {(workflow.steps || []).map((step, index) => {
             const stepMap = {
-              定剧本: "script",
-              选演员: "character",
-              拍画面: "storyboard",
-              做配音: "audio",
-              剪成片: "edit",
+              "Kịch bản": "script",
+              "Tuyển diễn viên": "character",
+              "Quay phim": "storyboard",
+              "Lồng tiếng": "audio",
+              "Dựng thành phẩm": "edit",
             };
             const workshopStep = stepMap[step.title] || step.step;
             return (

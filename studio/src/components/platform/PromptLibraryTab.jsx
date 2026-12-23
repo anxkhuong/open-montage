@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookmarkPlus, Clapperboard, Copy, ExternalLink, Languages, Loader2, Search, X } from "lucide-react";
+import { BookmarkPlus, Clapperboard, Copy, ExternalLink, Loader2, Search, X } from "lucide-react";
 import { api } from "../../api";
 import { toast } from "../../lib/toast";
 import { getLocale, pickLocale, tr, useLocale } from "../../lib/i18n";
 
 const PAGE_SIZE = 24;
 const STAGES = ["script", "character", "scene", "prop", "storyboard", "voice", "edit"];
-const CREDITS_FALLBACK = "https://github.com/charliewwdev/OpenMontage/blob/main/prompts/library/ATTRIBUTION.md";
+const CREDITS_FALLBACK = "";
 const HIDDEN_TAGS = new Set(["VBench"]);
 
 export function stageLabel(stage) {
@@ -17,16 +17,9 @@ export function modelLabel(model) {
   return model === "generic" ? tr("ui_prompt_library_model_generic") : model;
 }
 
-/** Text shown for an entry in the given language, falling back to the other side. */
-export function entryText(item, lang) {
-  if (!item) return "";
-  return lang === "en" ? item.prompt_en || item.prompt_zh || "" : item.prompt_zh || item.prompt_en || "";
-}
-
-/** The AI-assisted marker belongs to the side that was translated, not the original. */
-export function showsAiTranslation(item, lang) {
-  if (!item?.aiTranslated) return false;
-  return (item.lang_origin || "en") !== lang;
+/** Prompt bodies are English (what the video models read best); titles are localized. */
+export function entryText(item) {
+  return item?.prompt_en || "";
 }
 
 function Chip({ active, children, onClick }) {
@@ -37,16 +30,13 @@ function Chip({ active, children, onClick }) {
   );
 }
 
-function PromptCard({ item, uiLang, authed, onTag, onUseInNewProject, onRequireAuth }) {
+function PromptCard({ item, authed, onTag, onUseInNewProject, onRequireAuth }) {
   useLocale();
-  const [lang, setLang] = useState(uiLang);
   const [saving, setSaving] = useState(false);
-  useEffect(() => setLang(uiLang), [uiLang]);
-  const text = entryText(item, lang);
+  const text = entryText(item);
   const title = pickLocale(item.title) || item.id;
-  const other = lang === "en" ? "zh" : "en";
   const src = item.source || {};
-  const tags = (item.tags || []).filter((t) => !HIDDEN_TAGS.has(t) && t !== "基础例句" && t !== "原创");
+  const tags = (item.tags || []).filter((t) => !HIDDEN_TAGS.has(t) && t !== "câu cơ bản" && t !== "gốc");
 
   const save = async () => {
     if (!authed) {
@@ -100,28 +90,11 @@ function PromptCard({ item, uiLang, authed, onTag, onUseInNewProject, onRequireA
             {tr("ui_prompt_library_original")}
           </span>
         ) : null}
-        {showsAiTranslation(item, lang) ? (
-          <span
-            className="rounded-full border border-sky-300/30 bg-sky-300/10 px-2 py-0.5 text-[11px] text-sky-200"
-            title={tr("ui_prompt_library_ai_translated_hint")}
-          >
-            {tr("ui_prompt_library_ai_translated")}
-          </span>
-        ) : null}
       </div>
       <div className="mt-2 flex items-start justify-between gap-2">
         <h3 className="text-sm font-semibold text-white">{title}</h3>
-        <button
-          type="button"
-          className="inline-flex shrink-0 items-center gap-1 text-[11px] text-white/45 hover:text-white/75"
-          onClick={() => setLang(other)}
-          title={other === "en" ? tr("ui_prompt_library_show_en") : tr("ui_prompt_library_show_zh")}
-        >
-          <Languages className="h-3 w-3" aria-hidden />
-          {other === "en" ? tr("ui_prompt_library_show_en") : tr("ui_prompt_library_show_zh")}
-        </button>
       </div>
-      <p className="mt-2 line-clamp-6 flex-1 whitespace-pre-line text-sm leading-7 text-white/80" lang={lang === "en" ? "en" : "zh-CN"}>
+      <p className="mt-2 line-clamp-6 flex-1 whitespace-pre-line text-sm leading-7 text-white/80" lang="en">
         {text}
       </p>
       {tags.length ? (
@@ -193,7 +166,6 @@ function PromptCard({ item, uiLang, authed, onTag, onUseInNewProject, onRequireA
 
 export function PromptLibraryTab({ authed = false, onRequireAuth, onUseInNewProject }) {
   useLocale();
-  const uiLang = getLocale() === "zh" ? "zh" : "en";
   const [meta, setMeta] = useState(null);
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
@@ -368,7 +340,6 @@ export function PromptLibraryTab({ authed = false, onRequireAuth, onUseInNewProj
               <PromptCard
                 key={item.id}
                 item={item}
-                uiLang={uiLang}
                 authed={authed}
                 onTag={setTag}
                 onRequireAuth={onRequireAuth}

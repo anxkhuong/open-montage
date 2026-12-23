@@ -17,10 +17,10 @@ export function extractDialogueLines(content, opts = {}) {
   const seen = new Set();
 
   const push = (speaker, spoken) => {
-    const sp = String(speaker || "旁白")
+    const sp = String(speaker || "Lời dẫn")
       .trim()
       .replace(/(问|说|道|喊|叫|答)$/, "")
-      .slice(0, 24) || "旁白";
+      .slice(0, 24) || "Lời dẫn";
     const tx = String(spoken || "")
       .replace(/^["「”]|["」”]$/g, "")
       .trim();
@@ -50,7 +50,7 @@ export function extractDialogueLines(content, opts = {}) {
       // Prefer nearby name before the quote: 玛蒂尔德含泪说「…」
       const before = line.slice(0, qm.index);
       const nameHit = before.match(/([\u4e00-\u9fff·]{2,12})[^「""]{0,12}$/);
-      push(nameHit?.[1] || "对白", qm[1]);
+      push(nameHit?.[1] || "Thoại", qm[1]);
     }
     if (!hit && lines.length === 0 && /[\u4e00-\u9fff]{8,}/.test(line) && !/昏黄|公寓|斑驳|木质/.test(line)) {
       // keep pure narration only as last resort later
@@ -62,7 +62,7 @@ export function extractDialogueLines(content, opts = {}) {
     for (const raw of text.split(/\r?\n/)) {
       const line = raw.replace(/^[-*]\s+/, "").trim();
       if (line.length >= 8 && line.length <= 80 && !/^(内景|外景|\[)/.test(line)) {
-        push("旁白", line);
+        push("Lời dẫn", line);
       }
       if (lines.length >= 6) break;
     }

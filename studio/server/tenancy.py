@@ -96,9 +96,11 @@ def _sign(payload_part: str) -> str:
     return hmac.new(_secret(), payload_part.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
-def issue_token(user: dict[str, Any], tenant_id: str, ttl: int = TOKEN_TTL_SECONDS) -> str:
+def issue_token(user: dict[str, Any], tenant_id: str, ttl: int = TOKEN_TTL_SECONDS, imp: str = "") -> str:
     now = int(time.time())
     payload = {"uid": user["id"], "tid": tenant_id, "ver": user["token_version"], "iat": now, "exp": now + ttl}
+    if imp:  # admin impersonation: id of the administrator acting as this user
+        payload["imp"] = imp
     part = _b64(json.dumps(payload, separators=(",", ":")).encode("utf-8"))
     return f"{TOKEN_PREFIX}{part}.{_sign(part)}"
 
@@ -600,10 +602,21 @@ def register(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
     if not created:
         return _err(409, "email already registered")
     user, org = created
+    _emit("register", user=user)
     return 201, {"ok": True, "data": _session(store, user, org["id"]), "msg": "ok"}
 
 
 LOGIN_HOOKS: list = []
+
+
+def _emit(event: str, *, user: dict[str, Any] | None = None, email: str = "", ok: bool = True, detail: dict[str, Any] | None = None) -> None:
+    try:
+        import admin_store
+
+        admin_store.log_event(event, user_id=(user or {}).get("id", ""), email=(user or {}).get("email", "") or email,
+                              ok=ok, detail=detail)
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def login(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
@@ -611,12 +624,15 @@ def login(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
     email = _norm_email(body.get("email"))
     password = str(body.get("password") or "")
     if _locked(email):
+        _emit("login", email=email, ok=False, detail={"reason": "locked"})
         return _err(429, "too many failed attempts; try again later")
     user = store.get_user_by_email(email)
     # Always run a hash so response time doesn't reveal whether the email exists.
     ok = verify_password(password, user["password_hash"] if user else hash_password("x"))
     if not user or not ok or user.get("disabled"):
         _note_failure(email)
+        reason = "unknown_email" if not user else ("disabled" if ok and user.get("disabled") else "bad_password")
+        _emit("login", user=user, email=email, ok=False, detail={"reason": reason})
         return _err(401, "invalid email or password")
     mfa = store.get_totp(user["id"]) if hasattr(store, "get_totp") else None
     if mfa and mfa.get("enabled"):
@@ -625,6 +641,7 @@ def login(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         if not account_security.check_totp(user["id"], str(body.get("code") or "")):
             if body.get("code"):
                 _note_failure(email)  # wrong codes count towards the lockout
+            _emit("login", user=user, ok=False, detail={"reason": "mfa_required" if not body.get("code") else "bad_code"})
             return 401, {"ok": False, "error": "second factor required", "mfaRequired": True}
     if hasattr(store, "clear_failures"):
         store.clear_failures(email)
@@ -633,6 +650,7 @@ def login(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
     orgs = store.list_user_orgs(user["id"])
     if not orgs:
         return _err(403, "account has no workspace")
+    _emit("login", user=user, detail={"mfa": bool(mfa and mfa.get("enabled"))})
     for hook in LOGIN_HOOKS:  # e.g. cancel a pending soft deletion (app.py registers it)
         try:
             hook(user["id"])
@@ -656,6 +674,7 @@ def resolve_token(token: str) -> dict[str, Any] | None:
     return {
         "id": user["id"], "userId": user["id"], "username": user["name"] or user["email"],
         "email": user["email"], "avatar": "", "tenantId": member["org_id"], "role": member["role"], "saas": True,
+        **({"impersonatedBy": str(payload["imp"])} if payload.get("imp") else {}),
     }
 
 
@@ -668,7 +687,10 @@ def me(token: str) -> tuple[int, dict[str, Any]]:
 
 def logout(token: str) -> tuple[int, dict[str, Any]]:
     payload = parse_token(token)
+    if payload and payload.get("imp"):  # impersonation ends without touching the real user's sessions
+        return 200, {"ok": True, "data": None}
     if payload and resolve_token(token):
+        _emit("logout", user=get_store().get_user(str(payload["uid"])))
         get_store().bump_token_version(str(payload["uid"]))  # revokes ALL sessions of this user
     return 200, {"ok": True, "data": None}
 
@@ -688,6 +710,7 @@ def change_password(token: str, body: dict[str, Any]) -> tuple[int, dict[str, An
     if len(new) < MIN_PASSWORD_LEN:
         return _err(400, f"password must be at least {MIN_PASSWORD_LEN} characters")
     store.set_password(user["id"], hash_password(new))
+    _emit("password_change", user=row)
     fresh = store.get_user(user["id"])
     return 200, {"ok": True, "data": _session(store, fresh, user["tenantId"])}
 

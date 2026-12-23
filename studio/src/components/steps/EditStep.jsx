@@ -20,6 +20,7 @@ import { toast } from "../../lib/toast";
 import { ModalOverlay } from "../ModalPortal";
 
 import { tr, useLocale } from "../../lib/i18n";
+import { parseRefNames, refTagPattern } from "../../lib/refTags";
 
 function clipId() {
   return typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -39,10 +40,6 @@ function fullClip(shot) {
 
 function clipDuration(clip) {
   return Math.max(0.1, Number(clip.end || 0) - Number(clip.start || 0));
-}
-
-function parseRefNames(prompt = "") {
-  return [...String(prompt).matchAll(/@([^\s@,，。；;（）()]+)/g)].map((m) => m[1].split("-")[0]);
 }
 
 function parseDialogue(raw = "") {
@@ -66,16 +63,16 @@ function originalBeat(content = "", shotOrder) {
 
 function inferTimeOfDay(shot) {
   const blob = `${shot?.prompt || ""} ${shot?.action || ""} ${shot?.sceneName || ""}`;
-  if (/夜|深夜|夜晚|霓虹|月光/.test(blob)) return tr("ui_edit_night");
-  if (/黄昏|夕阳|傍晚/.test(blob)) return tr("ui_edit_dusk");
-  if (/清晨|黎明|破晓/.test(blob)) return tr("ui_edit_dawn");
-  if (/白天|午后|晴/.test(blob)) return tr("ui_edit_day");
+  if (/đêm|tối|夜|深夜|夜晚|霓虹|月光/.test(blob)) return tr("ui_edit_night");
+  if (/hoàng hôn|chiều|黄昏|夕阳|傍晚/.test(blob)) return tr("ui_edit_dusk");
+  if (/bình minh|sáng sớm|清晨|黎明|破晓/.test(blob)) return tr("ui_edit_dawn");
+  if (/ban ngày|nắng|白天|午后|晴/.test(blob)) return tr("ui_edit_day");
   return "—";
 }
 
 function PromptWithChips({ prompt, entityByName, activeNames }) {
   useLocale();
-  const parts = String(prompt || "").split(/(@[^\s@,，。；;（）()]+)/g);
+  const parts = String(prompt || "").split(refTagPattern(entityByName?.keys?.() || []));
   return (
     <p className="text-[13px] leading-6 text-[var(--ink)]/90">
       {parts.map((part, i) => {
@@ -210,13 +207,13 @@ export function EditStep({ projectId, bundle, setBusyMsg, onBundle, onRefresh, f
   }, [episodeEntities]);
 
   const activeRefNames = useMemo(() => {
-    const names = new Set(parseRefNames(selectedShot?.prompt || ""));
+    const names = new Set(parseRefNames(selectedShot?.prompt || "", entityByName.keys()));
     for (const c of selectedShot?.characters || []) names.add(String(c));
     if (selectedShot?.sceneName) names.add(String(selectedShot.sceneName));
     const dlg = parseDialogue(selectedShot?.dialogue || "");
     if (dlg?.speaker) names.add(dlg.speaker);
     return names;
-  }, [selectedShot]);
+  }, [selectedShot, entityByName]);
 
   useEffect(() => {
     if (focusEpisodeId && episodes.some((item) => item.id === focusEpisodeId) && focusEpisodeId !== episodeId) {
@@ -691,7 +688,7 @@ export function EditStep({ projectId, bundle, setBusyMsg, onBundle, onRefresh, f
                             <PromptWithChips
                               prompt={shot.prompt || shot.action || tr("ui_edit_no_shot_prompt")}
                               entityByName={entityByName}
-                              activeNames={active ? activeRefNames : new Set(parseRefNames(shot.prompt || ""))}
+                              activeNames={active ? activeRefNames : new Set(parseRefNames(shot.prompt || "", entityByName.keys()))}
                             />
                             <DialogueCard dialogue={shot.dialogue} entityByName={entityByName} />
                           </>

@@ -25,7 +25,7 @@ LIBRARY_DIRS = (
 CREDITS_URL = "https://github.com/charliewwdev/OpenMontage/blob/main/prompts/library/ATTRIBUTION.md"
 MAX_LIMIT = 100
 DEFAULT_LIMIT = 24
-BASIC_EXAMPLE_TAG = "基础例句"
+BASIC_EXAMPLE_TAG = "câu cơ bản"
 
 _lock = threading.Lock()
 _cache: dict[str, Any] | None = None
@@ -49,9 +49,8 @@ def _search_blob(item: dict[str, Any]) -> str:
     title = item.get("title") or {}
     parts = [
         item.get("id"),
-        title.get("zh"),
+        title.get("vi"),
         title.get("en"),
-        item.get("prompt_zh"),
         item.get("prompt_en"),
         item.get("subcategory"),
         " ".join(item.get("tags") or []),
@@ -64,7 +63,7 @@ def _decorate(item: dict[str, Any]) -> dict[str, Any]:
     tags = list(item.get("tags") or [])
     out["basicExample"] = BASIC_EXAMPLE_TAG in tags
     out["aiTranslated"] = item.get("translated") == "machine"
-    out["original"] = (item.get("source") or {}).get("name") == "OpenMontage"
+    out["original"] = (item.get("source") or {}).get("name") == "OpenMontage"  # upstream attribution
     return out
 
 
@@ -95,7 +94,7 @@ def load(force: bool = False) -> dict[str, Any]:
 
 def _norm(value: str | None) -> str:
     v = (value or "").strip()
-    return "" if v.lower() in ("", "all", "*", "全部") else v
+    return "" if v.lower() in ("", "all", "*", "tất cả") else v
 
 
 def query(

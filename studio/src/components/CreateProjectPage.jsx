@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Clapperboard, KeyRound, Loader2, Plus, RotateCcw, Sparkles, Upload, Wand2 } from "lucide-react";
 import { api } from "../api";
-import { requireGithubStar } from "../lib/githubStar";
 import { requireCapability, toastMaybeKeys } from "../lib/keys";
 import { toast } from "../lib/toast";
 import { AspectRatioPicker } from "./project-settings/AspectRatioPicker";
@@ -73,7 +72,6 @@ export function CreateProjectPage({ config, entryMode = null, onBack, onCreated,
   };
 
   const optimizeBrief = async () => {
-    if (!(await requireGithubStar())) return;
     if (!requireCapability(config?.capabilities, "deepseek", onNeedKeys, tr("ui_create_project_text_llm_key"))) return;
     if (!form.brief.trim()) return toast.error(tr("ui_create_project_write_a_one_sentence_story_idea"));
     if (!form.genre.trim()) return toast.error(tr("ui_create_project_pick_a_genre_or_enter_a"));
@@ -137,11 +135,9 @@ export function CreateProjectPage({ config, entryMode = null, onBack, onCreated,
     if (!form.brief.trim()) return toast.error(tr("ui_create_project_write_a_one_sentence_idea_or"));
     if (!form.genre.trim()) return toast.error(tr("ui_create_project_pick_a_genre_or_enter_a"));
     if (!form.visualStyle.trim()) return toast.error(tr("ui_create_project_pick_a_visual_style"));
-    if (!(await requireGithubStar())) return;
     if (!requireCapability(caps, "deepseek", onNeedKeys, tr("ui_create_project_text_llm_key"))) return;
     if (!caps.seedream || !caps.seedance) {
       toast.error(tr("ui_create_project_the_full_pipeline_needs_seedream_seedance"));
-      onNeedKeys?.();
       return;
     }
     setAutoRunning(true);
@@ -206,17 +202,6 @@ export function CreateProjectPage({ config, entryMode = null, onBack, onCreated,
           </div>
         </div>
       </header>
-
-      {!config?.capabilities?.deepseek ? (
-        <section className="mt-4 flex flex-col gap-3 rounded-2xl border border-[#f59e0b]/40 bg-[linear-gradient(90deg,rgba(245,158,11,.16),rgba(239,68,68,.1))] px-4 py-4 md:flex-row md:items-center md:justify-between md:px-5">
-          <div className="text-sm text-white/85">
-            <strong className="block">{tr("ui_create_project_ai_brief_polishing_needs_a_text")}</strong>
-            <span className="mt-1 block text-white/60">{tr("ui_create_project_you_can_create_the_project_now")}</span>
-          </div>
-          <button type="button" className="btn-primary shrink-0" onClick={() => onNeedKeys?.()}>
-            <KeyRound className="h-4 w-4" />{" "}{tr("ui_create_project_set_up_keys")}</button>
-        </section>
-      ) : null}
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-6">

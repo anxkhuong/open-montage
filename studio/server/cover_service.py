@@ -19,10 +19,10 @@ def cover_formats() -> list[dict[str, Any]]:
     except Exception:
         pass
     return [
-        {"id": "portrait_9_16", "label": "竖版封面", "ratio": "9:16", "description": "短剧 / 抖音"},
-        {"id": "landscape_16_9", "label": "横版封面", "ratio": "16:9", "description": "横屏预览"},
-        {"id": "square_1_1", "label": "方版封面", "ratio": "1:1", "description": "社媒方图"},
-        {"id": "social_4_5", "label": "社媒封面", "ratio": "4:5", "description": "信息流"},
+        {"id": "portrait_9_16", "label": "Bìa dọc", "ratio": "9:16", "description": "Phim ngắn / TikTok"},
+        {"id": "landscape_16_9", "label": "Bìa ngang", "ratio": "16:9", "description": "Xem ngang"},
+        {"id": "square_1_1", "label": "Bìa vuông", "ratio": "1:1", "description": "Ảnh vuông mạng xã hội"},
+        {"id": "social_4_5", "label": "Bìa mạng xã hội", "ratio": "4:5", "description": "Bảng tin"},
     ]
 
 
@@ -154,7 +154,7 @@ def set_cover_from_video(
         at_sec=at_sec,
     )
     if not ok:
-        raise RuntimeError("封面抽帧失败")
+        raise RuntimeError("Không trích được khung bìa từ video")
     store.persist_media(project_id, rel)
     proj["coverPath"] = rel
     proj["coverFormatId"] = fmt.get("id")

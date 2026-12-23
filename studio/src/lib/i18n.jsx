@@ -1,16 +1,14 @@
 import { createContext, use, useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
-import bundledZh from "../../config/locales/zh.json";
 import bundledEn from "../../config/locales/en.json";
 import bundledVi from "../../config/locales/vi.json";
 
 const LocaleContext = createContext(null);
 const LOCALE_KEY = "om.studio.locale";
-const SUPPORTED = ["zh", "en", "vi"];
+const SUPPORTED = ["vi", "en"];
 
 // Bundled packs make tr() usable before /api/config arrives (module-level
 // labels, first paint). Server packs from /api/config are merged on top.
 const FALLBACK = {
-  zh: bundledZh,
   en: bundledEn,
   vi: bundledVi,
 };
@@ -76,7 +74,7 @@ function mergePacks(base, extra) {
 const BUNDLED = normalizePacks(FALLBACK);
 
 function normalizeLocale(value) {
-  return SUPPORTED.includes(value) ? value : "zh";
+  return SUPPORTED.includes(value) ? value : "vi";
 }
 
 function readStoredLocale() {
@@ -93,7 +91,7 @@ function readStoredLocale() {
 /* ------------------------------------------------------------------ */
 
 const store = {
-  locale: readStoredLocale() || "zh",
+  locale: readStoredLocale() || "vi",
   explicit: Boolean(readStoredLocale()),
   packs: BUNDLED,
   version: 0,
@@ -144,7 +142,7 @@ function getSnapshot() {
 
 function applyDocumentLang(locale) {
   if (typeof document !== "undefined") {
-    document.documentElement.lang = locale === "en" ? "en" : locale === "vi" ? "vi" : "zh-CN";
+    document.documentElement.lang = locale === "en" ? "en" : "vi";
   }
 }
 
@@ -170,20 +168,18 @@ export function setLocale(next) {
 /** Translate outside React render (toasts, helpers, module-level getters). */
 export function tr(key, vars, fallbackText) {
   const id = String(key || "").replace(/\./g, "_");
-  const pack = store.packs[store.locale] || store.packs.zh || {};
-  const zh = store.packs.zh || {};
-  const en = store.packs.en || {};
-  const text = pack[id] ?? (store.locale === "vi" ? en[id] : undefined) ?? zh[id] ?? fallbackText ?? id;
+  const pack = store.packs[store.locale] || store.packs.vi || {};
+  const text = pack[id] ?? store.packs.en?.[id] ?? fallbackText ?? id;
   return interpolate(text, vars && typeof vars === "object" ? vars : {});
 }
 
-/** Pick the localized variant of a `{ zh, en, vi }` pair (vi falls back to en, then zh). */
+/** Pick the localized variant of a `{ vi, en }` pair. */
 export function pickLocale(pair) {
   if (pair == null || typeof pair !== "object") return pair;
-  return pair[store.locale] ?? (store.locale === "vi" ? pair.en : undefined) ?? pair.zh ?? "";
+  return pair[store.locale] ?? pair.vi ?? pair.en ?? "";
 }
 
-export function LocaleProvider({ children, messages, defaultLocale = "zh" }) {
+export function LocaleProvider({ children, messages, defaultLocale = "vi" }) {
   const packs = useMemo(() => mergePacks(BUNDLED, normalizePacks(messages || {})), [messages]);
   // Packs must be visible to tr() before children render.
   let changed = false;

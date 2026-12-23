@@ -48,7 +48,7 @@ export function deriveProjectView(bundle) {
           {
             id: "ep01",
             episodeNumber: 1,
-            title: script.title || "第 1 集",
+            title: script.title || "Tập 1",
             content: (script.scenes || []).map((s) => s.text || s.summary || "").join("\n\n"),
             status: "draft",
           },
@@ -65,7 +65,7 @@ export function deriveProjectView(bundle) {
     name: bundle.name,
     title: script.title || titleFromName(bundle.name),
     ratio: script.aspect_ratio || breakdown.aspect_ratio || script.ratio || "9:16",
-    genre: script.genre || arts.research?.genre || script.tone || "短剧",
+    genre: script.genre || arts.research?.genre || script.tone || "Phim ngắn",
     style: script.visual_style || bible.visual_style || script.style || "",
     synopsis: script.synopsis || script.logline || script.summary || bundle.source_excerpt || "",
     brief: script.brief || script.creative_brief || "",
@@ -109,7 +109,7 @@ export function libraryCardFromListItem(name, bundleHint) {
   return {
     id: name,
     title: view?.title || titleFromName(name),
-    genre: view?.genre || "短剧",
+    genre: view?.genre || "Phim ngắn",
     ratio: view?.ratio || "9:16",
     synopsis: view?.synopsis || tr("ui_lib_project_model_loading_the_script_and_asset_profiles"),
     progress: view?.progress || STEPS.map(() => false),

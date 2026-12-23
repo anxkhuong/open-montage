@@ -19,9 +19,9 @@ MOTION_EN = {
     "ref3": "High-key indoor sweet dance between frames; center girl focus, soft friends behind.",
 }
 MOTION_ZH = {
-    "ref1": "雨夜滨水暖光 bokeh，偶像感回眸 / 转裙 / 比心 / 眨眼能量，发丝与裙摆微动。",
-    "ref2": "樱花粉洛丽塔日景甜舞，薄纱长袖与荷叶边随拍摆动，踮脚回眸收势。",
-    "ref3": "高调室内甜舞，中心女主清晰、两侧同伴柔焦，同步手势与表情过渡。",
+    "ref1": "Bokeh ấm bên sông đêm mưa, ngoảnh lại / xoay váy / bắn tim / nháy mắt kiểu thần tượng, tóc và gấu váy lay nhẹ.",
+    "ref2": "Vũ đạo ngọt ban ngày kiểu Lolita hồng anh đào, tay áo voan dài và viền bèo đung đưa theo nhịp, nhón chân ngoảnh lại kết thúc.",
+    "ref3": "Vũ đạo ngọt trong nhà tông sáng, nữ chính ở giữa rõ nét, hai bạn nhảy hai bên mờ nhẹ, động tác tay và biểu cảm đồng bộ.",
 }
 
 IDENTITY_EN = (
@@ -32,9 +32,7 @@ IDENTITY_EN = (
     "Stable anatomy: two arms two legs, five fingers, no melted limbs, no face warp."
 )
 IDENTITY_ZH = (
-    "严格保持首尾帧同一人：五官、肤质、妆面、发型、服装完全一致，禁止美颜成另一张脸。"
-    "表情从首帧自然过渡到尾帧。照片级毛孔与眼神光。"
-    "解剖稳定：两臂两腿、五指完整，无融化肢体、无脸部扭曲。"
+    "Giữ đúng cùng một người ở khung đầu và cuối: ngũ quan, da, trang điểm, tóc, trang phục hoàn toàn nhất quán, không làm đẹp thành gương mặt khác. Biểu cảm chuyển tự nhiên từ khung đầu đến khung cuối. Lỗ chân lông và ánh mắt chân thực. Giải phẫu ổn định: hai tay hai chân, đủ năm ngón, không chảy chi, không méo mặt."
 )
 
 # Extra H3 adherence stack for gen-likeness (极像质量堆叠).
@@ -46,57 +44,56 @@ QUALITY_STACK_EN = (
     "Photoreal 9:16 vertical, sharp subject, controlled bokeh."
 )
 QUALITY_STACK_ZH = (
-    "质量堆叠：中间帧只做到达尾帧所需的最小动作，禁止中途换肢/换衣服形变/脸漂移；"
-    "光影与关键帧一致；衣缘完整；抑制闪烁；脸优先锐利。"
+    "Chất lượng: khung giữa chỉ chuyển động vừa đủ để tới khung cuối, không đổi chi/biến dạng trang phục/trôi mặt giữa chừng; ánh sáng khớp khung khóa; viền vải nguyên vẹn; hạn chế nhấp nháy; ưu tiên mặt sắc nét."
 )
 
 # Per-beat Chinese desk notes (运镜 / 动作 / 转镜) — portrait is 1 pair = 1 卡点镜, not drama multi-beat.
 BEAT_NOTES = {
     "ref1": [
-        {"action": "回眸起势", "camera": "微跟 · 浅景深锁脸", "transition": "硬切卡点"},
-        {"action": "转体展裙", "camera": "微推跟腰线", "transition": "闪黑 1 帧"},
-        {"action": "比心定格", "camera": "锁定中近景", "transition": "硬切"},
-        {"action": "眨眼俏皮", "camera": "锁脸微距感", "transition": "硬切"},
-        {"action": "跳跃收势", "camera": "微仰跟跳", "transition": "硬切"},
-        {"action": "侧身回眸", "camera": "侧光轮廓", "transition": "闪黑"},
-        {"action": "裙摆回落", "camera": "腰部跟拍", "transition": "硬切"},
-        {"action": "双手比心", "camera": "中景锁定", "transition": "硬切"},
-        {"action": "发丝扫过", "camera": "微跟发丝", "transition": "硬切"},
-        {"action": "远景回望", "camera": "稍远半身", "transition": "硬切"},
-        {"action": "终帧微笑", "camera": "锁定收束", "transition": "切出"},
+        {"action": "Ngoảnh lại mở đầu", "camera": "Bám nhẹ · độ sâu nông khóa mặt", "transition": "Cắt cứng theo nhịp"},
+        {"action": "Xoay người xòe váy", "camera": "Đẩy nhẹ theo eo", "transition": "Chớp đen 1 khung"},
+        {"action": "Giữ dáng bắn tim", "camera": "Trung cận cố định", "transition": "Cắt cứng"},
+        {"action": "Nháy mắt tinh nghịch", "camera": "Khóa mặt cận sát", "transition": "Cắt cứng"},
+        {"action": "Nhảy kết thúc", "camera": "Hơi ngửa, bám theo cú nhảy", "transition": "Cắt cứng"},
+        {"action": "Nghiêng người ngoảnh lại", "camera": "Ánh sáng viền bên", "transition": "Chớp đen"},
+        {"action": "Gấu váy rơi xuống", "camera": "Bám theo eo", "transition": "Cắt cứng"},
+        {"action": "Hai tay bắn tim", "camera": "Trung cảnh cố định", "transition": "Cắt cứng"},
+        {"action": "Tóc lướt qua", "camera": "Bám nhẹ theo tóc", "transition": "Cắt cứng"},
+        {"action": "Ngoái nhìn từ xa", "camera": "Bán thân hơi xa", "transition": "Cắt cứng"},
+        {"action": "Mỉm cười khung cuối", "camera": "Cố định, khép lại", "transition": "Cắt ra"},
     ],
     "ref2": [
-        {"action": "举手展袖", "camera": "微仰跟袖摆", "transition": "硬切卡点"},
-        {"action": "回眸踮脚", "camera": "锁脸微推", "transition": "硬切"},
-        {"action": "转裙动能", "camera": "跟随裙摆弧", "transition": "闪黑"},
-        {"action": "侧身伸臂", "camera": "侧面半身", "transition": "硬切"},
-        {"action": "收势微笑", "camera": "中近景锁定", "transition": "硬切"},
-        {"action": "袖摆翻飞", "camera": "微跟袖端", "transition": "硬切"},
-        {"action": "踮脚侧倾", "camera": "微仰", "transition": "硬切"},
-        {"action": "回身点头", "camera": "锁脸", "transition": "闪黑"},
-        {"action": "裙摆旋开", "camera": "跟腰线", "transition": "硬切"},
-        {"action": "双手上举", "camera": "半身锁定", "transition": "硬切"},
-        {"action": "侧脸回眸", "camera": "侧光轮廓", "transition": "硬切"},
-        {"action": "碎步前移", "camera": "微跟", "transition": "硬切"},
-        {"action": "展袖定格", "camera": "中景", "transition": "闪黑"},
-        {"action": "收袖回胸", "camera": "锁上半身", "transition": "硬切"},
-        {"action": "眨眼俏皮", "camera": "近景脸", "transition": "硬切"},
-        {"action": "转身半圈", "camera": "跟转", "transition": "硬切"},
-        {"action": "裙边扫地", "camera": "稍俯跟裙", "transition": "硬切"},
-        {"action": "终势微笑", "camera": "锁定收束", "transition": "切出"},
+        {"action": "Giơ tay xòe tay áo", "camera": "Hơi ngửa theo tay áo", "transition": "Cắt cứng theo nhịp"},
+        {"action": "Nhón chân ngoảnh lại", "camera": "Khóa mặt, đẩy nhẹ", "transition": "Cắt cứng"},
+        {"action": "Xoay váy", "camera": "Theo đường cong gấu váy", "transition": "Chớp đen"},
+        {"action": "Nghiêng người duỗi tay", "camera": "Bán thân góc nghiêng", "transition": "Cắt cứng"},
+        {"action": "Mỉm cười thu thế", "camera": "Trung cận cố định", "transition": "Cắt cứng"},
+        {"action": "Tay áo tung bay", "camera": "Bám nhẹ đầu tay áo", "transition": "Cắt cứng"},
+        {"action": "Nhón chân nghiêng người", "camera": "Hơi ngửa máy", "transition": "Cắt cứng"},
+        {"action": "Quay lại gật đầu", "camera": "Khóa mặt", "transition": "Chớp đen"},
+        {"action": "Váy xoay mở", "camera": "Bám theo eo", "transition": "Cắt cứng"},
+        {"action": "Hai tay giơ cao", "camera": "Bán thân cố định", "transition": "Cắt cứng"},
+        {"action": "Nghiêng mặt ngoảnh lại", "camera": "Ánh sáng viền bên", "transition": "Cắt cứng"},
+        {"action": "Bước nhỏ tiến lên", "camera": "Bám nhẹ", "transition": "Cắt cứng"},
+        {"action": "Xòe tay áo giữ dáng", "camera": "Trung cảnh", "transition": "Chớp đen"},
+        {"action": "Thu tay áo về ngực", "camera": "Khóa nửa thân trên", "transition": "Cắt cứng"},
+        {"action": "Nháy mắt tinh nghịch", "camera": "Cận mặt", "transition": "Cắt cứng"},
+        {"action": "Xoay nửa vòng", "camera": "Xoay theo", "transition": "Cắt cứng"},
+        {"action": "Gấu váy quét đất", "camera": "Hơi chúc theo váy", "transition": "Cắt cứng"},
+        {"action": "Mỉm cười thế cuối", "camera": "Cố định, khép lại", "transition": "Cắt ra"},
     ],
     "ref3": [
-        {"action": "举手贴颊", "camera": "中心女主锁脸，侧翼虚化", "transition": "硬切卡点"},
-        {"action": "猫爪手势", "camera": "中近景，三人同框柔边", "transition": "硬切"},
-        {"action": "同步眨眼", "camera": "锁定中心表情", "transition": "闪黑"},
-        {"action": "双手比心", "camera": "微推中心", "transition": "硬切"},
-        {"action": "侧倾摆头", "camera": "微跟中心", "transition": "硬切"},
-        {"action": "举手波浪", "camera": "半身同框", "transition": "硬切"},
-        {"action": "贴颊微笑", "camera": "锁脸浅景深", "transition": "闪黑"},
-        {"action": "同步点头", "camera": "中景三人", "transition": "硬切"},
-        {"action": "双手胸口", "camera": "中近景", "transition": "硬切"},
-        {"action": "侧身俏皮", "camera": "中心优先", "transition": "硬切"},
-        {"action": "终帧定格", "camera": "锁定收束", "transition": "切出"},
+        {"action": "Giơ tay áp má", "camera": "Nữ chính giữa khóa mặt, hai bên mờ", "transition": "Cắt cứng theo nhịp"},
+        {"action": "Tạo dáng vuốt mèo", "camera": "Trung cận, ba người viền mềm", "transition": "Cắt cứng"},
+        {"action": "Cùng nháy mắt", "camera": "Khóa biểu cảm ở giữa", "transition": "Chớp đen"},
+        {"action": "Hai tay bắn tim", "camera": "Đẩy nhẹ vào giữa", "transition": "Cắt cứng"},
+        {"action": "Nghiêng đầu lắc lư", "camera": "Bám nhẹ người giữa", "transition": "Cắt cứng"},
+        {"action": "Giơ tay làm sóng", "camera": "Bán thân cả ba", "transition": "Cắt cứng"},
+        {"action": "Áp má mỉm cười", "camera": "Khóa mặt độ sâu nông", "transition": "Chớp đen"},
+        {"action": "Cùng gật đầu", "camera": "Trung cảnh ba người", "transition": "Cắt cứng"},
+        {"action": "Hai tay đặt trước ngực", "camera": "Trung cận", "transition": "Cắt cứng"},
+        {"action": "Nghiêng người tinh nghịch", "camera": "Ưu tiên người giữa", "transition": "Cắt cứng"},
+        {"action": "Giữ dáng khung cuối", "camera": "Cố định, khép lại", "transition": "Cắt ra"},
     ],
 }
 
@@ -132,35 +129,35 @@ ASSEMBLE_PRESETS = {
 TEMPLATES = [
     {
         "id": "ref1",
-        "title": "甜屿 · 夜景回眸",
-        "desc": "雨夜河边暖光 bokeh，偶像感回眸 / 转体 / 比心",
+        "title": "Đảo Ngọt · ngoảnh lại trong đêm",
+        "desc": "Bokeh ấm bên sông đêm mưa, ngoảnh lại / xoay người / bắn tim kiểu thần tượng",
         "ratio": "9:16",
         "sample": "samples/match_ref1_v3.mp4",
         "originalSpec": "2160×3840 · 60fps · ~10.5s",
-        "wardrobe": "奶油开衫 JK / 甜妹妆、发辫，夜景暖光皮肤感",
-        "location": "雨夜滨水桥边，浅景深 bokeh、微跟微推",
+        "wardrobe": "Cardigan kem phong cách nữ sinh / trang điểm ngọt, tóc tết, da ửng ánh đèn đêm",
+        "location": "Bên cầu ven sông đêm mưa, bokeh độ sâu nông, máy bám và đẩy nhẹ",
         "douyinUrl": "https://www.douyin.com/video/7697765914426494234",
     },
     {
         "id": "ref2",
-        "title": "甜屿 · 粉色洛丽塔",
-        "desc": "樱花舞拍，薄纱袖与荷叶边",
+        "title": "Đảo Ngọt · Lolita hồng",
+        "desc": "Vũ đạo giữa hoa anh đào, tay áo voan và viền bèo",
         "ratio": "9:16",
         "sample": "samples/match_ref2_v3.mp4",
         "originalSpec": "2160×3840 · 60fps · ~29.9s",
-        "wardrobe": "粉白洛丽塔/汉元素裙，超长透纱袖，双马尾粉花",
-        "location": "樱花步道日景，大动作袖摆裙摆",
+        "wardrobe": "Váy Lolita/cổ phong hồng trắng, tay áo voan siêu dài, tóc hai bím cài hoa hồng",
+        "location": "Lối đi hoa anh đào ban ngày, vung tay áo và gấu váy biên độ lớn",
         "douyinUrl": "https://www.douyin.com/video/7697347369985183026",
     },
     {
         "id": "ref3",
-        "title": "甜屿 · 室内甜舞",
-        "desc": "高调室内甜舞，中心女主 + 柔焦同伴",
+        "title": "Đảo Ngọt · vũ đạo trong nhà",
+        "desc": "Vũ đạo trong nhà tông sáng, nữ chính ở giữa + bạn nhảy mờ nét",
         "ratio": "9:16",
         "sample": "samples/match_ref3_v3.mp4",
-        "originalSpec": "1920×1440→竖裁 · 60fps · ~14.8s",
-        "wardrobe": "中心奶油开衫+黑领结+荷叶发饰；侧翼蓝卡其/格裙",
-        "location": "高调窗光室内 + 星灯 bokeh，三人同步手势",
+        "originalSpec": "1920×1440 → cắt dọc · 60fps · ~14.8 giây",
+        "wardrobe": "Giữa: cardigan kem, nơ đen, phụ kiện tóc viền bèo; hai bên: kaki xanh/váy kẻ",
+        "location": "Trong nhà cửa sổ sáng + bokeh đèn sao, ba người động tác đồng bộ",
         "douyinUrl": "https://www.douyin.com/video/7697311712583699712",
     },
 ]
@@ -168,20 +165,18 @@ TEMPLATES = [
 # Workshop match paths — quality ceiling differs completely.
 MATCH_MODES = {
     "gen-likeness": {
-        "label": "极像生成",
-        "summary": "原片关键帧 + MiniMax H3（1080p / 非 turbo）持续堆质量：强化提示、合片锐化调色+原曲。目标抖音划过极像。",
+        "label": "Tạo bản giống hệt",
+        "summary": "Khung khóa từ video gốc + MiniMax H3 (1080p / không turbo), liên tục nâng chất: prompt mạnh hơn, ghép phim làm nét, chỉnh màu + nhạc gốc.",
     },
     "reshoot": {
-        "label": "原片重拍",
-        "summary": "输出妆造/场地/卡点重拍企划，用真机 4K/60 实拍才能对齐原片物理质量。",
+        "label": "Quay lại bản gốc",
+        "summary": "Xuất kế hoạch trang điểm/bối cảnh/quay theo nhịp; cần quay thật 4K/60 để đạt chất lượng vật lý của bản gốc.",
     },
 }
 
 # Workshop diagnosis — 极像 is the accepted path; keep stacking generation quality.
 QUALITY_DIAGNOSIS = (
-    "极像路径（已选）：工坊门禁角色/场景/提示词达标后，持续堆 H3 质量——"
-    "原片关键帧 + 1080p + use_turbo=false + 强化帧间动作提示 + 合片锐化调色原曲。"
-    "目标是抖音划过「极像」；不是放弃生成去重拍。"
+    "Hướng tạo bản giống hệt (đã chọn): sau khi nhân vật/bối cảnh/prompt đạt kiểm tra thì tiếp tục nâng chất lượng H3 — khung khóa video gốc + 1080p + use_turbo=false + prompt chuyển động giữa khung mạnh hơn + ghép phim làm nét, chỉnh màu, nhạc gốc. Mục tiêu là lướt qua trông giống hệt; không bỏ tạo để quay lại."
 )
 
 
@@ -214,34 +209,34 @@ def build_reshoot_brief(template_id: str) -> dict[str, Any]:
     tid = (template_id or "").strip()
     meta = next((t for t in TEMPLATES if t["id"] == tid), None)
     if not meta:
-        raise ValueError(f"未知模板: {template_id}")
+        raise ValueError(f"Mẫu không xác định: {template_id}")
     pairs = _load_pairs().get(tid) or []
     rows: list[dict[str, Any]] = []
     lines = [
-        f"# 重拍企划 · {meta['title']}",
+        f"# Kế hoạch quay lại · {meta['title']}",
         "",
-        "## 质量边界",
+        "## Giới hạn chất lượng",
         QUALITY_DIAGNOSIS,
         "",
-        "## 目标规格（对齐抖音原片）",
-        f"- 规格：{meta.get('originalSpec') or '9:16 · 60fps'}",
-        f"- 原片：{meta.get('douyinUrl') or '—'}",
-        f"- 成片比例：{meta.get('ratio') or '9:16'}",
-        f"- 音频：使用抖音原曲卡点（项目内 `media/audio/{tid}_original.m4a`）",
+        "## Thông số mục tiêu (khớp video gốc)",
+        f"- Thông số: {meta.get('originalSpec') or '9:16 · 60fps'}",
+        f"- Video gốc: {meta.get('douyinUrl') or '—'}",
+        f"- Tỉ lệ thành phim: {meta.get('ratio') or '9:16'}",
+        f"- Âm thanh: cắt nhịp theo nhạc gốc (trong dự án `media/audio/{tid}_original.m4a`)",
         "",
-        "## 妆造",
+        "## Trang điểm & trang phục",
         meta.get("wardrobe") or "—",
         "",
-        "## 场地与光线",
+        "## Địa điểm & ánh sáng",
         meta.get("location") or "—",
         "",
-        "## 拍摄纪律",
-        "- 真机 4K（或至少 1080p60）连续实拍，禁止用生成视频冒充本路径成片",
-        "- 运镜：微跟/微推，避免重甩糊；脸始终清晰",
-        "- 按下列卡点秒数硬切；可在镜间加 1 帧闪黑",
+        "## Quy tắc quay",
+        "- Quay thật liên tục 4K (ít nhất 1080p60), không dùng video AI thay cho hướng này",
+        "- Máy quay: bám/đẩy nhẹ, tránh vung gây nhòe; mặt luôn rõ",
+        "- Cắt cứng theo số giây bên dưới; có thể chèn 1 khung đen giữa các cảnh",
         "",
-        "## 分镜卡点表",
-        "| # | 原片 t0–t1 | 持镜≈ | 动作 | 运镜 | 转镜 |",
+        "## Bảng phân cảnh theo nhịp",
+        "| # | Gốc t0–t1 | Giữ≈ | Hành động | Máy quay | Chuyển cảnh |",
         "|---|------------|--------|------|------|------|",
     ]
     for i, pair in enumerate(pairs):
@@ -270,11 +265,11 @@ def build_reshoot_brief(template_id: str) -> dict[str, Any]:
     lines.extend(
         [
             "",
-            "## 交付检查",
-            "- [ ] 妆造/发饰与参考帧一致",
-            "- [ ] 每镜动作落点与卡点表对齐（±2 帧）",
-            "- [ ] 成片 9:16、≥30fps（目标 60）、接原曲",
-            "- [ ] 无生成感拖影/手部融化（本路径应为实拍）",
+            "## Kiểm tra trước khi giao",
+            "- [ ] Trang điểm/phụ kiện khớp khung tham chiếu",
+            "- [ ] Điểm rơi động tác khớp bảng nhịp (±2 khung)",
+            "- [ ] Thành phim 9:16, ≥30fps (mục tiêu 60), ghép nhạc gốc",
+            "- [ ] Không có bóng nhòe/tay chảy kiểu AI (hướng này là quay thật)",
         ]
     )
     return {
@@ -340,27 +335,22 @@ def _template_meta(template_id: str) -> dict[str, Any]:
 def _portrait_character_desc(template_id: str) -> str:
     meta = _template_meta(template_id)
     return (
-        f"{meta.get('wardrobe') or '甜妹偶像妆造'}。"
-        "竖屏全身定妆：一头到脚可读，五官清晰，单人居中，纯白无缝底板，无第二人、无风景。"
-        "锁原片女主身份：肤质、发型、妆面、服装类别与参考帧一致。"
+        f"{meta.get('wardrobe') or 'Tạo hình thần tượng ngọt ngào'}. Ảnh tạo hình toàn thân dọc: thấy rõ từ đầu đến chân, ngũ quan rõ, một người đứng giữa, phông trắng liền, không có người thứ hai, không phong cảnh. Khóa nhận diện nữ chính video gốc: da, tóc, trang điểm, kiểu trang phục khớp khung tham chiếu."
     )
 
 
 # Scene still bible must NOT mention people / wardrobe / gesture — those leak into empty-plate gens.
 _SCENE_EMPTY_PLATES = {
-    "ref1": "雨夜滨水桥边环境空镜：湿反光地面、暖黄路灯与远处车灯 bokeh、栏杆与水面层次",
-    "ref2": "樱花步道日景环境空镜：粉白樱花树列、斑驳阳光地面、浅景深花瓣与天空",
-    "ref3": "高调窗光室内环境空镜：大窗、星灯 bokeh、浅色地板与墙面、干净可拍空间",
+    "ref1": "Cảnh trống bên cầu ven sông đêm mưa: mặt đất ướt phản chiếu, đèn đường vàng ấm và bokeh đèn xe xa, lan can và lớp mặt nước",
+    "ref2": "Cảnh trống lối đi hoa anh đào ban ngày: hàng cây anh đào hồng trắng, mặt đất loang nắng, cánh hoa và bầu trời mờ nhẹ",
+    "ref3": "Cảnh trống trong nhà cửa sổ sáng: cửa sổ lớn, bokeh đèn sao, sàn và tường sáng màu, không gian sạch để quay",
 }
 
 
 def _portrait_scene_desc(template_id: str) -> str:
-    plate = _SCENE_EMPTY_PLATES.get(template_id) or "对标主场景环境空镜"
+    plate = _SCENE_EMPTY_PLATES.get(template_id) or "Cảnh trống bối cảnh chính"
     return (
-        f"{plate}。"
-        "竖屏 empty location plate：只拍环境、陈设、材质、光影层次；"
-        "严格无人、无脸、无半身、无剪影、无半透明人、无裙装人体；禁止任何人体出现在画面中。"
-        "不要角色、不要模特、不要舞蹈动作。"
+        f"{plate}. Empty location plate dọc: chỉ quay môi trường, đồ đạc, chất liệu, lớp ánh sáng; tuyệt đối không người, không mặt, không nửa người, không bóng người, không người mờ, không thân người mặc váy; cấm mọi cơ thể người trong khung. Không nhân vật, không người mẫu, không động tác múa."
     )
 
 
@@ -393,36 +383,33 @@ def _idlock_prompt_zh(template_id: str, beat: dict[str, str] | None = None) -> s
     meta = _template_meta(template_id)
     motion = MOTION_ZH.get(template_id) or MOTION_ZH["ref1"]
     beat = beat or {}
-    action = beat.get("action") or "卡点动作过渡"
-    camera = beat.get("camera") or "锁定或微跟拍，脸始终清晰"
-    transition = beat.get("transition") or "硬切卡点"
-    wardrobe = meta.get("wardrobe") or "甜妹妆造"
-    location = meta.get("location") or "对标主场景"
-    scene_name = (meta.get("title") or "主场景").split("·")[-1].strip() or "主场景"
+    action = beat.get("action") or "Chuyển động tác theo nhịp"
+    camera = beat.get("camera") or "Máy tĩnh hoặc bám nhẹ, mặt luôn rõ"
+    transition = beat.get("transition") or "Cắt cứng theo nhịp"
+    wardrobe = meta.get("wardrobe") or "Tạo hình ngọt ngào"
+    location = meta.get("location") or "Bối cảnh chính"
+    scene_name = (meta.get("title") or "Bối cảnh chính").split("·")[-1].strip() or "Bối cảnh chính"
     return (
-        f"{IDENTITY_ZH}\n"
-        f"【角色】@女主 · {wardrobe}\n"
-        f"【场景】@{scene_name} · {location}\n"
-        f"【动作】{action}；整体运动：{motion}\n"
-        f"【运镜】{camera}\n"
-        f"【转镜】{transition}\n"
-        f"【光影】与原片关键帧一致，脸部眼神光稳定。\n"
-        f"{QUALITY_STACK_ZH}\n"
-        "禁止急甩、重运动模糊、换脸美颜成另一人。"
+        f"{IDENTITY_ZH}\n【Nhân vật】@Nữ chính · {wardrobe}\n【Bối cảnh】@{scene_name} · {location}\n【Hành động】{action}; chuyển động tổng thể: {motion}\n【Máy quay】{camera}\n【Chuyển cảnh】{transition}\n【Ánh sáng】khớp khung khóa video gốc, ánh mắt ổn định.\n{QUALITY_STACK_ZH}\nCấm vung máy gấp, nhòe chuyển động nặng, đổi mặt hoặc làm đẹp thành người khác."
     )
 
 
 def _prompt_checklist(prompt_zh: str) -> dict[str, Any]:
     """Fail-closed checklist so 提示词 itself is「达标」on the desk."""
     text = prompt_zh or ""
+    low = text.lower()
+
+    def has(*words: str) -> bool:
+        return any(w.lower() in low for w in words)
+
     checks = {
-        "identity": "同一人" in text or "身份" in text or "首尾帧" in text,
-        "character": "【角色】" in text and "@女主" in text,
-        "scene": "【场景】" in text and "@" in text,
-        "action": "【动作】" in text or "动作" in text,
-        "camera": "【运镜】" in text or "运镜" in text,
-        "transition": "【转镜】" in text or "转镜" in text,
-        "lighting": "【光影】" in text or "光" in text,
+        "identity": has("同一人", "身份", "首尾帧", "cùng một người", "nhận diện", "khung đầu"),
+        "character": has("【角色】", "【Nhân vật】") and has("@女主", "@Nữ chính"),
+        "scene": has("【场景】", "【Bối cảnh】") and "@" in text,
+        "action": has("动作", "hành động"),
+        "camera": has("运镜", "máy quay"),
+        "transition": has("转镜", "chuyển cảnh"),
+        "lighting": has("光", "ánh sáng"),
     }
     missing = [k for k, ok in checks.items() if not ok]
     return {"pass": len(missing) == 0, "checks": checks, "missing": missing, "skillId": "drama-shot-prompt"}
@@ -431,7 +418,7 @@ def _prompt_checklist(prompt_zh: str) -> dict[str, Any]:
 def _beat_for(template_id: str, index: int) -> dict[str, str]:
     notes = BEAT_NOTES.get(template_id) or BEAT_NOTES["ref1"]
     if not notes:
-        return {"action": "卡点过渡", "camera": "锁定微跟", "transition": "硬切"}
+        return {"action": "Chuyển tiếp theo nhịp", "camera": "Cố định, bám nhẹ", "transition": "Cắt cứng"}
     return dict(notes[index % len(notes)])
 
 
@@ -515,7 +502,7 @@ def _normalize_portrait_qa(state: dict[str, Any]) -> bool:
             if v.get("qaPass") is not True and (reason == "portrait-idlock" or sh.get("idlock")):
                 v["qaPass"] = True
                 dirty = True
-        if sh.get("status") == "failed" and sh.get("selectedVideoId") and "质检" in str(sh.get("error") or ""):
+        if sh.get("status") == "failed" and sh.get("selectedVideoId") and "kiểm tra" in str(sh.get("error") or "").lower():
             # Recover shots that only failed soft-skipped QA badge path.
             sel = next((x for x in (sh.get("videos") or []) if x.get("id") == sh.get("selectedVideoId")), None)
             if sel and sel.get("path"):
@@ -580,7 +567,7 @@ def _bind_character_from_original(store: Any, project_id: str, ent: dict[str, An
             "score": 1.0,
             "skipped": False,
             "bypass": "portrait-original-keyframe",
-            "reason": "抖音原片关键帧定妆（生成破图时回退）",
+            "reason": "Tạo hình từ khung khóa của video mẫu (dùng khi ảnh tạo ra bị lỗi)",
             "skillId": "drama-entity-still",
         },
         "source": "douyin-original-keyframe",
@@ -740,7 +727,7 @@ def ensure_portrait_workshop_assets(store: Any, project_id: str) -> dict[str, An
         src = store._dir(project_id) / rel_s
         lock_rel = rel_s if src.is_file() else ""
         ts = _now()
-        meta_title = (_template_meta(tid).get("title") or "主场景").split("·")[-1].strip() or "主场景"
+        meta_title = (_template_meta(tid).get("title") or "Bối cảnh chính").split("·")[-1].strip() or "Bối cảnh chính"
         has_char = any(e.get("kind") == "character" for e in ents)
         has_scene = any(e.get("kind") == "scene" for e in ents)
         seeded_ids: list[str] = []
@@ -752,8 +739,8 @@ def ensure_portrait_workshop_assets(store: Any, project_id: str) -> dict[str, An
                     "id": char_id,
                     "projectId": project_id,
                     "kind": "character",
-                    "name": "女主",
-                    "variant": "默认形象",
+                    "name": "Nữ chính",
+                    "variant": "Tạo hình mặc định",
                     "description": _portrait_character_desc(tid),
                     "episodes": [1],
                     "category": "",
@@ -932,13 +919,13 @@ def create_from_template(
     tid = (template_id or "").strip()
     meta = next((t for t in TEMPLATES if t["id"] == tid), None)
     if not meta:
-        raise ValueError(f"未知模板: {template_id}")
+        raise ValueError(f"Mẫu không xác định: {template_id}")
     mode = (match_mode or "gen-likeness").strip()
     if mode not in MATCH_MODES:
-        raise ValueError(f"未知对标模式: {match_mode}（可选 gen-likeness / reshoot）")
+        raise ValueError(f"Chế độ không xác định: {match_mode} (chọn gen-likeness / reshoot)")
     frames_src = _ASSETS / tid / "frames"
     if not frames_src.is_dir():
-        raise FileNotFoundError(f"模板帧目录缺失: {frames_src}")
+        raise FileNotFoundError(f"Thiếu thư mục khung mẫu: {frames_src}")
     pairs = _load_pairs().get(tid) or []
     if not pairs:
         # Fall back to glob order from *_s.jpg
@@ -950,12 +937,12 @@ def create_from_template(
     label = (title or f"{meta['title']} · {mode_meta['label']}").strip()
     state = store.create_project(
         title=label,
-        brief=f"写真对标 · {mode_meta['label']} · {meta['desc']}",
-        genre="氛围写真",
+        brief=f"Chân dung theo mẫu · {mode_meta['label']} · {meta['desc']}",
+        genre="Chân dung điện ảnh",
         visual_style=(
-            "抖音原片重拍企划（真机 4K/60）"
+            "Kế hoạch quay lại video gốc (quay thật 4K/60)"
             if mode == "reshoot"
-            else "抖音极像生成 · 原片关键帧 + MiniMax H3 身份锁"
+            else "Tạo bản giống hệt · khung khóa video gốc + MiniMax H3 khóa nhận diện"
         ),
         ratio=meta.get("ratio") or "9:16",
         name=f"portrait-{tid}-{mode}",
@@ -972,7 +959,7 @@ def create_from_template(
 
     ep_id = new_id("ep_")
     ep_content = brief_doc["markdown"] if mode == "reshoot" else (
-        f"{meta['desc']}\n\n## 本路径说明\n{mode_meta['summary']}\n\n## 质量诊断\n{QUALITY_DIAGNOSIS}"
+        f"{meta['desc']}\n\n## Về hướng làm này\n{mode_meta['summary']}\n\n## Đánh giá chất lượng\n{QUALITY_DIAGNOSIS}"
     )
     state["episodes"] = [
         {
@@ -1057,7 +1044,7 @@ def create_from_template(
             }
         )
     if not shots:
-        raise RuntimeError("模板没有可用的首尾帧对")
+        raise RuntimeError("Mẫu không có cặp khung đầu cuối dùng được")
     state["shots"] = shots
     store.save(state)
     # Seed 角色/场景实体（须过 drama-entity-still）+ 结构化提示词
@@ -1084,7 +1071,7 @@ def create_from_template(
                 {
                     "id": new_id("ed_"),
                     "kind": "portrait-sample",
-                    "title": f"{meta['title']} · 样片成片",
+                    "title": f"{meta['title']} · bản phim mẫu",
                     "outputPath": rel,
                     "createdAt": _now(),
                 }
@@ -1118,11 +1105,11 @@ def refresh_idlock_frames_from_assets(store: Any, project_id: str, *, invalidate
         raise FileNotFoundError("project not found")
     proj = state.get("project") or {}
     if proj.get("workflow") != "portrait-match":
-        raise RuntimeError("不是写真对标项目")
+        raise RuntimeError("Đây không phải dự án theo mẫu chân dung")
     tid = str(proj.get("portraitTemplate") or "")
     frames_src = _ASSETS / tid / "frames"
     if not frames_src.is_dir():
-        raise FileNotFoundError(f"模板帧缺失: {frames_src}")
+        raise FileNotFoundError(f"Thiếu khung mẫu: {frames_src}")
     dest_root = store._dir(project_id)
     refreshed = 0
     for sh in state.get("shots") or []:
@@ -1201,11 +1188,10 @@ def start_all_idlock(
         raise FileNotFoundError("project not found")
     proj = state.get("project") or {}
     if proj.get("workflow") != "portrait-match":
-        raise RuntimeError("不是写真对标项目")
+        raise RuntimeError("Đây không phải dự án theo mẫu chân dung")
     if proj.get("portraitMatchMode") == "reshoot":
         raise RuntimeError(
-            "当前项目是「原片重拍」企划，不跑 H3 生成。"
-            "请按剧本里的重拍企划真机拍摄；若要极像生成请新建「极像生成」项目。"
+            "Dự án này là kế hoạch “quay lại bản gốc”, không chạy tạo video H3.\nHãy quay thật theo kế hoạch trong kịch bản; muốn tạo bản giống hệt thì lập dự án “Tạo bản giống hệt”."
         )
     refresh_meta = None
     if refresh_frames:
@@ -1223,7 +1209,7 @@ def start_all_idlock(
             "quality": quality,
             "entityStills": stills,
             "refresh": refresh_meta,
-            "message": "请先让角色定妆、场景定妆过质检，并确认每镜提示词含角色/场景/动作/运镜/转镜/光影。",
+            "message": "Hãy để tạo hình nhân vật và bối cảnh đạt kiểm tra trước, và đảm bảo mỗi prompt cảnh có nhân vật/bối cảnh/hành động/chuyển động máy/chuyển cảnh/ánh sáng.",
             "bundle": store.bundle(project_id),
         }
     # Clear zombie generating (no providerTaskId / no video) left by deploy or dead Comfy.
@@ -1342,7 +1328,7 @@ def assemble_portrait(store: Any, project_id: str) -> dict[str, Any]:
         hold = max(0.5, min(2.6, gap))
         clip_jobs.append((p, hold))
     if len(clip_jobs) < 2:
-        raise RuntimeError(f"至少需要 2 个成功镜头才能合片（当前 {len(clip_jobs)}）")
+        raise RuntimeError(f"Cần ít nhất 2 cảnh thành công để ghép phim (hiện có {len(clip_jobs)})")
 
     # Fit visual timeline to 原曲 duration (avoid cutting Douyin audio short).
     base_sum = sum(h for _, h in clip_jobs) or 1.0
@@ -1513,7 +1499,7 @@ def assemble_portrait(store: Any, project_id: str) -> dict[str, Any]:
     edit = {
         "id": new_id("ed_"),
         "kind": "portrait-assemble",
-        "title": "写真对标合片 · 对齐抖音原片节奏",
+        "title": "Ghép phim theo mẫu · khớp nhịp video gốc",
         "outputPath": rel,
         "clipCount": len(clip_jobs),
         "assembleMode": "douyin-gap-front-grade-audio",

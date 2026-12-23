@@ -112,7 +112,7 @@ def run_comfy_shot(
             sh["error"] = None
         else:
             sh["status"] = "failed"
-            sh["error"] = f"质检未达标: {qa.get('reason') or 'mismatch'}"
+            sh["error"] = f"Không đạt kiểm tra: {qa.get('reason') or 'mismatch'}"
         _propagate_segment_video(st, sh)
         store.save(st)
         if version.get("qaPass") and version.get("path"):
@@ -224,7 +224,7 @@ def run_seedance_shot(
                     sh["error"] = None
                 else:
                     sh["status"] = "failed"
-                    sh["error"] = f"质检未达标: {qa.get('reason') or 'mismatch'}"
+                    sh["error"] = f"Không đạt kiểm tra: {qa.get('reason') or 'mismatch'}"
                 _propagate_segment_video(st, sh)
                 store.save(st)
                 if version.get("qaPass") and version.get("path"):
@@ -258,7 +258,7 @@ def run_seedance_shot(
     sh = next((x for x in (st.get("shots") or []) if x["id"] == shot_id), None) if st else None
     if sh and sh.get("status") == "generating":
         sh["status"] = "failed"
-        sh["error"] = "生成超时"
+        sh["error"] = "Tạo quá thời gian"
         sh["updatedAt"] = _now()
         _propagate_segment_video(st, sh)
         store.save(st)

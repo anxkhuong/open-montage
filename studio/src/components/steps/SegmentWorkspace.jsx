@@ -27,7 +27,6 @@ import {
   listEntityQaBlockers,
 } from "../../lib/entityQaGate";
 import { requireCapability, toastMaybeKeys } from "../../lib/keys";
-import { shareVideoToX } from "../../lib/shareToX";
 import { toast } from "../../lib/toast";
 import { useTimer } from "../../lib/useTimer";
 import { AssetDetailModal } from "../AssetDetailModal";
@@ -36,6 +35,7 @@ import { ConfirmDialog } from "../ConfirmDialog";
 import { ModalOverlay } from "../ModalPortal";
 
 import { tr, useLocale } from "../../lib/i18n";
+import { parseRefNames, refTagPattern } from "../../lib/refTags";
 
 function parseDialogue(raw = "") {
   const text = String(raw || "").trim();
@@ -43,10 +43,6 @@ function parseDialogue(raw = "") {
   const m = text.match(/^([^：:\n]{1,24})\s*[：:]\s*(.+)$/s);
   if (m) return { speaker: m[1].trim(), line: m[2].trim() };
   return { speaker: "", line: text };
-}
-
-function parseRefNames(prompt = "") {
-  return [...String(prompt).matchAll(/@([^\s@,，。；;（）()]+)/g)].map((m) => m[1].split("-")[0]);
 }
 
 function entityThumb(ent) {
@@ -64,7 +60,7 @@ function stillLooksReady(ent) {
 
 function isDefaultVariant(ent) {
   const v = String(ent?.variant || "").trim();
-  return !v || v === "默认形象" || v === "默认造型" || v === "default";
+  return !v || v === "默认形象" || v === "默认造型" || v === "Tạo hình mặc định" || v === "default";
 }
 
 /** Same name can have many variants — never let a failed「受伤后」steal the default slot. */
@@ -95,7 +91,7 @@ function collectSegmentEntities(seg, entities) {
         names.add(ent.name);
       }
     }
-    for (const name of parseRefNames(shot.prompt || "")) {
+    for (const name of parseRefNames(shot.prompt || "", (entities || []).map((e) => e.name))) {
       names.add(name);
       const ent = pickEntityByName(entities, name);
       if (ent) display.set(ent.id, ent);
@@ -155,7 +151,7 @@ function buildSegments(shots) {
 
 function PromptWithChips({ prompt, entityByName, activeNames, onOpenEntity }) {
   useLocale();
-  const parts = String(prompt || "").split(/(@[^\s@,，。；;（）()]+)/g);
+  const parts = String(prompt || "").split(refTagPattern(entityByName?.keys?.() || []));
   return (
     <p className="text-[11px] leading-snug text-white/85">
       {parts.map((part, i) => {
@@ -1101,7 +1097,7 @@ export function SegmentWorkspace({
     (activeSeg?.video?.qaPass === false ||
       Boolean(segVideoQa.skipped) ||
       activeSeg?.lead?.status === "failed" ||
-      String(activeSeg?.lead?.error || "").includes("质检"));
+      String(activeSeg?.lead?.error || "").toLowerCase().includes("kiểm tra"));
   const segGenerating = activeSeg?.shots?.some((s) => s.status === "generating");
   const totalDur = segments.reduce((sum, s) => sum + Number(s.duration || 0), 0);
   const readyCount = segments.filter((s) => s.video?.url).length;
@@ -1216,24 +1212,6 @@ export function SegmentWorkspace({
                 onClick={() => setPreviewFinalOpen(true)}
               >
                 <Film className="h-3 w-3" />{" "}{tr("ui_segment_workspace_view_cut")}</button>
-              <button
-                type="button"
-                className="btn-secondary !min-h-7 text-[11px]"
-                title={tr("ui_segment_workspace_open_x_with_promo_copy_and")}
-                onClick={() => {
-                  const res = shareVideoToX({
-                    project: bundle?.project,
-                    projectId,
-                    outputUrl: editOutputUrl,
-                    outputPath: editDraft?.outputPath,
-                    episodeId: episode?.id,
-                    durationSec: editDraft?.visualDur || editDraft?.targetDur || null,
-                  });
-                  if (res.ok) toast.success(res.message);
-                  else toast.error(res.message || tr("ui_segment_workspace_couldn_t_open_x"));
-                }}
-              >
-                <Share2 className="h-3 w-3" />{" "}{tr("ui_segment_workspace_share_to_x")}</button>
             </>
           ) : (
             <button type="button" className="btn-secondary !min-h-7 text-[11px]" disabled={exporting || !readyCount} onClick={() => void exportEpisode()}>

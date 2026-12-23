@@ -2,826 +2,826 @@
   {
     "key": "actions",
     "emoji": "🏃",
-    "zh": "动作写法",
     "en": "How to write actions",
     "count": 219,
     "subcategories": [
       {
         "key": "chase",
         "count": 12,
-        "zh": "追逐",
-        "en": "Chases"
+        "en": "Chases",
+        "vi": "Rượt đuổi"
       },
       {
         "key": "dance",
         "count": 18,
-        "zh": "舞蹈",
-        "en": "Dance"
+        "en": "Dance",
+        "vi": "Vũ đạo"
       },
       {
         "key": "emotion",
         "count": 21,
-        "zh": "情绪表演与微表情",
-        "en": "Emotional acting & micro-expressions"
+        "en": "Emotional acting & micro-expressions",
+        "vi": "Diễn cảm xúc & vi biểu cảm"
       },
       {
         "key": "everyday",
         "count": 39,
-        "zh": "日常动作",
-        "en": "Everyday actions"
+        "en": "Everyday actions",
+        "vi": "Sinh hoạt hằng ngày"
       },
       {
         "key": "fighting",
         "count": 16,
-        "zh": "打斗与武术",
-        "en": "Fighting & martial arts"
+        "en": "Fighting & martial arts",
+        "vi": "Võ thuật & đối kháng"
       },
       {
         "key": "formula",
         "count": 5,
-        "zh": "动作公式与原则",
-        "en": "Formulas & principles"
+        "en": "Formulas & principles",
+        "vi": "Công thức & nguyên tắc"
       },
       {
         "key": "hands-props",
         "count": 36,
-        "zh": "手部与道具",
-        "en": "Hands & props"
+        "en": "Hands & props",
+        "vi": "Bàn tay & đạo cụ"
       },
       {
         "key": "interaction",
         "count": 17,
-        "zh": "多人互动",
-        "en": "Multi-person interaction"
+        "en": "Multi-person interaction",
+        "vi": "Tương tác nhiều người"
       },
       {
         "key": "romance",
         "count": 11,
-        "zh": "浪漫（牵手/拥抱/吻）",
-        "en": "Romance (hands, hugs, kisses)"
+        "en": "Romance (hands, hugs, kisses)",
+        "vi": "Lãng mạn"
       },
       {
         "key": "sports",
         "count": 44,
-        "zh": "运动",
-        "en": "Sports"
+        "en": "Sports",
+        "vi": "Thể thao"
       }
-    ]
+    ],
+    "vi": "Cách tả hành động"
   },
   {
     "key": "genres",
     "emoji": "🎬",
-    "zh": "短剧题材",
     "en": "Short-drama genres",
     "count": 37,
     "subcategories": [
       {
         "key": "campus",
         "count": 2,
-        "zh": null,
-        "en": null
+        "en": "Campus",
+        "vi": "Học đường"
       },
       {
         "key": "ceo",
         "count": 3,
-        "zh": null,
-        "en": null
+        "en": "Ceo",
+        "vi": "Tổng tài"
       },
       {
         "key": "comedy",
         "count": 2,
-        "zh": null,
-        "en": null
+        "en": "Comedy",
+        "vi": "Hài"
       },
       {
         "key": "family",
         "count": 2,
-        "zh": null,
-        "en": null
+        "en": "Family",
+        "vi": "Gia đình"
       },
       {
         "key": "mystery",
         "count": 3,
-        "zh": null,
-        "en": null
+        "en": "Mystery",
+        "vi": "Trinh thám"
       },
       {
         "key": "period",
         "count": 2,
-        "zh": null,
-        "en": null
+        "en": "Period",
+        "vi": "Cổ trang"
       },
       {
         "key": "rebirth",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Rebirth",
+        "vi": "Trọng sinh"
       },
       {
         "key": "revenge",
         "count": 3,
-        "zh": null,
-        "en": null
+        "en": "Revenge",
+        "vi": "Báo thù"
       },
       {
         "key": "sci-fi",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Sci Fi",
+        "vi": "Viễn tưởng"
       },
       {
         "key": "script-method",
         "count": 6,
-        "zh": null,
-        "en": null
+        "en": "Script Method",
+        "vi": "Cách viết kịch bản"
       },
       {
         "key": "sweet-romance",
         "count": 3,
-        "zh": null,
-        "en": null
+        "en": "Sweet Romance",
+        "vi": "Ngôn tình"
       },
       {
         "key": "template",
         "count": 2,
-        "zh": null,
-        "en": null
+        "en": "Template",
+        "vi": "Khung mẫu"
       },
       {
         "key": "thriller",
         "count": 2,
-        "zh": null,
-        "en": null
+        "en": "Thriller",
+        "vi": "Giật gân"
       },
       {
         "key": "time-travel",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Time Travel",
+        "vi": "Xuyên không"
       },
       {
         "key": "urban",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Urban",
+        "vi": "Đô thị"
       },
       {
         "key": "workplace",
         "count": 2,
-        "zh": null,
-        "en": null
+        "en": "Workplace",
+        "vi": "Công sở"
       },
       {
         "key": "wuxia",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Wuxia",
+        "vi": "Kiếm hiệp"
       }
-    ]
+    ],
+    "vi": "Đề tài phim ngắn"
   },
   {
     "key": "hooks",
     "emoji": "🪝",
-    "zh": "钩子与节拍",
     "en": "Hooks & beats",
     "count": 20,
     "subcategories": [
       {
         "key": "cliffhanger",
         "count": 3,
-        "zh": null,
-        "en": null
+        "en": "Cliffhanger",
+        "vi": "Kết lửng"
       },
       {
         "key": "cold-open",
         "count": 7,
-        "zh": null,
-        "en": null
+        "en": "Cold Open",
+        "vi": "Mở lạnh 3 giây"
       },
       {
         "key": "confession",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Confession",
+        "vi": "Tỏ tình"
       },
       {
         "key": "guide",
         "count": 2,
-        "zh": null,
-        "en": null
+        "en": "Guide",
+        "vi": "Hướng dẫn"
       },
       {
         "key": "payoff",
         "count": 4,
-        "zh": null,
-        "en": null
+        "en": "Payoff",
+        "vi": "Cao trào hả hê"
       },
       {
         "key": "reversal",
         "count": 2,
-        "zh": null,
-        "en": null
+        "en": "Reversal",
+        "vi": "Lật kèo"
       },
       {
         "key": "standoff",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Standoff",
+        "vi": "Đối đầu"
       }
-    ]
+    ],
+    "vi": "Móc câu & nhịp truyện"
   },
   {
     "key": "camera",
     "emoji": "🎥",
-    "zh": "镜头与运镜",
     "en": "Camera & movement",
     "count": 56,
     "subcategories": [
       {
         "key": "aerial",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Aerial",
+        "vi": "Quay trên không"
       },
       {
         "key": "angle",
         "count": 3,
-        "zh": null,
-        "en": null
+        "en": "Angle",
+        "vi": "Góc máy"
       },
       {
         "key": "bullet-time",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Bullet Time",
+        "vi": "Đóng băng thời gian"
       },
       {
         "key": "combo",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Combo",
+        "vi": "Kết hợp"
       },
       {
         "key": "composition",
         "count": 3,
-        "zh": null,
-        "en": null
+        "en": "Composition",
+        "vi": "Bố cục"
       },
       {
         "key": "crane",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Crane",
+        "vi": "Cẩu máy"
       },
       {
         "key": "dolly-zoom",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Dolly Zoom",
+        "vi": "Dolly zoom"
       },
       {
         "key": "guide",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Guide",
+        "vi": "Hướng dẫn"
       },
       {
         "key": "handheld",
         "count": 4,
-        "zh": null,
-        "en": null
+        "en": "Handheld",
+        "vi": "Cầm tay"
       },
       {
         "key": "long-take",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Long Take",
+        "vi": "Cú máy dài"
       },
       {
         "key": "orbit",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Orbit",
+        "vi": "Xoay quanh"
       },
       {
         "key": "ots",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Ots",
+        "vi": "Qua vai"
       },
       {
         "key": "pan",
         "count": 7,
-        "zh": null,
-        "en": null
+        "en": "Pan",
+        "vi": "Lia máy"
       },
       {
         "key": "pov",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Pov",
+        "vi": "Góc nhìn thứ nhất"
       },
       {
         "key": "pull",
         "count": 4,
-        "zh": null,
-        "en": null
+        "en": "Pull",
+        "vi": "Lùi máy"
       },
       {
         "key": "push",
         "count": 4,
-        "zh": null,
-        "en": null
+        "en": "Push",
+        "vi": "Đẩy máy"
       },
       {
         "key": "rack-focus",
         "count": 4,
-        "zh": null,
-        "en": null
+        "en": "Rack Focus",
+        "vi": "Chuyển nét"
       },
       {
         "key": "shot-size",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Shot Size",
+        "vi": "Cỡ cảnh"
       },
       {
         "key": "slow-motion",
         "count": 3,
-        "zh": null,
-        "en": null
+        "en": "Slow Motion",
+        "vi": "Quay chậm"
       },
       {
         "key": "stabilized",
         "count": 3,
-        "zh": null,
-        "en": null
+        "en": "Stabilized",
+        "vi": "Ổn định"
       },
       {
         "key": "static",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Static",
+        "vi": "Máy tĩnh"
       },
       {
         "key": "tilt",
         "count": 6,
-        "zh": null,
-        "en": null
+        "en": "Tilt",
+        "vi": "Ngửa/chúc máy"
       },
       {
         "key": "tracking",
         "count": 2,
-        "zh": null,
-        "en": null
+        "en": "Tracking",
+        "vi": "Bám theo"
       },
       {
         "key": "whip-pan",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Whip Pan",
+        "vi": "Lia nhanh"
       }
-    ]
+    ],
+    "vi": "Máy quay & chuyển động"
   },
   {
     "key": "lighting",
     "emoji": "💡",
-    "zh": "光影与调色",
     "en": "Lighting & color",
     "count": 26,
     "subcategories": [
       {
         "key": "atmosphere",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Atmosphere",
+        "vi": "Không khí"
       },
       {
         "key": "grade",
         "count": 3,
-        "zh": null,
-        "en": null
+        "en": "Grade",
+        "vi": "Chỉnh màu"
       },
       {
         "key": "guide",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Guide",
+        "vi": "Hướng dẫn"
       },
       {
         "key": "mood",
         "count": 3,
-        "zh": null,
-        "en": null
+        "en": "Mood",
+        "vi": "Tâm trạng"
       },
       {
         "key": "natural",
         "count": 3,
-        "zh": null,
-        "en": null
+        "en": "Natural",
+        "vi": "Ánh sáng tự nhiên"
       },
       {
         "key": "portrait",
         "count": 2,
-        "zh": null,
-        "en": null
+        "en": "Portrait",
+        "vi": "Chân dung"
       },
       {
         "key": "practical",
         "count": 3,
-        "zh": null,
-        "en": null
+        "en": "Practical",
+        "vi": "Đèn trong cảnh"
       },
       {
         "key": "style",
         "count": 9,
-        "zh": null,
-        "en": null
+        "en": "Style",
+        "vi": "Phong cách"
       },
       {
         "key": "stylized",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Stylized",
+        "vi": "Cách điệu"
       }
-    ]
+    ],
+    "vi": "Ánh sáng & màu"
   },
   {
     "key": "character",
     "emoji": "👤",
-    "zh": "角色三视图与设定",
     "en": "Character turnarounds & design",
     "count": 13,
     "subcategories": [
       {
         "key": "age",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Age",
+        "vi": "Độ tuổi"
       },
       {
         "key": "consistency",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Consistency",
+        "vi": "Nhất quán"
       },
       {
         "key": "costume",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Costume",
+        "vi": "Trang phục"
       },
       {
         "key": "expression",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Expression",
+        "vi": "Biểu cảm"
       },
       {
         "key": "guide",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Guide",
+        "vi": "Hướng dẫn"
       },
       {
         "key": "prop",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Prop",
+        "vi": "Đạo cụ"
       },
       {
         "key": "set",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Set",
+        "vi": "Bối cảnh"
       },
       {
         "key": "turnaround",
         "count": 6,
-        "zh": null,
-        "en": null
+        "en": "Turnaround",
+        "vi": "Bảng xoay nhân vật"
       }
-    ]
+    ],
+    "vi": "Tạo hình nhân vật"
   },
   {
     "key": "storyboard",
     "emoji": "🗂️",
-    "zh": "分镜时序",
     "en": "Storyboard timing",
     "count": 13,
     "subcategories": [
       {
         "key": "grid",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Grid",
+        "vi": "Lưới khung"
       },
       {
         "key": "guide",
         "count": 2,
-        "zh": null,
-        "en": null
+        "en": "Guide",
+        "vi": "Hướng dẫn"
       },
       {
         "key": "keyframe",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Keyframe",
+        "vi": "Khung đầu cuối"
       },
       {
         "key": "montage",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Montage",
+        "vi": "Dựng nhanh"
       },
       {
         "key": "panel-template",
         "count": 2,
-        "zh": null,
-        "en": null
+        "en": "Panel Template",
+        "vi": "Mẫu khung tranh"
       },
       {
         "key": "template",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Template",
+        "vi": "Khung mẫu"
       },
       {
         "key": "timing",
         "count": 3,
-        "zh": null,
-        "en": null
+        "en": "Timing",
+        "vi": "Thời lượng"
       },
       {
         "key": "transition",
         "count": 2,
-        "zh": null,
-        "en": null
+        "en": "Transition",
+        "vi": "Chuyển cảnh"
       }
-    ]
+    ],
+    "vi": "Nhịp phân cảnh"
   },
   {
     "key": "ecommerce",
     "emoji": "🛍️",
-    "zh": "电商广告",
     "en": "E-commerce ads",
     "count": 29,
     "subcategories": [
       {
         "key": "before-after",
         "count": 4,
-        "zh": null,
-        "en": null
+        "en": "Before After",
+        "vi": "Trước & sau"
       },
       {
         "key": "fashion",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Fashion",
+        "vi": "Thời trang"
       },
       {
         "key": "feature",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Feature",
+        "vi": "Tính năng"
       },
       {
         "key": "food-beverage",
         "count": 6,
-        "zh": null,
-        "en": null
+        "en": "Food Beverage",
+        "vi": "Ăn uống"
       },
       {
         "key": "guide",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Guide",
+        "vi": "Hướng dẫn"
       },
       {
         "key": "lifestyle",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Lifestyle",
+        "vi": "Đời sống"
       },
       {
         "key": "luxury",
         "count": 3,
-        "zh": null,
-        "en": null
+        "en": "Luxury",
+        "vi": "Cao cấp"
       },
       {
         "key": "problem-solution",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Problem Solution",
+        "vi": "Vấn đề & giải pháp"
       },
       {
         "key": "product-hero",
         "count": 3,
-        "zh": null,
-        "en": null
+        "en": "Product Hero",
+        "vi": "Sản phẩm chủ đạo"
       },
       {
         "key": "ugc",
         "count": 5,
-        "zh": null,
-        "en": null
+        "en": "Ugc",
+        "vi": "Kiểu người dùng quay"
       },
       {
         "key": "unboxing-asmr",
         "count": 3,
-        "zh": null,
-        "en": null
+        "en": "Unboxing Asmr",
+        "vi": "Mở hộp ASMR"
       }
-    ]
+    ],
+    "vi": "Quảng cáo bán hàng"
   },
   {
     "key": "platform",
     "emoji": "📱",
-    "zh": "平台爆款结构",
     "en": "Platform structures",
     "count": 11,
     "subcategories": [
       {
         "key": "bilibili",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Bilibili",
+        "vi": "YouTube dài"
       },
       {
         "key": "douyin",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Douyin",
+        "vi": "TikTok dọc"
       },
       {
         "key": "engagement",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Engagement",
+        "vi": "Tương tác"
       },
       {
         "key": "framing",
         "count": 2,
-        "zh": null,
-        "en": null
+        "en": "Framing",
+        "vi": "Khung hình"
       },
       {
         "key": "guide",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Guide",
+        "vi": "Hướng dẫn"
       },
       {
         "key": "series",
         "count": 2,
-        "zh": null,
-        "en": null
+        "en": "Series",
+        "vi": "Loạt bài"
       },
       {
         "key": "shorts",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Shorts",
+        "vi": "YouTube Shorts"
       },
       {
         "key": "tiktok",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Tiktok",
+        "vi": "TikTok/Reels"
       },
       {
         "key": "xiaohongshu",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Xiaohongshu",
+        "vi": "Vlog thẩm mỹ"
       }
-    ]
+    ],
+    "vi": "Cấu trúc theo nền tảng"
   },
   {
     "key": "sound",
     "emoji": "🔊",
-    "zh": "声音与配音",
     "en": "Sound & voice",
     "count": 11,
     "subcategories": [
       {
         "key": "design",
         "count": 2,
-        "zh": null,
-        "en": null
+        "en": "Design",
+        "vi": "Thiết kế âm thanh"
       },
       {
         "key": "dialogue",
         "count": 3,
-        "zh": null,
-        "en": null
+        "en": "Dialogue",
+        "vi": "Lời thoại"
       },
       {
         "key": "guide",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Guide",
+        "vi": "Hướng dẫn"
       },
       {
         "key": "music",
         "count": 2,
-        "zh": null,
-        "en": null
+        "en": "Music",
+        "vi": "Âm nhạc"
       },
       {
         "key": "sfx",
         "count": 2,
-        "zh": null,
-        "en": null
+        "en": "Sfx",
+        "vi": "Tiếng động"
       },
       {
         "key": "voiceover",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Voiceover",
+        "vi": "Lời dẫn"
       }
-    ]
+    ],
+    "vi": "Âm thanh & lồng tiếng"
   },
   {
     "key": "negative",
     "emoji": "🚫",
-    "zh": "约束词",
     "en": "Constraint words",
     "count": 12,
     "subcategories": [
       {
         "key": "anatomy",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Anatomy",
+        "vi": "Giải phẫu"
       },
       {
         "key": "camera",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Camera",
+        "vi": "Máy quay"
       },
       {
         "key": "consistency",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Consistency",
+        "vi": "Nhất quán"
       },
       {
         "key": "framing",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Framing",
+        "vi": "Khung hình"
       },
       {
         "key": "general",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "General",
+        "vi": "Chung"
       },
       {
         "key": "guide",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Guide",
+        "vi": "Hướng dẫn"
       },
       {
         "key": "motion",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Motion",
+        "vi": "Chuyển động"
       },
       {
         "key": "period",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Period",
+        "vi": "Cổ trang"
       },
       {
         "key": "product",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Product",
+        "vi": "Sản phẩm"
       },
       {
         "key": "quality",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Quality",
+        "vi": "Chất lượng"
       },
       {
         "key": "safety",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Safety",
+        "vi": "An toàn"
       },
       {
         "key": "style",
         "count": 1,
-        "zh": null,
-        "en": null
+        "en": "Style",
+        "vi": "Phong cách"
       }
-    ]
+    ],
+    "vi": "Từ ràng buộc"
   }
 ]

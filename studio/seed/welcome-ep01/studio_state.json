@@ -1,11 +1,11 @@
 {
   "project": {
     "id": "welcome-ep01",
-    "title": "欢迎来到 Drama Studio",
-    "brief": "林夏：别回那通电话。\n周屿：太晚了。信号已经发出去了。\n\n空荡的便利店灯管闪了一下。林夏把手机扣在柜台上。\n林夏：我们还有最后三分钟。\n周屿：够改写结局吗？\n",
-    "synopsis": "三分钟倒计时里，一对旧识决定是否改写结局。",
-    "genre": "短剧",
-    "visualStyle": "当代都市夜戏，冷青与琥珀对比",
+    "title": "Chào mừng đến xưởng phim ThonIT",
+    "brief": "Linh: Đừng gọi lại cuộc đó.\nDuy: Muộn rồi. Tín hiệu đã gửi đi.\n\nĐèn ống cửa hàng tiện lợi vắng chớp một cái. Linh úp điện thoại xuống quầy.\nLinh: Mình còn ba phút cuối.\nDuy: Đủ để viết lại cái kết không?\n",
+    "synopsis": "Trong ba phút đếm ngược, hai người quen cũ quyết định có viết lại cái kết hay không.",
+    "genre": "Phim ngắn",
+    "visualStyle": "Phố đêm đô thị, tương phản xanh lạnh và hổ phách",
     "ratio": "9:16",
     "plannedEpisodes": 1,
     "createdAt": "2026-10-13T05:15:59Z",
@@ -17,8 +17,8 @@
       "id": "ep_welcome01",
       "projectId": "welcome-ep01",
       "episodeNumber": 1,
-      "title": "欢迎来到 Drama Studio",
-      "content": "林夏：别回那通电话。\n周屿：太晚了。信号已经发出去了。\n\n空荡的便利店灯管闪了一下。林夏把手机扣在柜台上。\n林夏：我们还有最后三分钟。\n周屿：够改写结局吗？\n",
+      "title": "Chào mừng đến xưởng phim ThonIT",
+      "content": "Linh: Đừng gọi lại cuộc đó.\nDuy: Muộn rồi. Tín hiệu đã gửi đi.\n\nĐèn ống cửa hàng tiện lợi vắng chớp một cái. Linh úp điện thoại xuống quầy.\nLinh: Mình còn ba phút cuối.\nDuy: Đủ để viết lại cái kết không?\n",
       "status": "confirmed",
       "createdAt": "2026-10-13T05:15:59Z",
       "updatedAt": "2026-10-13T05:15:59Z"
@@ -26,12 +26,12 @@
   ],
   "entities": [
     {
-      "id": "char_周屿",
+      "id": "char_duy",
       "projectId": "welcome-ep01",
       "kind": "character",
-      "name": "周屿",
-      "variant": "默认形象",
-      "description": "短剧男主。都市夜戏冷青光下的疲惫与决绝，短发，深色夹克。",
+      "name": "Duy",
+      "variant": "Tạo hình mặc định",
+      "description": "Nam chính. Mệt mỏi mà dứt khoát dưới ánh đêm xanh lạnh, tóc ngắn, áo khoác tối màu.",
       "episodes": [
         "ep_welcome01"
       ],
@@ -44,14 +44,14 @@
         {
           "id": "img_zhouyu_style",
           "path": "media/images/char_zhouyu_style.webp",
-          "label": "都市写实造型",
+          "label": "Tạo hình đô thị",
           "source": "seed",
           "createdAt": "2026-10-13T05:15:59Z"
         },
         {
           "id": "img_zhouyu_alt",
           "path": "media/images/char_zhouyu_alt.webp",
-          "label": "气质参考",
+          "label": "Tham khảo khí chất",
           "source": "seed",
           "createdAt": "2026-10-13T05:15:59Z"
         }
@@ -60,12 +60,12 @@
       "updatedAt": "2026-10-13T05:15:59Z"
     },
     {
-      "id": "char_林夏",
+      "id": "char_linh",
       "projectId": "welcome-ep01",
       "kind": "character",
-      "name": "林夏",
-      "variant": "默认形象",
-      "description": "短剧女主。便利店冷白灯下的紧张神情，长发，浅色外套。",
+      "name": "Linh",
+      "variant": "Tạo hình mặc định",
+      "description": "Nữ chính. Vẻ căng thẳng dưới đèn trắng cửa hàng tiện lợi, tóc dài, áo khoác sáng màu.",
       "episodes": [
         "ep_welcome01"
       ],
@@ -78,14 +78,14 @@
         {
           "id": "img_linxia_style",
           "path": "media/images/char_linxia_style.webp",
-          "label": "韩系都市软光",
+          "label": "Ánh sáng mềm kiểu Hàn",
           "source": "seed",
           "createdAt": "2026-10-13T05:15:59Z"
         },
         {
           "id": "img_linxia_alt",
           "path": "media/images/char_linxia_alt.webp",
-          "label": "柔光造型",
+          "label": "Tạo hình ánh sáng mềm",
           "source": "seed",
           "createdAt": "2026-10-13T05:15:59Z"
         }
@@ -97,9 +97,9 @@
       "id": "loc_sc01",
       "projectId": "welcome-ep01",
       "kind": "scene",
-      "name": "空荡便利店",
-      "variant": "夜戏",
-      "description": "灯管闪烁的便利店柜台，手机扣在台面上，时间紧迫。",
+      "name": "Cửa hàng tiện lợi vắng",
+      "variant": "Cảnh đêm",
+      "description": "Quầy cửa hàng tiện lợi đèn chớp, điện thoại úp trên mặt quầy, thời gian gấp gáp.",
       "episodes": [
         "ep_welcome01"
       ],
@@ -110,14 +110,14 @@
         {
           "id": "img_scene_suspense",
           "path": "media/images/scene_suspense.webp",
-          "label": "冷悬疑空镜",
+          "label": "Cảnh trống hồi hộp lạnh",
           "source": "seed",
           "createdAt": "2026-10-13T05:15:59Z"
         },
         {
           "id": "img_scene_city",
           "path": "media/images/scene_city_night.webp",
-          "label": "都市夜景",
+          "label": "Đêm thành phố",
           "source": "seed",
           "createdAt": "2026-10-13T05:15:59Z"
         }
@@ -129,9 +129,9 @@
       "id": "loc_sc02",
       "projectId": "welcome-ep01",
       "kind": "scene",
-      "name": "城市夜巷",
-      "variant": "外景",
-      "description": "信号发出后的城市夜景，冷青与琥珀对比。",
+      "name": "Ngõ phố đêm",
+      "variant": "Ngoại cảnh",
+      "description": "Cảnh đêm thành phố sau khi tín hiệu gửi đi, tương phản xanh lạnh và hổ phách.",
       "episodes": [
         "ep_welcome01"
       ],
@@ -142,7 +142,7 @@
         {
           "id": "img_scene_alley",
           "path": "media/images/scene_alley.webp",
-          "label": "夜巷氛围",
+          "label": "Không khí ngõ đêm",
           "source": "seed",
           "createdAt": "2026-10-13T05:15:59Z"
         }
@@ -154,9 +154,9 @@
       "id": "prop_phone",
       "projectId": "welcome-ep01",
       "kind": "prop",
-      "name": "林夏的手机",
-      "variant": "关键道具",
-      "description": "倒计时三分钟的通话与短信，推动剧情转折。",
+      "name": "Điện thoại của Linh",
+      "variant": "Đạo cụ chính",
+      "description": "Cuộc gọi và tin nhắn đếm ngược ba phút, đẩy bước ngoặt của truyện.",
       "episodes": [
         "ep_welcome01"
       ],
@@ -167,21 +167,21 @@
         {
           "id": "img_prop_a",
           "path": "media/images/prop_detail_a.webp",
-          "label": "关键道具细节",
+          "label": "Chi tiết đạo cụ",
           "source": "seed",
           "createdAt": "2026-10-13T05:15:59Z"
         },
         {
           "id": "img_prop_b",
           "path": "media/images/prop_detail_b.webp",
-          "label": "道具备选",
+          "label": "Đạo cụ dự phòng",
           "source": "seed",
           "createdAt": "2026-10-13T05:15:59Z"
         },
         {
           "id": "img_prop_mood",
           "path": "media/images/style_board.webp",
-          "label": "视觉情绪板",
+          "label": "Bảng cảm hứng hình ảnh",
           "source": "seed",
           "createdAt": "2026-10-13T05:15:59Z"
         }
@@ -193,9 +193,9 @@
       "id": "board_refs",
       "projectId": "welcome-ep01",
       "kind": "prop",
-      "name": "分镜情绪板",
-      "variant": "参考",
-      "description": "开场三镜的构图与光比参考，可在分镜台复用。",
+      "name": "Bảng cảm hứng phân cảnh",
+      "variant": "Tham khảo",
+      "description": "Tham khảo bố cục và ánh sáng cho ba cảnh mở đầu, dùng lại được ở bàn phân cảnh.",
       "episodes": [
         "ep_welcome01"
       ],
@@ -206,21 +206,21 @@
         {
           "id": "img_shot_01",
           "path": "media/images/shot_ref_01.webp",
-          "label": "分镜参考 01",
+          "label": "Tham khảo phân cảnh 01",
           "source": "seed",
           "createdAt": "2026-10-13T05:15:59Z"
         },
         {
           "id": "img_shot_02",
           "path": "media/images/shot_ref_02.webp",
-          "label": "分镜参考 02",
+          "label": "Tham khảo phân cảnh 02",
           "source": "seed",
           "createdAt": "2026-10-13T05:15:59Z"
         },
         {
           "id": "img_shot_03",
           "path": "media/images/shot_ref_03.webp",
-          "label": "分镜参考 03",
+          "label": "Tham khảo phân cảnh 03",
           "source": "seed",
           "createdAt": "2026-10-13T05:15:59Z"
         }
@@ -238,7 +238,7 @@
       "prompt": "slow push in establishing",
       "duration": 3,
       "referenceEntityIds": [
-        "char_周屿"
+        "char_duy"
       ],
       "status": "pending",
       "providerTaskId": null,
@@ -256,7 +256,7 @@
       "prompt": "subtle performance, cinematic",
       "duration": 4,
       "referenceEntityIds": [
-        "char_周屿"
+        "char_duy"
       ],
       "status": "pending",
       "providerTaskId": null,
@@ -274,8 +274,8 @@
       "prompt": "slow push in establishing",
       "duration": 3,
       "referenceEntityIds": [
-        "char_林夏",
-        "char_周屿"
+        "char_linh",
+        "char_duy"
       ],
       "status": "pending",
       "providerTaskId": null,
@@ -293,7 +293,7 @@
       "prompt": "subtle performance, cinematic",
       "duration": 4,
       "referenceEntityIds": [
-        "char_林夏"
+        "char_linh"
       ],
       "status": "pending",
       "providerTaskId": null,
@@ -311,7 +311,7 @@
       "prompt": "subtle performance, cinematic",
       "duration": 4,
       "referenceEntityIds": [
-        "char_周屿"
+        "char_duy"
       ],
       "status": "pending",
       "providerTaskId": null,

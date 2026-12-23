@@ -456,14 +456,6 @@ function ProvidersTab({ status, catalog, onUpdated, testing, onTest }) {
             build.nvidia.com
           </a>
           {tr("ui_keys_settings_after_saving_choose_flux_1_schnell", { 0: " " })}{" "}
-          <a
-            className="text-[#a5b4fc] hover:underline"
-            href="https://github.com/charliewwdev/OpenMontage/blob/main/docs/FREE_GPU.md"
-            target="_blank"
-            rel="noreferrer"
-          >
-            FREE_GPU.md
-          </a>
         </p>
         <div className="mt-3">
           <NvidiaKeyCard status={status} onUpdated={onUpdated} />
@@ -577,24 +569,8 @@ function ProvidersTab({ status, catalog, onUpdated, testing, onTest }) {
           })}</p>
         <p className="mt-1.5 text-[11px] leading-4 text-white/40">
           {tr("ui_keys_settings_comfy_colab_hint")}{" "}
-          <a
-            className="text-[#a5b4fc] hover:underline"
-            href="https://github.com/charliewwdev/OpenMontage/blob/main/docs/COMFY_COLAB.md"
-            target="_blank"
-            rel="noreferrer"
-          >
-            COMFY_COLAB.md
-          </a>
         </p>
         <div className="mt-2 flex flex-wrap gap-2">
-          <a
-            className="btn-secondary !h-8 !px-3 !text-[12px]"
-            href="https://colab.research.google.com/github/charliewwdev/OpenMontage/blob/main/notebooks/comfyui_openmontage_colab.ipynb"
-            target="_blank"
-            rel="noreferrer"
-          >
-            {tr("ui_keys_settings_open_comfy_colab")}
-          </a>
         </div>
         <div className="mt-3">
           <ComfyCard status={status} onUpdated={onUpdated} />
@@ -1762,6 +1738,7 @@ export function KeysSettings({ config, onUpdated }) {
         <div className="panel flex items-center gap-2 px-5 py-10 text-sm text-[var(--muted)]">
           <Loader2 className="h-4 w-4 animate-spin" />{" "}{tr("ui_keys_settings_loading_settings")}</div>
       ) : (
+        <>
         <ProvidersTab
           status={status}
           catalog={catalog}
@@ -1769,6 +1746,7 @@ export function KeysSettings({ config, onUpdated }) {
           testing={testing}
           onTest={() => void test()}
         />
+        </>
       )}
     </PageShell>
   );

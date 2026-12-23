@@ -9,12 +9,12 @@ function paintConsoleBanner() {
   try {
     // eslint-disable-next-line no-console
     console.log(
-      "%c停止 Stop",
+      "%cThonIT: không dán mã lạ vào đây. Do not paste unknown code here.",
       "color:#ff3b30;font-size:42px;font-weight:800;text-shadow:0 0 8px rgba(255,59,48,.35)",
     );
     // eslint-disable-next-line no-console
     console.log(
-      "%c此为面向开发者的浏览器功能。\\n请勿在此粘贴不明代码，勿试图反编译或篡改 OpenMontage 前端。\\nThis is a browser feature for developers. Do not paste untrusted code or attempt to reverse-engineer the app.",
+      "%cThonIT: không dán mã lạ vào đây. Do not paste unknown code here.",
       "color:#ff3b30;font-size:13px;line-height:1.55;font-weight:600",
     );
     // eslint-disable-next-line no-console

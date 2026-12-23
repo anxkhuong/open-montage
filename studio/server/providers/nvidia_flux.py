@@ -82,7 +82,7 @@ def _post(url: str, body: dict, key: str, timeout: int = 180) -> dict:
         detail = exc.read().decode(errors="ignore")[:400]
         raise NvidiaFluxError(f"NVIDIA {exc.code}: {detail}") from exc
     except urllib.error.URLError as exc:
-        raise NvidiaFluxError(f"NVIDIA 连接失败: {exc.reason}") from exc
+        raise NvidiaFluxError(f"Kết nối NVIDIA thất bại: {exc.reason}") from exc
 
 
 def _b64_from(payload: dict) -> str:
@@ -97,7 +97,7 @@ def _b64_from(payload: dict) -> str:
     image = payload.get("image")
     if isinstance(image, str) and len(image) > 80:
         return image.split(",", 1)[-1]
-    raise NvidiaFluxError("NVIDIA 响应里没有图片")
+    raise NvidiaFluxError("Phản hồi của NVIDIA không có ảnh")
 
 
 def generate_image(
@@ -111,7 +111,7 @@ def generate_image(
     del negative_prompt  # FLUX has no negative prompt; callers already phrase positives.
     key = api_key()
     if not key:
-        raise NvidiaFluxError("未配置 NVIDIA_API_KEY（build.nvidia.com 试用 Key）")
+        raise NvidiaFluxError("Chưa cấu hình NVIDIA_API_KEY (khóa dùng thử tại build.nvidia.com)")
     model = active_model()
     slug = _slug(model)
     width, height = SIZES.get(ratio) or SIZES["9:16"]

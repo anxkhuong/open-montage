@@ -139,6 +139,11 @@ def consume(kind: str) -> None:
     """Count one image/video generation; raise when the visitor is over today's quota."""
     if kind not in {"image", "video"} or not enabled():
         return
+    import wallet
+    from auth_context import get_current_user
+
+    if wallet.enabled() and (get_current_user() or {}).get("tenantId"):
+        return  # paying workspaces are limited by plan + wallet instead
     lim = limits()
     who = visitor_key()
     base = f"om:studio:quota:{_day()}:{who}"
@@ -162,9 +167,7 @@ def consume(kind: str) -> None:
         cap = lim["video"] if kind == "video" and lim["total"] else lim["total"]
         what = "视频镜头" if kind == "video" else "图片 / 视频"
         raise GitHubStarError(
-            f"今天的{what}生成次数已用完（每位访客每天 {cap} 次，按 UTC 日重置）。自部署可以不受此限制。"
-            f" / Daily limit reached: {cap} {'video shots' if kind == 'video' else 'image/video generations'}"
-            " per visitor per UTC day. Self-hosted instances are not limited.",
+            f"Bạn đã dùng hết lượt tạo {what} hôm nay ({cap} lượt mỗi ngày, đặt lại theo giờ UTC).",
             code="daily_quota_exceeded",
         )
 

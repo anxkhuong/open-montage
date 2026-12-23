@@ -44,7 +44,7 @@ def active_model() -> str:
 def generate_image(*, prompt: str, ratio: str, out_path: Path) -> Path:
     key = api_key()
     if not key:
-        raise HfImageError("未配置 HF_TOKEN（huggingface.co/settings/tokens）")
+        raise HfImageError("Chưa cấu hình HF_TOKEN (huggingface.co/settings/tokens)")
     model = active_model()
     # HF inference image API ignores exact pixels; keep prompt aspect hint.
     aspect = {
@@ -76,9 +76,9 @@ def generate_image(*, prompt: str, ratio: str, out_path: Path) -> Path:
         detail = exc.read().decode("utf-8", errors="replace")[:400]
         raise HfImageError(f"HF {exc.code}: {detail}") from exc
     except urllib.error.URLError as exc:
-        raise HfImageError(f"HF 连接失败: {exc.reason}") from exc
+        raise HfImageError(f"Kết nối HF thất bại: {exc.reason}") from exc
     if not blob or ("json" in ctype and blob[:1] == b"{"):
-        raise HfImageError(f"HF 未返回图片: {(blob[:200] or b'').decode('utf-8', errors='replace')}")
+        raise HfImageError(f"HF không trả về ảnh: {(blob[:200] or b'').decode('utf-8', errors='replace')}")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_bytes(blob)
     return out_path

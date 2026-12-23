@@ -161,5 +161,5 @@ def test_tenant_queue_cap():
 
 def test_locale_parity():
     d = ROOT / "studio" / "config" / "locales"
-    keys = [set(json.loads((d / f"job_reliability.{l}.json").read_text("utf-8"))) for l in ("zh", "en", "vi")]
-    assert keys[0] == keys[1] == keys[2]
+    keys = [set(json.loads((d / f"job_reliability.{l}.json").read_text("utf-8"))) for l in ("vi", "en")]
+    assert keys[0] == keys[1]

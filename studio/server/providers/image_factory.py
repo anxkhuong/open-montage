@@ -90,9 +90,9 @@ class ComfyImageBackend:
                 try:
                     return comfy_generate(prompt=prompt, ratio=ratio, out_path=out_path)
                 except ComfyUIError as exc:
-                    raise RuntimeError(f"{exc}。当前严格使用顶部所选 ComfyUI 出图。") from exc
+                    raise RuntimeError(f"{exc}. Đang dùng đúng ComfyUI đã chọn để tạo ảnh.") from exc
         except ComfyUIError as exc:
-            raise RuntimeError(f"{exc}。当前严格使用顶部所选 ComfyUI 出图。") from exc
+            raise RuntimeError(f"{exc}. Đang dùng đúng ComfyUI đã chọn để tạo ảnh.") from exc
 
 
 class SeedreamImageBackend:
@@ -340,14 +340,14 @@ def generate_image(
         if pinned is not None:
             raise RuntimeError(pinned.unavailable_message())
         raise RuntimeError(
-            "未配置出图后端：请配置 NVIDIA / Cloudflare / HF（免费）或 Seedream / ComfyUI；默认 auto 优先免费额度。"
+            "Chưa cấu hình dịch vụ tạo ảnh. Vui lòng liên hệ quản trị viên."
         )
     if (
         preferred not in {"", "auto"}
         and IMAGE_BACKENDS.get(preferred) is not None
         and backend.id != preferred
     ):
-        raise RuntimeError(f"顶部已锁定 {preferred}，拒绝改走 {backend.id}。请检查配置或在顶部手动切换。")
+        raise RuntimeError(f"Đang khóa máy {preferred}, không chuyển sang {backend.id}. Hãy kiểm tra cấu hình hoặc tự đổi ở thanh trên.")
     return backend.generate(
         prompt=prompt,
         ratio=ratio,

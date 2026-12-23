@@ -30,7 +30,7 @@ _CONFIG_PATHS = (
     Path("/app/studio/config/growth.yaml"),
 )
 _lock = threading.RLock()
-LOCALES = ("zh", "en", "vi")
+LOCALES = ("vi", "en")
 
 
 # ------------------------------------------------------------------ config
@@ -71,6 +71,8 @@ def plans() -> list[dict[str, Any]]:
                     "id": b["id"],
                     "nameKey": b.get("nameKey"),
                     "descKey": b.get("descKey"),
+                    "name": b.get("name"),
+                    "desc": b.get("desc"),
                     "priceMonthly": b.get("priceMonthly", 0),
                     "currency": billing.get("currency", "USD"),
                     "credits": b.get("monthlyCredits", 0),
@@ -345,8 +347,8 @@ def _uid() -> str:
 
 
 def _locale(request: Request) -> str:
-    loc = (request.headers.get("x-studio-locale") or "zh").lower()[:2]
-    return loc if loc in LOCALES else "en"
+    loc = (request.headers.get("x-studio-locale") or "vi").lower()[:2]
+    return loc if loc in LOCALES else "vi"
 
 
 @router.get("/pricing")

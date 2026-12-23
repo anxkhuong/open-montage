@@ -57,7 +57,7 @@ def generate_image(
 ) -> Path:
     key = volc_key()
     if not key:
-        raise SeedreamError("未配置 VOLCENGINE_API_KEY 或 ARK_API_KEY")
+        raise SeedreamError("Chưa cấu hình VOLCENGINE_API_KEY hoặc ARK_API_KEY")
     try:
         from platform_config import seedream_model
 
@@ -66,7 +66,7 @@ def generate_image(
         model = _secret("SEEDREAM_MODEL")
 
     if not model:
-        raise SeedreamError("未配置 SEEDREAM_MODEL（见 studio/config/platform.yaml defaults.seedreamModel）")
+        raise SeedreamError("Chưa cấu hình SEEDREAM_MODEL (xem defaults.seedreamModel trong platform.yaml)")
 
     api_url = images_api_url()
     prefer_url = "/api/plan/" in api_url
@@ -111,15 +111,15 @@ def generate_image(
             )
         except Exception:
             pass
-        raise SeedreamError(f"Seedream API 错误 ({exc.code}): {detail}") from exc
+        raise SeedreamError(f"Lỗi API Seedream ({exc.code}): {detail}") from exc
 
     if raw.get("error"):
-        raise SeedreamError((raw["error"] or {}).get("message") or "Seedream 生成失败")
+        raise SeedreamError((raw["error"] or {}).get("message") or "Seedream tạo thất bại")
 
     items = raw.get("data") or []
     first = next((x for x in items if x.get("b64_json") or x.get("url")), None)
     if not first:
-        raise SeedreamError("Seedream 未返回图片")
+        raise SeedreamError("Seedream không trả về ảnh")
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     from media_qa import MediaQAError, assert_media_ok
@@ -146,7 +146,7 @@ def generate_image(
             )
         except Exception:
             pass
-        raise SeedreamError(f"Seedream 返回无效图片：{exc}") from exc
+        raise SeedreamError(f"Seedream trả về ảnh không hợp lệ: {exc}") from exc
     except Exception:
         if out_path.is_file() and out_path.stat().st_size <= 0:
             try:

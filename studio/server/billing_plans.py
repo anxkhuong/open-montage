@@ -15,6 +15,8 @@ class Plan:
     monthly_credits: int
     seats: int
     features: tuple[str, ...]
+    name: dict | None = None
+    desc: dict | None = None
 
 
 def _cfg() -> dict[str, Any]:
@@ -34,6 +36,8 @@ def list_plans(cfg: dict[str, Any] | None = None) -> list[Plan]:
             monthly_credits=int(p.get("monthlyCredits", 0)),
             seats=int(p.get("seats", 1)),
             features=tuple(p.get("features") or ()),
+            name=p.get("name") if isinstance(p.get("name"), dict) else None,
+            desc=p.get("desc") if isinstance(p.get("desc"), dict) else None,
         )
         for p in cfg.get("plans") or []
     ]

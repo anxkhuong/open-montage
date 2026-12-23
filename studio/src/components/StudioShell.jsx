@@ -406,7 +406,6 @@ export function StudioShell({
   const navStep = WORKSPACE_KEYS.has(step) ? "workspace" : step;
   const activeMeta =
     steps.find((s) => s.key === navStep) || steps[0] || { key: step, label: step, note: "", icon: Clapperboard };
-  const keysMissing = !(caps.deepseek && caps.seedream && caps.seedance);
   const pollRef = useRef(null);
   const stageIndex = Math.max(0, steps.findIndex((s) => s.key === navStep)) + 1;
 
@@ -439,8 +438,6 @@ export function StudioShell({
   const startAutoFromWorkshop = async () => {
     if (!projectId) return;
     if (onRequireAuth && !onRequireAuth()) return;
-    const { requireGithubStar } = await import("../lib/githubStar");
-    if (!(await requireGithubStar())) return;
     try {
       setBusyMsg?.(t("studio_auto_starting"));
       await api(`/api/projects/${encodeURIComponent(projectId)}/auto-produce`, {
@@ -663,11 +660,6 @@ export function StudioShell({
                     onRefresh?.();
                   }}
                 />
-                {keysMissing ? (
-                  <button type="button" className="btn-secondary !min-h-9" onClick={() => onNeedKeys?.()}>
-                    <KeyRound className="h-3.5 w-3.5" /> {t("studio_action_keys")}
-                  </button>
-                ) : null}
                 <button type="button" className="btn-secondary !min-h-9" onClick={onRefresh} disabled={loading}>
                   <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} /> {t("studio_action_refresh")}
                 </button>
@@ -726,15 +718,6 @@ export function StudioShell({
               })}
             </nav>
           </header>
-
-          {keysMissing ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#f59e0b]/30 bg-[#f59e0b]/10 px-4 py-2.5 text-xs text-[#fde68a] md:px-6">
-              <span>{t("studio_banner_keys_hint")}</span>
-              <button type="button" className="btn-primary !min-h-8 !px-3" onClick={() => onNeedKeys?.()}>
-                <KeyRound className="h-3.5 w-3.5" /> {t("studio_action_keys")}
-              </button>
-            </div>
-          ) : null}
           {autoJob?.status === "running" && autoLive ? (
             <div className="border-b border-[#7c6cff]/35 bg-[#7c6cff]/15 px-4 py-2.5 text-xs text-[#ddd6fe] md:px-6">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">

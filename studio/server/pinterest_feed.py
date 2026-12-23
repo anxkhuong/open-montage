@@ -37,11 +37,11 @@ _STREAM_TAIL = re.compile(
 )
 
 _CATEGORY_PROMPT_HINTS = {
-    "character": "电影级角色肖像，浅景深，自然皮肤纹理，电影灯光，情绪明确",
-    "scene": "电影场景空镜，广角构图，氛围光，空间关系清晰，画面中不出现主体角色",
-    "prop": "电影道具特写，材质细节清晰，柔光产品摄影，干净背景",
-    "style": "强视觉风格定调，统一色板与光影语言，电影调色，专业摄影构图",
-    "storyboard": "影视分镜感画面，叙事构图，镜头语言明确，电影质感",
+    "character": "chân dung nhân vật điện ảnh, độ sâu trường ảnh nông, da tự nhiên, ánh sáng phim, cảm xúc rõ",
+    "scene": "cảnh trống điện ảnh, góc rộng, ánh sáng không khí, không gian rõ ràng, không có nhân vật chính",
+    "prop": "cận cảnh đạo cụ điện ảnh, chất liệu rõ, ánh sáng mềm kiểu chụp sản phẩm, nền sạch",
+    "style": "phong cách hình ảnh mạnh, bảng màu và ánh sáng thống nhất, chỉnh màu điện ảnh, bố cục chuyên nghiệp",
+    "storyboard": "cảm giác phân cảnh phim, bố cục kể chuyện, ngôn ngữ máy quay rõ, chất điện ảnh",
 }
 
 _SEED_CANDIDATES = (
@@ -103,12 +103,12 @@ def _categories() -> list[dict[str, str]]:
         if isinstance(item, dict) and item.get("id"):
             out.append({"id": str(item["id"]), "label": str(item.get("label") or item["id"])})
     return out or [
-        {"id": "all", "label": "全部"},
-        {"id": "character", "label": "角色"},
-        {"id": "scene", "label": "场景"},
-        {"id": "prop", "label": "道具"},
-        {"id": "style", "label": "风格"},
-        {"id": "storyboard", "label": "分镜"},
+        {"id": "all", "label": "Tất cả"},
+        {"id": "character", "label": "Nhân vật"},
+        {"id": "scene", "label": "Bối cảnh"},
+        {"id": "prop", "label": "Đạo cụ"},
+        {"id": "style", "label": "Phong cách"},
+        {"id": "storyboard", "label": "Phân cảnh"},
     ]
 
 
@@ -155,11 +155,11 @@ def _pin_from_raw(pin: dict[str, Any], *, fallback_board: str = "") -> dict[str,
 def _guess_category(text: str, board: str = "") -> str:
     blob = f"{text} {board}".lower()
     rules = (
-        ("character", ("portrait", "face", "actor", "actress", "beauty", "model", "people", "woman", "man", "人物", "角色")),
-        ("scene", ("interior", "exterior", "city", "street", "room", "landscape", "architecture", "set", "scene", "场景", "夜景")),
-        ("prop", ("product", "object", "bag", "shoe", "jewelry", "watch", "prop", "道具", "产品")),
-        ("storyboard", ("film", "movie", "cinema", "poster", "frame", "drama", "trailer", "电影", "海报", "分镜")),
-        ("style", ("fashion", "style", "editorial", "aesthetic", "look", "mood", "风格", "时尚")),
+        ("character", ("portrait", "face", "actor", "actress", "beauty", "model", "people", "woman", "man", "人物", "Nhân vật")),
+        ("scene", ("interior", "exterior", "city", "street", "room", "landscape", "architecture", "set", "scene", "Bối cảnh", "夜景")),
+        ("prop", ("product", "object", "bag", "shoe", "jewelry", "watch", "prop", "Đạo cụ", "产品")),
+        ("storyboard", ("film", "movie", "cinema", "poster", "frame", "drama", "trailer", "电影", "海报", "Phân cảnh")),
+        ("style", ("fashion", "style", "editorial", "aesthetic", "look", "mood", "Phong cách", "时尚")),
     )
     for cat, kws in rules:
         if any(k in blob for k in kws):
@@ -179,12 +179,12 @@ def _build_prompt(*, title: str, description: str, category: str, explicit: str 
     raw = _clean_prompt_text(description or title)
     if len(raw) >= 60:
         return raw[:1200]
-    subject = _clean_prompt_text(title or description) or "影视画面"
-    hint = _CATEGORY_PROMPT_HINTS.get(category, "电影级画面，专业摄影构图，清晰细节")
+    subject = _clean_prompt_text(title or description) or "cảnh phim"
+    hint = _CATEGORY_PROMPT_HINTS.get(category, "hình ảnh điện ảnh, bố cục chuyên nghiệp, chi tiết rõ")
     return (
         f"{subject[:220]}。"
         f"{hint}。"
-        "画面干净，清晰度高，细节清晰，专业摄影构图，无文字、无水印、无 LOGO。"
+        "Hình sạch, sắc nét, rõ chi tiết, bố cục chuyên nghiệp, không chữ, không watermark, không logo."
     )[:1200]
 
 

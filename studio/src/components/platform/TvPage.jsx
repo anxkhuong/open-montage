@@ -32,14 +32,14 @@ export function TvPage({ onOpenProject }) {
   }, []);
 
   const visible = useMemo(() => {
-    const q = query.trim().toLocaleLowerCase("zh-CN");
+    const q = query.trim().toLocaleLowerCase("vi-VN");
     // Only playable successful finals (API already filters; keep client guard).
     let list = items.filter((item) => {
       const url = String(item.url || item.outputUrl || "").trim();
       if (!url) return false;
       if (!q) return true;
       return `${item.projectTitle} ${item.filename} ${item.episodeId} ${item.projectId}`
-        .toLocaleLowerCase("zh-CN")
+        .toLocaleLowerCase("vi-VN")
         .includes(q);
     });
     list = [...list].sort((a, b) => {

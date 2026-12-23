@@ -13,35 +13,35 @@ _UPLOAD_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".mp4", ".webm", ".svg
 _DOC_EXTS = {".pdf", ".txt", ".md", ".docx"}
 
 ASSET_CATEGORIES = (
-    ("all", "全部分类"),
-    ("character", "👤 角色"),
-    ("scene", "🏞️ 场景"),
-    ("prop", "💍 道具"),
-    ("style", "🎨 风格"),
-    ("storyboard", "🎬 分镜"),
-    ("final", "🎞️ 成片"),
-    ("music", "🎵 音乐"),
-    ("voice", "🎙️ 语音"),
-    ("audio", "🎧 音频"),
-    ("sfx", "🔊 音效"),
-    ("image", "🖼️ 图片"),
-    ("video", "🎥 视频"),
-    ("other", "📁 其他"),
+    ("all", "Mọi danh mục"),
+    ("character", "👤 Nhân vật"),
+    ("scene", "🏞️ Bối cảnh"),
+    ("prop", "💍 Đạo cụ"),
+    ("style", "🎨 Phong cách"),
+    ("storyboard", "🎬 Phân cảnh"),
+    ("final", "🎞️ Thành phim"),
+    ("music", "🎵 Âm nhạc"),
+    ("voice", "🎙️ Giọng nói"),
+    ("audio", "🎧 Âm thanh"),
+    ("sfx", "🔊 Hiệu ứng"),
+    ("image", "🖼️ Hình ảnh"),
+    ("video", "🎥 Video"),
+    ("other", "📁 Khác"),
 )
 
 PROMPT_CATEGORIES = (
-    ("all", "全部"),
-    ("general", "通用"),
-    ("style", "风格"),
-    ("composition", "构图"),
-    ("lighting", "光影"),
-    ("character", "人物"),
-    ("scene", "场景"),
-    ("camera", "运镜"),
-    ("quality", "画质"),
-    ("audio", "音频"),
-    ("text", "文本"),
-    ("template", "模板"),
+    ("all", "Tất cả"),
+    ("general", "Chung"),
+    ("style", "Phong cách"),
+    ("composition", "Bố cục"),
+    ("lighting", "Ánh sáng"),
+    ("character", "Nhân vật"),
+    ("scene", "Bối cảnh"),
+    ("camera", "Chuyển động máy"),
+    ("quality", "Chất lượng"),
+    ("audio", "Âm thanh"),
+    ("text", "Văn bản"),
+    ("template", "Mẫu"),
 )
 
 
@@ -59,7 +59,7 @@ def ensure_library_root(projects_root: Path) -> Path:
     payload = {
         "project": {
             "id": _LIBRARY_ID,
-            "title": "个人素材库",
+            "title": "Thư viện tư liệu cá nhân",
             "updatedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "hidden": True,
         },
@@ -113,28 +113,28 @@ def guess_category(rel: str, kind: str) -> str:
     blob = rel.lower().replace("\\", "/")
     name = blob.rsplit("/", 1)[-1]
     # Style refs like char_linxia_style.webp → 风格, not 角色.
-    if "_style" in name or name.startswith("style_") or "/style/" in blob or "风格" in blob:
+    if "_style" in name or name.startswith("style_") or "/style/" in blob or "Phong cách" in blob:
         return "style"
     # Explicit filename prefixes used by studio generations (before path keywords).
     prefix_rules = (
-        ("character", ("char_", "character_", "角色")),
-        ("scene", ("scene_", "场景", "location_", "loc_")),
-        ("prop", ("prop_", "道具")),
-        ("storyboard", ("shot_", "storyboard_", "分镜")),
+        ("character", ("char_", "character_", "Nhân vật")),
+        ("scene", ("scene_", "Bối cảnh", "location_", "loc_")),
+        ("prop", ("prop_", "Đạo cụ")),
+        ("storyboard", ("shot_", "storyboard_", "Phân cảnh")),
         ("final", ("export_", "render_")),
     )
     for cat, prefixes in prefix_rules:
         if any(name.startswith(p) or f"/{p}" in blob for p in prefixes):
             return cat
     rules = (
-        ("character", ("character", "角色", "cast", "actor", "portrait")),
-        ("scene", ("scene", "场景", "location", "空镜")),
-        ("prop", ("prop", "道具")),
-        ("storyboard", ("storyboard", "shot", "分镜", "take")),
-        ("final", ("export", "exports", "render", "renders", "成片", "final")),
-        ("music", ("music", "bgm", "音乐", "score")),
-        ("voice", ("voice", "tts", "speech", "语音", "配音")),
-        ("sfx", ("sfx", "音效")),
+        ("character", ("character", "Nhân vật", "cast", "actor", "portrait")),
+        ("scene", ("scene", "Bối cảnh", "location", "Cảnh trống")),
+        ("prop", ("prop", "Đạo cụ")),
+        ("storyboard", ("storyboard", "shot", "Phân cảnh", "take")),
+        ("final", ("export", "exports", "render", "renders", "Thành phim", "final")),
+        ("music", ("music", "bgm", "Âm nhạc", "score")),
+        ("voice", ("voice", "tts", "speech", "Giọng nói", "Lồng tiếng")),
+        ("sfx", ("sfx", "Hiệu ứng")),
         ("style", ("look", "mood")),
     )
     for cat, kws in rules:
@@ -189,7 +189,7 @@ def scan_media_assets(pid: str, title: str, root: Path) -> list[dict[str, Any]]:
 def collect_assets(store: Any, projects_root: Path) -> list[dict[str, Any]]:
     items: list[dict[str, Any]] = []
     lib_root = ensure_library_root(projects_root)
-    items.extend(scan_media_assets(_LIBRARY_ID, "个人素材库", lib_root))
+    items.extend(scan_media_assets(_LIBRARY_ID, "Thư viện tư liệu cá nhân", lib_root))
     for project in store.list_items():
         pid = str(project.get("id") or "")
         if not pid or pid == _LIBRARY_ID:
@@ -214,13 +214,13 @@ def filter_assets(
 ) -> list[dict[str, Any]]:
     view = list(items)
     k = (kind or "all").strip().lower()
-    if k and k not in ("all", "全部", "*"):
+    if k and k not in ("all", "Tất cả", "*"):
         view = [x for x in view if str(x.get("kind") or "") == k]
     src = (source or "all").strip().lower()
-    if src and src not in ("all", "全部", "全部来源", "*"):
+    if src and src not in ("all", "Tất cả", "Mọi nguồn", "*"):
         view = [x for x in view if str(x.get("source") or "") == src]
     cat = (category or "all").strip().lower()
-    if cat and cat not in ("all", "全部", "全部分类", "*"):
+    if cat and cat not in ("all", "Tất cả", "Mọi danh mục", "*"):
         view = [x for x in view if str(x.get("category") or "") == cat]
     h = (health or "healthy").strip().lower()
     if h in ("healthy", "ok", "健康"):
@@ -314,7 +314,7 @@ def save_prompts(projects_root: Path, items: list[dict[str, Any]]) -> None:
             _pg.upsert_kv("prompts:_library", payload)
             return
     except Exception as exc:  # noqa: BLE001
-        raise RuntimeError(f"保存 prompts 到 Postgres 失败: {exc}") from exc
+        raise RuntimeError(f"Lưu prompt vào Postgres thất bại: {exc}") from exc
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
 
@@ -328,7 +328,7 @@ def list_prompts(
 ) -> list[dict[str, Any]]:
     items = load_prompts(projects_root)
     cat = (category or "all").strip().lower()
-    if cat and cat not in ("all", "全部", "*"):
+    if cat and cat not in ("all", "Tất cả", "*"):
         items = [x for x in items if str(x.get("category") or "general").lower() == cat]
     query = (q or "").strip().lower()
     if query:

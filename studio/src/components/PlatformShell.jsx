@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
-import { Github, LogOut, Moon, PanelLeftClose, PanelLeftOpen, Sun } from "lucide-react";
+import { LogOut, Moon, PanelLeftClose, PanelLeftOpen, Sun } from "lucide-react";
 import { api } from "../api";
 import { resolveIcon } from "../lib/icons";
 import { useLocale } from "../lib/i18n";
+
+import { formatMoney } from "../lib/money";
 
 const THEME_KEY = "om.theme.v1";
 const NAV_COLLAPSE_KEY = "om.nav.collapsed.v1";
@@ -77,11 +79,9 @@ export function PlatformShell({
   const ready = caps.configured ?? 0;
   const nav = (config?.nav?.length ? config.nav : []).filter((item) => !item.adminOnly || user?.isAdmin);
   // Prefer i18n so locale switch works; explicit props still override.
-  const displayBrand = brand || t("shell_brand_name");
+  const displayBrand = brand || config?.brand || t("shell_brand_name");
   const displayTagline = tagline || t("shell_brand_tagline");
   const displayName = user?.username || t("auth_page_guest");
-  const githubUrl = config?.links?.github || "https://github.com/charliewwdev/OpenMontage";
-  const xUrl = config?.links?.x || "";
   const [usageToday, setUsageToday] = useState(null);
   const [creditsBalance, setCreditsBalance] = useState(null);
   const [theme, setTheme] = useState(() => readTheme());
@@ -111,11 +111,11 @@ export function PlatformShell({
       try {
         const [usage, credits] = await Promise.all([
           api("/api/settings/usage?range=today&log_limit=1"),
-          api("/api/settings/credits"),
+          api("/api/wallet").catch(() => null),
         ]);
         if (!cancelled) {
           setUsageToday(usage);
-          setCreditsBalance(credits?.credits?.balance ?? 0);
+          setCreditsBalance(credits ? formatMoney(credits.balance, credits.currency) : null);
         }
       } catch {
         /* sidebar summary is optional */
@@ -133,31 +133,6 @@ export function PlatformShell({
     event.stopPropagation();
     setTheme((current) => (current === "light" ? "dark" : "light"));
   };
-
-  const socialLinks = (
-    <>
-      <a
-        className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/[.06] px-2 py-1 text-[10px] font-medium text-white/85 transition hover:border-white/30 hover:bg-white/[.1]"
-        href={githubUrl}
-        target="_blank"
-        rel="noreferrer"
-      >
-        <Github className="h-3 w-3" />
-        {t("ui_library_link_github")}
-      </a>
-      {xUrl ? (
-        <a
-          className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/[.06] px-2 py-1 text-[10px] font-medium text-white/85 transition hover:border-white/30 hover:bg-white/[.1]"
-          href={xUrl}
-          target="_blank"
-          rel="noreferrer"
-        >
-          <span className="text-[10px] font-bold leading-none">𝕏</span>
-          {t("ui_library_link_x")}
-        </a>
-      ) : null}
-    </>
-  );
 
   return (
     <div className="flex min-h-screen bg-[var(--stage)] text-[var(--ink)]">
@@ -200,42 +175,7 @@ export function PlatformShell({
             )}
           </div>
           {!collapsed ? (
-            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">{socialLinks}</div>
-          ) : (
-            <div className="mt-2 flex flex-col items-center gap-1">
-              <a
-                className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-white/15 bg-white/[.06] text-white/80 transition hover:border-white/30 hover:bg-white/[.1]"
-                href={githubUrl}
-                target="_blank"
-                rel="noreferrer"
-                title={t("ui_library_link_github")}
-                aria-label={t("ui_library_link_github")}
-              >
-                <Github className="h-3.5 w-3.5" />
-              </a>
-              {xUrl ? (
-                <a
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-white/15 bg-white/[.06] text-white/80 transition hover:border-white/30 hover:bg-white/[.1]"
-                  href={xUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  title={t("ui_library_link_x")}
-                  aria-label={t("ui_library_link_x")}
-                >
-                  <span className="text-[11px] font-bold leading-none">𝕏</span>
-                </a>
-              ) : null}
-            </div>
-          )}
-          {!collapsed ? (
             <div className="mt-3 flex rounded-lg border border-[var(--line)] p-0.5 text-[10px]">
-              <button
-                type="button"
-                className={`flex-1 rounded-md px-2 py-1 ${locale === "zh" ? "bg-white/10 text-white" : "text-white/45"}`}
-                onClick={() => setLocale("zh")}
-              >
-                {t("shell_locale_zh")}
-              </button>
               <button
                 type="button"
                 className={`flex-1 rounded-md px-2 py-1 ${locale === "en" ? "bg-white/10 text-white" : "text-white/45"}`}
@@ -289,7 +229,7 @@ export function PlatformShell({
                 </button>
               );
             }
-            if (item.id === "credits") {
+            if (item.id === "wallet") {
               return (
                 <button
                   key={item.id}
@@ -331,17 +271,17 @@ export function PlatformShell({
             className={`mb-2 flex w-full items-center rounded-xl border border-[var(--line)] bg-white/[.03] text-left transition hover:border-[#7c6cff]/40 ${
               collapsed ? "justify-center px-2 py-2" : "gap-2 px-3 py-2.5"
             }`}
-            onClick={() => onNavigate?.("keys")}
+            onClick={() => onNavigate?.("wallet")}
             title={displayName}
           >
             <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--gradient)] text-xs font-bold">
-              {user?.avatar ? <img src={user.avatar} alt="" className="h-full w-full object-cover" /> : "OM"}
+              {user?.avatar ? <img src={user.avatar} alt="" className="h-full w-full object-cover" /> : (displayName || "TI").slice(0, 2).toUpperCase()}
             </span>
             {!collapsed ? (
               <>
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-xs font-semibold">{displayName}</div>
-                  <div className="text-[10px] text-[var(--muted)]">{t("shell_nav_keys_ready", { ready })}</div>
+                  <div className="text-[10px] text-[var(--muted)]">{t("shell_nav_account_hint")}</div>
                 </div>
                 <span
                   role="button"
@@ -391,7 +331,6 @@ export function PlatformShell({
               <div className="truncate text-sm font-semibold tracking-wide">{displayBrand}</div>
               <div className="truncate text-[10px] text-[var(--muted)]">{displayTagline}</div>
             </div>
-            <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">{socialLinks}</div>
           </div>
         ) : null}
         <div className="min-w-0 flex-1">{children}</div>

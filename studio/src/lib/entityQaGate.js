@@ -37,7 +37,7 @@ export function listEntityQaBlockers(entities = []) {
     const variant = String(ent.variant || "").trim();
     const baseName = (ent.name || eid).trim() || eid;
     const name =
-      variant && variant !== "默认形象" && variant !== "默认造型" && variant !== "default"
+      variant && variant !== "默认形象" && variant !== "默认造型" && variant !== "Tạo hình mặc định" && variant !== "default"
         ? `${baseName}·${variant}`
         : baseName;
     const kind = ent.kind || "unknown";
@@ -58,7 +58,7 @@ export function listEntityQaBlockers(entities = []) {
     const reason = String(qa.reason || "");
     const soft =
       (qa.skipped && reason !== "qa_disabled") ||
-      /qa_error|qa_exception|软通过|vision_/i.test(reason);
+      /qa_error|qa_exception|软通过|soft-pass|vision_/i.test(reason);
     // Trust the selected still. Sticky entity.qaFailed from a later failed redraw must not
     // override a currently passing selection (matches server entity_ref_qa_blockers).
     if (img.qaPass === true && !soft) continue;
@@ -93,7 +93,7 @@ export function entityStillPasses(ent) {
   const reason = String(qa.reason || "");
   const soft =
     (qa.skipped && reason !== "qa_disabled") ||
-    /qa_error|qa_exception|软通过|vision_/i.test(reason);
+    /qa_error|qa_exception|软通过|soft-pass|vision_/i.test(reason);
   return !soft;
 }
 

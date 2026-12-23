@@ -200,13 +200,38 @@ def used(tenant: str, period: str, metric: str) -> int:
 
 
 # ------------------------------------------------------------ record / enforce
+def _billed_org(tenant: str) -> str:
+    """Workspace id when the money wallet applies to this tenant, else ""."""
+    import wallet
+
+    return tenant[2:] if tenant.startswith("t:") and wallet.enabled() else ""
+
+
+def _over_cap(tenant: str, plan: str, metric: str, added: int) -> int:
+    """How much of ``added`` (already counted) lies above the plan's tightest cap."""
+    over = 0
+    for period in PERIODS:
+        cap = plan_limits(plan)[period][metric]
+        if cap:
+            over = max(over, min(added, used(tenant, period, metric) - cap))
+    return max(0, over)
+
+
 def record(metric: str, amount: int, tenant: str | None = None) -> None:
-    """Add usage unconditionally (post-hoc, e.g. actual LLM tokens)."""
-    if metric not in METRICS or amount <= 0 or not enabled():
-        return
+    """Add usage unconditionally (post-hoc, e.g. actual LLM tokens) and bill it if due."""
     tenant = tenant or current_tenant()
+    org = _billed_org(tenant)
+    if metric not in METRICS or amount <= 0 or not (enabled() or org):
+        return
     for period in PERIODS:
         _incrby(_key(tenant, period, metric), int(amount), _ttl(period))
+    if not org or metric != "tokens":
+        return
+    import wallet
+
+    plan = wallet.effective_plan(org)
+    billable = int(amount) if wallet.is_payg(plan) else _over_cap(tenant, plan, metric, int(amount))
+    wallet.charge(org, wallet.cost(metric, billable), note=f"tokens:{billable}", force=True)
 
 
 def record_tokens(tokens: int) -> None:
@@ -222,48 +247,74 @@ def _message(metric: str, period: str, limit: int, plan: str) -> str:
         return f"Plan quota exceeded: {metric} {limit}/{period} ({plan})"
 
 
+def _no_money(metric: str) -> MeteringError:
+    from ui_messages import ui_msg
+
+    err = MeteringError(ui_msg("insufficient_balance"), metric=metric)
+    err.code = "insufficient_balance"
+    return err
+
+
 def enforce(kind: str, *, video_seconds: int | None = None) -> None:
     """Admit one generation or raise MeteringError.
 
-    kind "image" / "video" are charged atomically (rolled back if over limit).
-    Any other kind (text, tts) is only checked: blocked when tokens are already
-    exhausted; the real token count is recorded later via record_tokens.
+    With the wallet on: pay-as-you-go plans pay for every unit; subscription plans are free
+    inside their limits and (if ``wallet.overage``) pay per unit above them.
+    Text/TTS is only checked here; real token counts are billed by ``record_tokens``.
     """
-    if not enabled():
-        return
     tenant = current_tenant()
-    plan = current_plan(tenant)
+    org = _billed_org(tenant)
+    if not (enabled() or org):
+        return
+    import wallet
+
+    plan = wallet.effective_plan(org) if org else current_plan(tenant)
     limits = plan_limits(plan)
+    payg = bool(org) and wallet.is_payg(plan)
+    overage = bool(org) and wallet.overage_allowed()
     metric = _KIND_METRIC.get(kind)
     if metric is None:
+        if payg:
+            if not wallet.can_spend(org):
+                raise _no_money("tokens")
+            return
         for period in PERIODS:
             cap = limits[period]["tokens"]
             if cap and used(tenant, period, "tokens") >= cap:
-                raise MeteringError(_message("tokens", period, cap, plan), metric="tokens", period=period, limit=cap)
+                if not overage:
+                    raise MeteringError(_message("tokens", period, cap, plan), metric="tokens", period=period, limit=cap)
+                if not wallet.can_spend(org):
+                    raise _no_money("tokens")
         return
     amount = 1 if metric == "images" else int(video_seconds or video_seconds_per_shot())
-    charged: list[tuple[str, int]] = []
+    exceeded: tuple[str, int] | None = None
+    charged: list[str] = []
     for period in PERIODS:
-        cap = limits[period][metric]
-        if cap <= 0:
-            continue
+        cap = 0 if payg else limits[period][metric]
         key = _key(tenant, period, metric)
         n = _incrby(key, amount, _ttl(period))
-        charged.append((key, amount))
-        if n > cap:
-            for k, a in charged:
-                _incrby(k, -a, 1)
-            raise MeteringError(_message(metric, period, cap, plan), metric=metric, period=period, limit=cap)
-    # Unlimited periods are not charged above; count them for display.
-    for period in PERIODS:
-        if limits[period][metric] <= 0:
-            _incrby(_key(tenant, period, metric), amount, _ttl(period))
+        charged.append(key)
+        if cap > 0 and n > cap and exceeded is None:
+            exceeded = (period, cap)
+    if not payg and exceeded is None:
+        return
+    try:
+        if exceeded and not overage:
+            raise MeteringError(_message(metric, exceeded[0], exceeded[1], plan), metric=metric, period=exceeded[0], limit=exceeded[1])
+        try:
+            wallet.charge(org, wallet.cost(metric, amount), note=f"{metric}:{amount}")
+        except wallet.WalletError:
+            raise _no_money(metric) from None
+    except MeteringError:
+        for key in charged:
+            _incrby(key, -amount, 1)
+        raise
 
 
 # -------------------------------------------------------------------- summary
 def summary() -> dict[str, Any]:
-    on = enabled()
     tenant = current_tenant()
+    on = enabled() or bool(_billed_org(tenant))
     plan = current_plan(tenant)
     limits = plan_limits(plan)
     periods: dict[str, dict[str, Any]] = {}

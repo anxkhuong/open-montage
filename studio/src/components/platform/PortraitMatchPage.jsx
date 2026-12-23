@@ -2,9 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Clapperboard, Film, Loader2, Play, RefreshCw, Share2, Sparkles } from "lucide-react";
 import { api } from "../../api";
 import { toast } from "../../lib/toast";
-import { requireGithubStar } from "../../lib/githubStar";
 import { requireCapability, toastMaybeKeys } from "../../lib/keys";
-import { openShareToX } from "../../lib/shareToX";
 import { SkillExpertBadge } from "../SkillExpertBadge";
 import { PageShell } from "./PageShell";
 
@@ -212,7 +210,6 @@ export function PortraitMatchPage({
 
   const onGenerateAll = async () => {
     if (!projectId) return;
-    if (!(await requireGithubStar())) return;
     if (!requireCapability(config?.capabilities, "videoReady", onNeedKeys, tr("ui_portrait_match_video_backend_comfyui_h3"))) return;
     if (!ensureComfy()) return;
     setGenerating(true);
@@ -417,23 +414,6 @@ export function PortraitMatchPage({
                 <div className="panel border border-[#7c6cff]/40 p-3">
                   <div className="mb-2 flex items-center justify-between gap-2">
                     <p className="text-xs text-[#a5b4fc]">{tr("ui_portrait_match_this_merged_cut")}</p>
-                    <button
-                      type="button"
-                      className="btn-secondary !min-h-7 text-[11px]"
-                      title={tr("ui_portrait_match_open_x_with_promo_copy_and")}
-                      onClick={() => {
-                        const ok = openShareToX({
-                          project,
-                          projectId,
-                          outputUrl: assembled.outputUrl,
-                          outputPath: assembled.outputPath,
-                          durationSec: assembled.visualDur || assembled.targetDur || null,
-                        });
-                        if (ok) toast.success(tr("ui_portrait_match_x_opened_confirm_there_to_publish"));
-                        else toast.error(tr("ui_portrait_match_couldn_t_open_x_sharing"));
-                      }}
-                    >
-                      <Share2 className="h-3 w-3" />{" "}{tr("ui_portrait_match_share_to_x")}</button>
                   </div>
                   <video src={assembled.outputUrl} className="max-h-80 w-full rounded-xl object-contain" controls playsInline />
                 </div>

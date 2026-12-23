@@ -32,7 +32,7 @@ class Rec:
 
 
 def test_plans_fall_back_to_draft_and_prefer_platform(monkeypatch):
-    assert [p["id"] for p in growth.plans()] == ["free", "pro", "team"]
+    assert [p["id"] for p in growth.plans()] == ["free", "payg", "pro", "team"]
     monkeypatch.setattr(growth, "_platform", lambda: {"plans": [{"id": "solo", "priceMonthly": 0}]})
     assert [p["id"] for p in growth.plans()] == ["solo"]
     assert growth.pricing_payload()["source"] == "platform"
@@ -87,7 +87,7 @@ def test_email_templates_all_locales_and_never_send(loc):
         assert out["subject"] and "{" not in out["subject"]
 
 
-def test_growth_locale_keys_exist_in_zh_en_vi():
+def test_growth_locale_keys_exist_in_en_vi():
     import json
     import re
 

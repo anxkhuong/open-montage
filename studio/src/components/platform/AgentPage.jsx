@@ -432,9 +432,6 @@ export function AgentPage({ config, seedPrompt = "", onCreated, onNeedKeys, onRe
             <p className="text-[var(--muted)]">{tr("ui_agent_images")}{imageReady ? (caps.comfyui ? tr("ui_agent_comfyui_ready") : seedreamReady ? tr("ui_agent_seedream_ready") : tr("ui_agent_ready_2")) : tr("ui_agent_not_configured_comfyui_or_seedream")}</p>
             <p className="text-[var(--muted)]">{tr("ui_agent_video")}{videoReady ? (caps.comfyui ? tr("ui_agent_comfyui_ready") : seedanceReady ? tr("ui_agent_seedance_ready") : tr("ui_agent_ready_2")) : tr("ui_agent_not_configured_comfyui_or_seedance")}
             </p>
-            {!llmReady || (mode === "full" && (!imageReady || !videoReady)) ? (
-              <button type="button" className="btn-secondary mt-2 w-full" onClick={() => onNeedKeys?.()}>{tr("ui_agent_configure_keys")}</button>
-            ) : null}
           </section>
 
           {steps.length ? (

@@ -1,31 +1,31 @@
 {
   "version": "1.0",
-  "title": "欢迎来到 Drama Studio",
+  "title": "Chào mừng đến xưởng phim ThonIT",
   "total_duration_seconds": 28,
   "speakers": [
     {
-      "id": "spk_周屿",
-      "display_name": "周屿",
-      "character_bible_id": "char_周屿"
+      "id": "spk_duy",
+      "display_name": "Duy",
+      "character_bible_id": "char_duy"
     },
     {
-      "id": "spk_林夏",
-      "display_name": "林夏",
-      "character_bible_id": "char_林夏"
+      "id": "spk_linh",
+      "display_name": "Linh",
+      "character_bible_id": "char_linh"
     }
   ],
   "sections": [
     {
       "id": "s1",
-      "label": "林夏：别回那通电话。",
-      "text": "周屿：太晚了。信号已经发出去了。",
+      "label": "Linh: Đừng gọi lại cuộc đó.",
+      "text": "Duy: Muộn rồi. Tín hiệu đã gửi đi.",
       "start_seconds": 0,
       "end_seconds": 12
     },
     {
       "id": "s2",
-      "label": "空荡的便利店灯管闪了一下。林夏把手机扣在柜台上。",
-      "text": "林夏：我们还有最后三分钟。\n周屿：够改写结局吗？",
+      "label": "Đèn ống cửa hàng tiện lợi vắng chớp một cái. Linh úp điện thoại xuống quầy.",
+      "text": "Linh: Mình còn ba phút cuối.\nDuy: Đủ để viết lại cái kết không?",
       "start_seconds": 0,
       "end_seconds": 16
     }
@@ -33,21 +33,21 @@
   "dialogue_beats": [
     {
       "id": "d1",
-      "speaker_id": "spk_周屿",
+      "speaker_id": "spk_duy",
       "section_id": "s1",
-      "text": "太晚了。信号已经发出去了。"
+      "text": "Muộn rồi. Tín hiệu đã gửi đi."
     },
     {
       "id": "d2",
-      "speaker_id": "spk_林夏",
+      "speaker_id": "spk_linh",
       "section_id": "s2",
-      "text": "我们还有最后三分钟。"
+      "text": "Mình còn ba phút cuối."
     },
     {
       "id": "d3",
-      "speaker_id": "spk_周屿",
+      "speaker_id": "spk_duy",
       "section_id": "s2",
-      "text": "够改写结局吗？"
+      "text": "Đủ để viết lại cái kết không?"
     }
   ]
 }

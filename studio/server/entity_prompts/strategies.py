@@ -268,7 +268,7 @@ class _CharacterPrompt(_PromptDefaults):
             "禁止航拍、街景、市集、山景大远景、岩石植被空镜、第二个人物。"
             "No landscape, no mountain, no cityscape, no empty scenery."
         )
-        if ctx.variant and ctx.variant not in {"默认形象", "默认造型", "default"}:
+        if ctx.variant and ctx.variant not in {"默认形象", "默认造型", "Tạo hình mặc định", "default"}:
             hint = str((ctx.runtime or {}).get("variant_prompt_hint") or "").strip()
             prompt += (
                 f" 本条为变体「{ctx.variant}」，必须让变体差异在画面中清晰可见（妆造/伤势/服装状态），"

@@ -121,4 +121,4 @@ def assert_media_ok(path: Path | str, *, kind: str | None = None, unlink_on_fail
             p.unlink()
         except OSError:
             pass
-    raise MediaQAError(f"媒体质量检测未通过（{reason}，{info.get('size') or 0} bytes）")
+    raise MediaQAError(f"Tệp media không đạt kiểm tra chất lượng ({reason}, {info.get('size') or 0} bytes)")

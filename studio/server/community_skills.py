@@ -77,7 +77,7 @@ def save_community_skills(projects_root: Path, items: list[dict[str, Any]]) -> l
             return clean
         except Exception as exc:
             logger.warning("community skills pg save failed: %s", exc)
-            raise RuntimeError(f"保存社区 Skills 到 Postgres 失败: {exc}") from exc
+            raise RuntimeError(f"Lưu kỹ năng cộng đồng vào Postgres thất bại: {exc}") from exc
 
     path = _disk_path(root)
     path.parent.mkdir(parents=True, exist_ok=True)

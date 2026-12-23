@@ -89,6 +89,12 @@ class MemoryStore:
         with self._lock:
             return [json.loads(json.dumps(j)) for j in self.jobs.values() if j["conn_id"] == conn_id]
 
+    def list_all(self, status: str = "", limit: int = 100) -> list[dict[str, Any]]:
+        with self._lock:
+            rows = [j for j in self.jobs.values() if not status or j["status"] == status]
+        rows.sort(key=lambda j: j["created_at"], reverse=True)
+        return [json.loads(json.dumps(j)) for j in rows[:limit]]
+
     def claim_due(self, now: float, lease: int, limit: int) -> list[dict[str, Any]]:
         with self._lock:
             out = []
@@ -187,6 +193,13 @@ class PgStore:
 
     def jobs_for_account(self, conn_id: str) -> list[dict[str, Any]]:
         return [self._job(r) for r in self._q(f"{self._SEL} WHERE conn_id=%s", (conn_id,), "all")]
+
+    def list_all(self, status: str = "", limit: int = 100) -> list[dict[str, Any]]:
+        if status:
+            rows = self._q(f"{self._SEL} WHERE status=%s ORDER BY created_at DESC LIMIT %s", (status, limit), "all")
+        else:
+            rows = self._q(f"{self._SEL} ORDER BY created_at DESC LIMIT %s", (limit,), "all")
+        return [self._job(r) for r in rows]
 
     def claim_due(self, now: float, lease: int, limit: int) -> list[dict[str, Any]]:
         rows = self._q(
@@ -386,6 +399,29 @@ def cancel(user: dict[str, Any], job_id: str) -> tuple[int, dict[str, Any]]:
         return _err(409, "not_cancellable")
     _finish(j, "cancelled", notify=False)
     return 200, {"ok": True, "data": job_view(j)}
+
+
+def admin_list(status: str = "", limit: int = 100) -> list[dict[str, Any]]:
+    """Platform admin: jobs of every tenant (view only exposes the safe fields + owner ids)."""
+    return [{**job_view(j), "tenantId": j["tenant_id"], "userId": j["user_id"]} for j in get_store().list_all(status, limit)]
+
+
+def admin_retry(job_id: str) -> bool:
+    j = get_store().get_job(job_id)
+    if not j or j["status"] != "failed":
+        return False
+    j.update(status="queued", attempts=0, polls=0, next_run_at=0, lease_until=0, updated_at=int(time.time()),
+             error_category="", error_code="", error_detail="", ref="")
+    get_store().put_job(j)
+    return True
+
+
+def admin_cancel(job_id: str) -> bool:
+    j = get_store().get_job(job_id)
+    if not j or j["status"] != "queued":
+        return False
+    _finish(j, "cancelled", notify=False)
+    return True
 
 
 def cancel_for_account(conn_id: str) -> None:
