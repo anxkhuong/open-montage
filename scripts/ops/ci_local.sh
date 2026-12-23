@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run the SaaS CI steps locally using only what is already installed.
 set -uo pipefail
-cd "$(dirname "$0")/../.."
+cd "$(dirname "$0")/../.." || exit 1
 rc=0
 step() { echo "== $1"; shift; "$@" || { echo "FAIL: $*"; rc=1; }; }
 step "py_compile studio/server" python3 -m compileall -q studio/server

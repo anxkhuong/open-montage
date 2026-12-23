@@ -18,6 +18,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from lib.checkpoint import (  # noqa: E402
+    CANONICAL_STAGE_ARTIFACTS,
     CheckpointValidationError,
     get_pipeline_stages,
     validate_checkpoint,
@@ -43,9 +44,11 @@ def test_manifest_declares_noncanonical_stage():
     assert "character_design" in stages
 
 
-def test_noncanonical_stage_does_not_raise_keyerror():
-    # character_design has no canonical artifact; completing it with no
-    # artifacts must validate cleanly rather than crash.
+def test_noncanonical_stage_does_not_raise_keyerror(monkeypatch):
+    # A manifest stage with no canonical artifact must validate cleanly rather
+    # than crash. character_design/rig_plan have artifacts now, so unmap them.
+    for stage in ("character_design", "rig_plan"):
+        monkeypatch.delitem(CANONICAL_STAGE_ARTIFACTS, stage)
     validate_checkpoint(
         _checkpoint("character_design", "completed", {}, "character-animation")
     )
