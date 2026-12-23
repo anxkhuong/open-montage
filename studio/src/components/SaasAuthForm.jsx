@@ -94,14 +94,14 @@ export function SaasAuthForm({ onAuthed }) {
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
         {t(title)}
       </button>
-      <div className="flex justify-between text-[11px] text-white/50">
+      <div className="flex justify-between gap-3 pt-1 text-sm font-semibold text-white/80">
         {mode === "login" ? (
           <>
-            <button type="button" className="hover:text-white" onClick={() => setMode("register")}>{t("saas_auth_register")}</button>
-            <button type="button" className="hover:text-white" onClick={() => setMode("forgot")}>{t("saas_auth_forgot")}</button>
+            <button type="button" className="py-1 hover:text-white hover:underline" onClick={() => setMode("register")}>{t("saas_auth_register")}</button>
+            <button type="button" className="py-1 hover:text-white hover:underline" onClick={() => setMode("forgot")}>{t("saas_auth_forgot")}</button>
           </>
         ) : (
-          <button type="button" className="hover:text-white" onClick={() => setMode("login")}>{t("saas_auth_back")}</button>
+          <button type="button" className="py-1 hover:text-white hover:underline" onClick={() => setMode("login")}>{t("saas_auth_back")}</button>
         )}
       </div>
     </form>
