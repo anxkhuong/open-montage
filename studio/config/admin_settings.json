@@ -146,6 +146,16 @@
       ]
     },
     {
+      "id": "backup",
+      "labelKey": "adm_set_g_backup",
+      "settings": [
+        { "key": "backup.enabled", "type": "bool", "labelKey": "adm_set_backup_enabled", "helpKey": "adm_set_backup_enabled_help" },
+        { "key": "backup.intervalHours", "type": "int", "min": 1, "max": 720, "labelKey": "adm_set_backup_interval", "helpKey": "adm_set_backup_interval_help" },
+        { "key": "backup.keep", "type": "int", "min": 1, "max": 365, "labelKey": "adm_set_backup_keep", "helpKey": "adm_set_backup_keep_help" },
+        { "key": "backup.includeFiles", "type": "bool", "labelKey": "adm_set_backup_files", "helpKey": "adm_set_backup_files_help" }
+      ]
+    },
+    {
       "id": "limits",
       "labelKey": "adm_set_g_limits",
       "settings": [

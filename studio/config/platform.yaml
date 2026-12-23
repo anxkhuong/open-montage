@@ -1045,6 +1045,13 @@ pages:
 
 # SaaS billing skeleton (workstream `billing`). Plan labels live in locales
 # (nameKey/descKey). No real payment gateway is wired; provider = mock/stub.
+# Scheduled backups (server/backup.py). Folder: env BACKUP_DIR, default next to PROJECTS_ROOT.
+backup:
+  enabled: true
+  intervalHours: 24
+  keep: 14
+  includeFiles: true
+
 # Disk quota per workspace, in MB (server/storage_quota.py). 0 = unlimited.
 # A plan's own storageMb (edited in the admin Pricing page) wins over planMb.
 storage:

@@ -184,6 +184,16 @@ async def settings_update(request: Request) -> JSONResponse:
     return _out(ext.settings_update(_user(), await _body(request)))
 
 
+@router.get("/backup")
+def backup_status() -> JSONResponse:
+    return _out(ext.backup_status(_user()))
+
+
+@router.post("/backup/run")
+def backup_now() -> JSONResponse:
+    return _out(ext.backup_now(_user()))
+
+
 @router.get("/pricing")
 def pricing_get() -> JSONResponse:
     return _out(ext.pricing_get(_user()))

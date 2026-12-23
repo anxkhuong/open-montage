@@ -136,6 +136,7 @@ services:
       MINIO_PUBLIC_BASE: ${MINIO_PUBLIC_BASE:-http://127.0.0.1:9000}
     volumes:
       - drama_projects:/data/projects
+      - drama_backups:/data/backups
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8787/api/health"]
       interval: 30s
@@ -145,5 +146,6 @@ services:
 
 volumes:
   drama_projects:
+  drama_backups:
   drama_pg:
   drama_redis:

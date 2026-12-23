@@ -1482,6 +1482,13 @@ def _start_activity() -> None:
 
 
 @app.on_event("startup")
+def _start_backups() -> None:
+    import backup
+
+    backup.start_scheduler()
+
+
+@app.on_event("startup")
 def _purge_expired_deletions() -> None:
     try:
         privacy_data.purge_due(STORE, PROJECTS_ROOT)

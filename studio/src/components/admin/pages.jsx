@@ -1,4 +1,5 @@
 import { WalletPanel } from "./money";
+import { BackupCard } from "./backup";
 import { useState } from "react";
 import { api } from "../../api";
 import { tr } from "../../lib/i18n";
@@ -466,6 +467,7 @@ export function SystemPage() {
           ["Python", data.python], [tr("adm_host"), data.host],
         ]} />
       </Card>
+      <BackupCard />
       <Card title={tr("adm_disk")}>
         {data.disk?.total ? (
           <>

@@ -24,7 +24,7 @@ WORKDIR /app
 
 # Healthcheck + FFmpeg (成片导出) + CJK fonts for board drawtext + nginx edge
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends curl ffmpeg fonts-noto-cjk nginx \
+  && apt-get install -y --no-install-recommends curl ffmpeg fonts-noto-cjk nginx postgresql-client \
   && rm -rf /var/lib/apt/lists/* \
   && mkdir -p /usr/share/nginx/html /var/lib/nginx /var/log/nginx /var/run \
   && rm -f /etc/nginx/sites-enabled/default

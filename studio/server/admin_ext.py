@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 import activity
+import backup
 import bank_payments
 import storage_quota
 import admin_console as ac
@@ -416,6 +417,24 @@ def wallet_view(user: dict[str, Any], org_id: str) -> tuple[int, dict[str, Any]]
                  "storage": {**storage_quota.status(org_id, storage_quota.default_root()),
                              "overrideMb": storage_quota.override_mb(org_id),
                              "planMb": storage_quota.plan_mb(wallet.effective_plan(org_id))}}
+
+
+def backup_status(user: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    if (d := _deny(user)):
+        return d
+    try:
+        return 200, {"ok": True, **backup.status()}
+    except (backup.BackupError, OSError) as e:
+        return ac._err(400, "admin_backup_failed", str(e))
+
+
+def backup_now(user: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    """Start a backup; the page polls ``backup_status`` for the outcome."""
+    if (d := _deny(user)):
+        return d
+    backup.run_in_background()
+    ac.audit().record(user, "backup.run", "backup", {})
+    return 200, {"ok": True}
 
 
 def wallet_storage(user: dict[str, Any], org_id: str, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
