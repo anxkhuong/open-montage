@@ -4,5 +4,5 @@
 //   webhook : https endpoint of that website
 //   default : receives incoming money whose content has no known code ("unmatched" list)
 export const SITES = [
-  { id: "xuongphimai", prefix: "XP", webhook: "https://xuongphimai.com/api/payments/bank/webhook", default: true },
+  { id: "umbooo", prefix: "XP", webhook: "https://umbooo.com/api/payments/bank/webhook", default: true },
 ];

@@ -50,7 +50,7 @@ npm run deploy
 5. **Sau khi bước 4 chạy được** mới đổi email ở Timo. Thư xác nhận và OTP cũng sẽ về Gmail qua Worker.
 6. Bật xác thực hai lớp cho Cloudflare và Gmail: ai vào được Cloudflare có thể đọc thư gửi tới địa chỉ này.
 
-## Website (xuongphimai.com)
+## Website (umbooo.com)
 
 1. Đặt biến môi trường `BANK_WEBHOOK_PUBLIC_KEY` (dòng thứ hai của `npm run keys`) rồi khởi động lại.
 2. Admin → Cài đặt → Ví: số tài khoản, tên chủ tài khoản, các hạn mức. **Giữ "Tự duyệt" tắt.**
