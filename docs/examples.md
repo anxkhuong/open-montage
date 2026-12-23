@@ -85,4 +85,4 @@ Use the product-ad shape: **pain point → close-ups → benefit captions → CT
 - Keep aspect ratio in the line (`9:16` / `16:9`) when it matters.
 - Name the genre + episode count for short drama; name the seconds for viral / ads.
 - After generation, edit one stage at a time — regenerate a single character or shot instead of restarting.
-- Hosted try-out: [openmontage.dtok.io](https://openmontage.dtok.io/) · self-host: see [SELF_HOSTING.md](SELF_HOSTING.md).
+- Self-host: see [SELF_HOSTING.md](SELF_HOSTING.md).

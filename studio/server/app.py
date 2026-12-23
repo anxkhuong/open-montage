@@ -66,7 +66,6 @@ from drama_service import (  # noqa: E402
     upload_entity_image,
     upsert_entity,
 )
-import auth_proxy  # noqa: E402
 import tenancy  # noqa: E402
 import social_connect  # noqa: E402
 import social_publish  # noqa: E402
@@ -283,21 +282,12 @@ def _resolve_user(token: str) -> dict[str, Any] | None:
     if tenancy.is_saas_token(token):
         return tenancy.resolve_token(token) if tenancy.enabled() else None
     if tenancy.enabled() and not tenancy.legacy_auth_allowed():
-        return None  # SaaS mode: demo / DTok tokens are not accepted
+        return None  # SaaS mode: demo tokens are not accepted
     if demo_auth.is_demo_token(token):
         status, result = demo_auth.demo_me(token)
         if status == 200 and isinstance(result.get("data"), dict):
             return result["data"]
         return None
-    status, result = auth_proxy.me(token)
-    if status == 200 and isinstance(result.get("data"), dict):
-        data = result["data"]
-        return {
-            "id": data.get("id") or data.get("userId"),
-            "userId": data.get("userId") or data.get("id"),
-            "username": data.get("username") or data.get("nickname") or "user",
-            "avatar": data.get("avatar") or "",
-        }
     return None
 
 
@@ -1797,33 +1787,6 @@ def _auth_json(status: int, body: dict[str, Any]) -> JSONResponse:
     return JSONResponse(status_code=status, content=body)
 
 
-@app.get("/api/auth/captcha")
-def auth_captcha() -> JSONResponse:
-    status, body = auth_proxy.get_captcha()
-    return _auth_json(status, body)
-
-
-@app.get("/api/auth/social-providers")
-def auth_social_providers() -> JSONResponse:
-    status, body = auth_proxy.social_providers()
-    return _auth_json(status, body)
-
-
-@app.post("/api/auth/social/{provider}")
-async def auth_social_login(provider: str, request: Request) -> JSONResponse:
-    body = await request.json()
-    status, result = auth_proxy.social_login(provider, body if isinstance(body, dict) else {})
-    return _auth_json(status, result)
-
-
-@app.post("/api/auth/login")
-async def auth_login(request: Request) -> JSONResponse:
-    body = await request.json()
-    status, result = auth_proxy.login(body if isinstance(body, dict) else {})
-    return _auth_json(status, result)
-
-
-
 # ---- SaaS accounts + multi-tenant workspaces (STUDIO_SAAS_MODE=1) -------------------
 
 
@@ -2073,27 +2036,6 @@ def auth_demo() -> JSONResponse:
     return _auth_json(200, {"ok": True, "data": issued, "msg": "ok"})
 
 
-@app.post("/api/auth/register")
-async def auth_register(request: Request) -> JSONResponse:
-    body = await request.json()
-    status, result = auth_proxy.register(body if isinstance(body, dict) else {})
-    return _auth_json(status, result)
-
-
-@app.post("/api/auth/phone-login")
-async def auth_phone_login(request: Request) -> JSONResponse:
-    body = await request.json()
-    status, result = auth_proxy.phone_login(body if isinstance(body, dict) else {})
-    return _auth_json(status, result)
-
-
-@app.post("/api/auth/send-code")
-async def auth_send_code(request: Request) -> JSONResponse:
-    body = await request.json()
-    status, result = auth_proxy.send_code(body if isinstance(body, dict) else {})
-    return _auth_json(status, result)
-
-
 @app.get("/api/auth/me")
 def auth_me(request: Request) -> JSONResponse:
     token = _bearer_token(request)
@@ -2113,8 +2055,7 @@ def auth_me(request: Request) -> JSONResponse:
     if demo_auth.is_demo_token(token):
         status, result = demo_auth.demo_me(token)
         return _auth_json(status, result)
-    status, result = auth_proxy.me(token)
-    return _auth_json(status, result)
+    return _auth_json(401, {"ok": False, "error": "invalid or expired token"})
 
 
 @app.post("/api/auth/logout")
@@ -2127,8 +2068,7 @@ def auth_logout(request: Request) -> JSONResponse:
     if demo_auth.is_demo_token(token):
         status, result = demo_auth.demo_logout(token)
         return _auth_json(status, result)
-    status, result = auth_proxy.logout(token)
-    return _auth_json(status, result)
+    return _auth_json(200, {"ok": True, "data": None})
 
 
 @app.post("/api/auth/refresh-token")
@@ -2144,8 +2084,7 @@ def auth_refresh(request: Request) -> JSONResponse:
             username=str(demo_cfg.get("displayName") or demo_cfg.get("username") or "Demo"),
         )
         return _auth_json(status, result)
-    status, result = auth_proxy.refresh_token(token)
-    return _auth_json(status, result)
+    return _auth_json(401, {"ok": False, "error": "invalid or expired token"})
 
 
 @app.get("/api/inspire/pins")

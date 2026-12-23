@@ -26,7 +26,7 @@ Surgical NL edits (`仰拍`, `时长 N 秒`) → storyboard patch + ledger inval
 
 See [`studio/README.md`](../studio/README.md) and [`studio/DEPLOY.md`](../studio/DEPLOY.md).
 
-Coolify (`https://cicd.dtok.io/`): Dockerfile `studio/Dockerfile`, context repo root, port `8787`, env from `studio/.env.example` (API URL pattern matches dtok-app `https://api-app.dtok.io/api/v1`).
+Container deploy: Dockerfile `studio/Dockerfile`, context repo root, port `8787`, env from `studio/.env.example`.
 
 ## API
 

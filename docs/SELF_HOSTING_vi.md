@@ -1,6 +1,6 @@
-# Tự lưu trữ mà không cần tài khoản DTok
+# Tự vận hành trên máy chủ riêng
 
-Bản demo trực tiếp tại [openmontage.dtok.io](https://openmontage.dtok.io/) dùng đăng nhập tài khoản DTok và MinIO do DTok lưu trữ. **Bạn không cần tài khoản DTok để tự chạy Drama Studio.** Trang này mô tả con đường độc lập: xác thực demo cục bộ, lưu trữ đối tượng của riêng bạn và các endpoint mô hình của riêng bạn.
+Chạy Drama Studio trên máy chủ của bạn, với tài khoản, nơi lưu file và khóa mô hình của chính bạn.
 
 Liên quan: [`studio/.env.example`](../studio/.env.example) · [`docker-compose.studio.yml`](../docker-compose.studio.yml) · Ghi chú Coolify/bản lưu trữ trong [`studio/DEPLOY.md`](../studio/DEPLOY.md).
 
@@ -16,18 +16,16 @@ Các bản ngôn ngữ khác: [English](SELF_HOSTING.md) · [中文](SELF_HOSTIN
 | PostgreSQL 16 | Có | Dự án / khóa bí mật / siêu dữ liệu |
 | Redis 7 | Có | Hàng đợi tác vụ media |
 | MinIO (lưu trữ đối tượng tương thích S3) | **Có (đi kèm)** | Dịch vụ `drama-minio` + `drama-minio-init` (bucket được tạo tự động). Ghi đè `MINIO_*` nếu dùng S3 bên ngoài / được lưu trữ. |
-| Dịch vụ tài khoản / đăng nhập | **Không cần DTok** | Dùng **xác thực demo cục bộ** (có sẵn), hoặc trỏ `API_BASE_URL` đến API tài khoản tương thích của riêng bạn |
+| Tài khoản / đăng nhập | Có sẵn | Tài khoản riêng khi đặt `STUDIO_SAAS_MODE=1`, hoặc đăng nhập demo cục bộ |
 | LLM văn bản | Bạn tự cung cấp | Bất kỳ khóa nào tương thích OpenAI (DeepSeek, OpenAI, Qwen, …) |
 | Tạo ảnh | Bạn tự cung cấp | **Seedream** qua Volcengine Ark (**trả phí**), **hoặc** máy chủ ComfyUI của riêng bạn |
 | Cảnh quay video | Bạn tự cung cấp | **Seedance** qua Volcengine Ark (**API bên thứ ba trả phí**) |
 | Giọng nói (TTS) | Đường dẫn cục bộ mặc định | **edge-tts** không cần khóa; tùy chọn giọng nói tương thích OpenAI |
 
-Các tính năng bổ sung của bản lưu trữ (tín dụng / nạp tiền, Google Sign-In của DTok, giới thiệu bạn bè) dành cho bản demo công khai. Với bản tự lưu trữ, bạn trả tiền trực tiếp cho các nhà cung cấp mô hình.
 
 ---
 
-## Quy trình độc lập tối thiểu (không cần DTok)
-
+## Quy trình độc lập tối thiểu
 ### 1. Biến môi trường cho xác thực demo cục bộ + lưu trữ của bạn + khóa của bạn
 
 ```bash
@@ -37,24 +35,14 @@ cp studio/.env.example .env
 Hãy đặt ít nhất các biến sau:
 
 ```bash
-# Public URL of THIS deployment (not openmontage.dtok.io)
+# Public URL of THIS deployment
 STUDIO_PUBLIC_URL=http://localhost:8787
 
-# Auth: local demo session — does NOT call DTok
 STUDIO_AUTH_REQUIRED=true
 STUDIO_DEMO_ENABLED=true
 STUDIO_DEMO_AUTO_ENTER=false
 # Optional but recommended outside a throwaway laptop:
 # STUDIO_DEMO_SECRET=replace-with-a-long-random-string
-
-# Leave password/Google on DTok unused. Demo login is enough for a private studio.
-# If you must hide Google on the login page:
-STUDIO_GOOGLE_ENABLED=false
-
-# Do NOT rely on the sample API_BASE_URL for standalone use.
-# Password / register / Google still proxy to whatever API_BASE_URL is set
-# (shipped default is the DTok account API). With demo auth you never need that path.
-# API_BASE_URL=
 
 # Object storage: Compose defaults point at in-stack drama-minio.
 # Override only when using external MinIO / S3:
@@ -96,16 +84,12 @@ docker compose -f docker-compose.studio.yml up --build
 # MinIO console: http://localhost:9001
 ```
 
-### 4. Đăng nhập mà không cần DTok
+### 4. Đăng nhập
 
-1. Mở URL của studio.
-2. Ở màn hình xác thực, dùng **Demo** (một cú nhấp), hoặc tên người dùng/mật khẩu demo hiển thị trong cấu hình UI (mặc định là `demo` / `demo` khi bật điền sẵn).
-3. Thao tác đó gọi `POST /api/auth/demo` và cấp một token `omdemo.*` cục bộ (`studio/server/demo_auth.py`). **Không gọi đến `api-app.dtok.io`.**
-4. Cấu hình khóa mô hình trong **Cài đặt mô hình** (theo từng tài khoản / BYOK) nếu bạn chưa đặt chúng trong `.env`.
+- Khi đặt `STUDIO_SAAS_MODE=1` (kèm `STUDIO_SAAS_SECRET`), người dùng đăng ký và đăng nhập bằng email, mật khẩu; tài khoản nằm trong database của bạn.
+- Nếu không, dùng **Demo** (`POST /api/auth/demo`, `studio/server/demo_auth.py`).
 
-Đăng nhập bằng mật khẩu, đăng ký, mã điện thoại và Google Sign-In vẫn đi qua `API_BASE_URL` (`studio/server/auth_proxy.py`). Với bản tự lưu trữ riêng tư, hãy để nguyên các phần đó, hoặc trỏ `API_BASE_URL` đến một API tài khoản do bạn kiểm soát có cùng các route.
-
-`STUDIO_AUTH_REQUIRED=false` tắt cổng đăng nhập (xem và chỉnh sửa mà không cần phiên). Hãy ưu tiên xác thực demo khi bạn muốn có ranh giới khóa bí mật/dự án theo từng người dùng mà không cần DTok.
+`STUDIO_AUTH_REQUIRED=false` tắt yêu cầu đăng nhập.
 
 ---
 
@@ -125,19 +109,6 @@ Tóm tắt: một đường đi “ý tưởng → clip hoàn chỉnh” đầy 
 
 ---
 
-## Các chế độ xác thực (tra cứu nhanh)
-
-| Chế độ | Biến môi trường | Có giao tiếp với DTok? |
-|:---|:---|:---|
-| Demo cục bộ (khuyến nghị cho bản độc lập) | `STUDIO_DEMO_ENABLED=true`, dùng thông tin đăng nhập Demo / demo | Không |
-| Tài khoản DTok được lưu trữ (demo công khai) | `API_BASE_URL=https://api-app.dtok.io/api/v1`, mật khẩu/Google | Có |
-| API tài khoản của riêng bạn | `API_BASE_URL=https://your-api/...` triển khai cùng cấu trúc `/auth/*` | Không (API của bạn) |
-| Mở cổng | `STUDIO_AUTH_REQUIRED=false` | Không |
-
-Gợi ý về cài đặt: `studio/server/demo_auth.py`, `studio/server/auth_proxy.py`, `POST /api/auth/demo` trong `studio/server/app.py`.
-
----
-
 ## Endpoint mô hình do chủ sở hữu kiểm soát
 
 Được cấu hình qua biến môi trường và/hoặc **Cài đặt mô hình** trong UI:
@@ -146,8 +117,6 @@ Gợi ý về cài đặt: `studio/server/demo_auth.py`, `studio/server/auth_pro
 - **Ảnh:** **NVIDIA NIM FLUX** miễn phí (`NVIDIA_API_KEY`), tùy chọn HF Inference; hoặc Seedream trả phí / ComfyUI thuê.
 - **Video:** Volcengine Ark **Seedance** (`VOLCENGINE_API_KEY` / `ARK_API_KEY`).
 - **Giọng nói:** mặc định edge-tts; tùy chọn khóa TTS tương thích OpenAI.
-
-Khi tự lưu trữ, không bắt buộc phải dùng tín dụng tính phí của DTok.
 
 ---
 
@@ -173,8 +142,8 @@ Ghi chú:
 
 ## Danh sách kiểm tra trước khi bạn gọi nó là “tự lưu trữ hoàn toàn”
 
-- [ ] `STUDIO_PUBLIC_URL` là host của bạn, không phải `openmontage.dtok.io`
-- [ ] Đăng nhập hoạt động qua **Demo** (hoặc `API_BASE_URL` của riêng bạn), mà không cần tạo tài khoản DTok
-- [ ] Lưu trữ đối tượng ổn: MinIO đi kèm (mặc định) hoặc `MINIO_*` / `OSS_*` của riêng bạn (không phải `minio-api.dtok.io` trừ khi bạn chủ ý)
+- [ ] `STUDIO_PUBLIC_URL` là địa chỉ của bạn
+- [ ] Đăng nhập được (tài khoản riêng hoặc Demo)
+- [ ] Lưu trữ đối tượng ổn: MinIO đi kèm (mặc định) hoặc `MINIO_*` / `OSS_*` của riêng bạn
 - [ ] Đã đặt khóa LLM; đã đặt đường tạo ảnh (Seedream hoặc ComfyUI); đã đặt khóa Seedance nếu bạn cần cảnh quay video
 - [ ] `GET /api/health` cho thấy Postgres + lưu trữ đối tượng đều ổn

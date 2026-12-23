@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Thanks for taking the time to file a bug. Please fill in the fields below so it can be reproduced and triaged quickly.
-        For questions or help, check the in-app help center at https://openmontage.dtok.io/ first.
+        For questions or help, check the in-app help center first.
   - type: textarea
     id: summary
     attributes:

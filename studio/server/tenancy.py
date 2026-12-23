@@ -1,6 +1,6 @@
 """SaaS accounts + multi-tenant workspaces (organizations).
 
-Enabled with ``STUDIO_SAAS_MODE=1``. Additive: demo tokens and the DTok proxy keep
+Enabled with ``STUDIO_SAAS_MODE=1``. Additive: demo tokens and the demo sign-in keep
 working when the flag is off.
 
 Model
@@ -824,7 +824,7 @@ MEDIA_TOKEN_TTL_SECONDS = 3600
 
 
 def legacy_auth_allowed() -> bool:
-    """Demo / DTok tokens in SaaS mode: off unless explicitly re-enabled (dev only)."""
+    """Demo tokens in SaaS mode: off unless explicitly re-enabled (dev only)."""
     return os.environ.get("STUDIO_SAAS_ALLOW_LEGACY_AUTH", "").strip().lower() in ("1", "true", "yes", "on")
 
 
@@ -869,7 +869,7 @@ def project_tenant(project: dict[str, Any]) -> str:
 def check_project_access(user: dict[str, Any] | None, project: dict[str, Any], *, write: bool, is_public: bool) -> tuple[int, str] | None:
     """Tenant rule for SaaS users. Returns ``(status, message)`` to deny, ``None`` to allow.
 
-    Non-SaaS users (demo / DTok) are not handled here and always return ``None``.
+    Non-SaaS users (demo) are not handled here and always return ``None``.
     """
     if not user or not user.get("saas"):
         return None

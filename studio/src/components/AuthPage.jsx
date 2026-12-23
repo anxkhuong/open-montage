@@ -3,7 +3,6 @@ import { createPortal } from "react-dom";
 import { Clapperboard, Loader2 } from "lucide-react";
 import { api } from "../api";
 import { setSession } from "../lib/auth";
-import { renderGoogleButton } from "../lib/googleAuth";
 import { useLocale } from "../lib/i18n";
 import { toast } from "../lib/toast";
 import { SaasAuthForm } from "./SaasAuthForm";
@@ -43,13 +42,9 @@ function isDemoCredentials(form, authConfig) {
 export function AuthPage({ brand, tagline, authConfig, onAuthed, onClose, mode = "page" }) {
   const { t, locale, setLocale } = useLocale();
   const demoEnabled = authConfig?.demo?.enabled !== false;
-  const googleCfg = authConfig?.google || {};
-  const googleEnabled = Boolean(googleCfg.enabled && googleCfg.clientId);
   const isModal = mode === "modal";
   const [busy, setBusy] = useState(false);
-  const [googleBusy, setGoogleBusy] = useState(false);
   const [form, setForm] = useState(() => demoPrefill(authConfig));
-  const googleBtnRef = useRef(null);
   const autoStarted = useRef(false);
 
   useEffect(() => {
@@ -107,37 +102,6 @@ export function AuthPage({ brand, tagline, authConfig, onAuthed, onClose, mode =
       .finally(() => setBusy(false));
   }, [demoEnabled, authConfig?.demo?.autoEnter, enterDemo]);
 
-  const onGoogleCredential = useCallback(
-    async (idToken) => {
-      setGoogleBusy(true);
-      try {
-        const res = await api("/api/auth/social/google", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ idToken, client: "WEB" }),
-        });
-        finish(res);
-        toast.success(t("auth_page_google_ok"));
-      } catch (err) {
-        toast.error(String(err.message || err));
-      } finally {
-        setGoogleBusy(false);
-      }
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [t],
-  );
-
-  useEffect(() => {
-    if (!googleEnabled || !googleBtnRef.current) return undefined;
-    return renderGoogleButton(googleBtnRef.current, {
-      clientId: googleCfg.clientId,
-      locale,
-      onCredential: (token) => void onGoogleCredential(token),
-      onError: (err) => toast.error(String(err.message || err || t("auth_page_google_fail"))),
-    });
-  }, [googleEnabled, googleCfg.clientId, locale, onGoogleCredential, t]);
-
   const onSubmit = async (e) => {
     e.preventDefault();
     setBusy(true);
@@ -145,17 +109,7 @@ export function AuthPage({ brand, tagline, authConfig, onAuthed, onClose, mode =
       if (demoEnabled && isDemoCredentials(form, authConfig)) {
         await enterDemo();
       } else {
-        const res = await api("/api/auth/login", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            username: form.username.trim(),
-            password: form.password,
-            client: "WEB",
-          }),
-        });
-        finish(res);
-        toast.success(t("auth_page_submit_login"));
+        toast.error(t("auth_page_demo_hint"));
       }
     } catch (err) {
       toast.error(String(err.message || err));
@@ -186,7 +140,7 @@ export function AuthPage({ brand, tagline, authConfig, onAuthed, onClose, mode =
               <Clapperboard className="h-5 w-5" />
             </span>
             <div>
-              <div className="text-base font-semibold tracking-wide">{brand || "OpenMontage"}</div>
+              <div className="text-base font-semibold tracking-wide">{brand || "ThonIT"}</div>
               <div className="text-xs text-[var(--muted)]">{tagline || t("shell_brand_tagline")}</div>
             </div>
           </div>
@@ -248,29 +202,12 @@ export function AuthPage({ brand, tagline, authConfig, onAuthed, onClose, mode =
           {demoEnabled ? (
             <p className="text-[11px] text-white/40">{t("auth_page_demo_hint")}</p>
           ) : null}
-          <button type="submit" className="btn-primary mt-2 w-full" disabled={busy || googleBusy}>
+          <button type="submit" className="btn-primary mt-2 w-full" disabled={busy}>
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             {t("auth_page_submit_login")}
           </button>
         </form>
         )}
-
-        {googleEnabled ? (
-          <div className="mt-5 space-y-2">
-            <div className="flex items-center gap-3 text-[11px] text-white/30">
-              <span className="h-px flex-1 bg-white/10" />
-              <span>{t("auth_page_google_hint")}</span>
-              <span className="h-px flex-1 bg-white/10" />
-            </div>
-            <div className="flex min-h-[44px] items-center justify-center" ref={googleBtnRef} />
-            {googleBusy ? (
-              <p className="flex items-center justify-center gap-2 text-[11px] text-white/45">
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                {t("auth_page_google_busy")}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
 
         <p className="mt-4 text-center text-[11px] text-white/35">
           {isModal ? t("auth_page_modal_hint") : t("auth_page_required_hint")}

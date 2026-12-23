@@ -32,7 +32,7 @@ cd studio && npm ci && npm run build
 HOST=0.0.0.0 PORT=8787 PROJECTS_ROOT=../projects python3 server/app.py
 ```
 
-## Deploy (Coolify / cicd.dtok.io)
+## Deploy
 
 见 [`DEPLOY.md`](DEPLOY.md)。环境变量模板：[`/.env.example`](.env.example)。
 

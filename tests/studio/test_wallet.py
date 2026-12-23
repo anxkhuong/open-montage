@@ -73,3 +73,32 @@ def test_plan_fee_renewal_and_downgrade(org):
     assert wallet.effective_plan(org) == "pro" and wallet.info(org)["balance"] == 0
     wallet.store().set_fields(org, plan_until=1)
     assert wallet.effective_plan(org) == wallet.default_plan()
+
+
+def test_admin_manages_balance_plan_and_topup_amount(org, monkeypatch):
+    import admin_console
+    import admin_ext
+
+    monkeypatch.setattr(admin_ext, "_deny", lambda user: None)
+    monkeypatch.setattr(admin_console, "is_admin", lambda user: True)
+    monkeypatch.setattr(admin_console, "_billing", admin_console.StoreBilling())  # other tests install a mock
+    org_id = tenancy.get_store().create_org("Acme")["id"]
+    boss = {"id": "boss", "email": "boss@x.test"}
+
+    def money(op, amount, reason="test"):
+        return admin_ext.wallet_money(boss, org_id, {"op": op, "amount": amount, "reason": reason})
+
+    assert money("topup", 100000)[1]["balance"] == 100000
+    assert money("deduct", 30000)[1]["balance"] == 70000
+    assert money("set", 5000)[1]["balance"] == 5000
+    assert money("deduct", 6000)[0] == 400  # prepaid cannot go below zero
+    assert money("topup", 1000, reason="")[0] == 400
+    assert money("topup", -5)[0] == 400
+
+    row = wallet.request_topup(org_id, 100000, "u1", "u@x.test")
+    status, _ = admin_ext.topup_decide(boss, row["id"], "approve", {"amount": 80000})
+    assert status == 200 and wallet.info(org_id)["balance"] == 85000
+
+    status, view = admin_ext.wallet_plan(boss, org_id, {"plan": "pro", "renewAt": 0})
+    assert status == 200 and view["plan"] == "pro" and view["balance"] == 85000
+    assert admin_ext.wallet_plan(boss, org_id, {"plan": "pro", "renewAt": 1})[0] == 400

@@ -19,7 +19,7 @@
       ],
       "location_id": "loc_sc01",
       "keyframe_prompt": "Phố đêm đô thị, tương phản xanh lạnh và hổ phách, establishing shot, Linh: Đừng gọi lại cuộc đó., 9:16",
-      "video_prompt": "slow push in establishing"
+      "video_prompt": "Toàn cảnh mở đầu, máy từ từ tiến vào"
     },
     {
       "id": "ep01_sc01_sh01",
@@ -37,7 +37,7 @@
       ],
       "location_id": "loc_sc01",
       "keyframe_prompt": "Phố đêm đô thị, tương phản xanh lạnh và hổ phách, dialogue, Muộn rồi. Tín hiệu đã gửi đi., 9:16",
-      "video_prompt": "subtle performance, cinematic",
+      "video_prompt": "Diễn xuất nhẹ nhàng, ánh sáng điện ảnh",
       "needs_lip_sync": true
     },
     {
@@ -53,7 +53,7 @@
       ],
       "location_id": "loc_sc02",
       "keyframe_prompt": "Phố đêm đô thị, tương phản xanh lạnh và hổ phách, establishing shot, Đèn ống cửa hàng tiện lợi vắng chớp một cái. Linh úp điện thoại xuống quầy., 9:16",
-      "video_prompt": "slow push in establishing"
+      "video_prompt": "Toàn cảnh mở đầu, máy từ từ tiến vào"
     },
     {
       "id": "ep01_sc02_sh01",
@@ -71,7 +71,7 @@
       ],
       "location_id": "loc_sc02",
       "keyframe_prompt": "Phố đêm đô thị, tương phản xanh lạnh và hổ phách, dialogue, Mình còn ba phút cuối., 9:16",
-      "video_prompt": "subtle performance, cinematic",
+      "video_prompt": "Diễn xuất nhẹ nhàng, ánh sáng điện ảnh",
       "needs_lip_sync": true
     },
     {
@@ -90,7 +90,7 @@
       ],
       "location_id": "loc_sc02",
       "keyframe_prompt": "Phố đêm đô thị, tương phản xanh lạnh và hổ phách, dialogue, Đủ để viết lại cái kết không?, 9:16",
-      "video_prompt": "subtle performance, cinematic",
+      "video_prompt": "Diễn xuất nhẹ nhàng, ánh sáng điện ảnh",
       "needs_lip_sync": true
     }
   ]

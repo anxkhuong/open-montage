@@ -193,7 +193,7 @@ export function ToolsPage({ config, onOpenTool, onNavigate, onStartCreate }) {
       <div className="relative mb-6 overflow-hidden rounded-2xl border border-white/10">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_20%_20%,rgba(124,108,255,.35),transparent_50%),radial-gradient(ellipse_at_80%_0%,rgba(56,189,248,.2),transparent_45%),linear-gradient(135deg,#0b1020,#12182c_55%,#1a1030)]" />
         <div className="relative px-5 py-10 md:px-8 md:py-14">
-          <div className="label !mb-2 !text-white/50">OPENMONTAGE</div>
+          <div className="label !mb-2 !text-white/50">ThonIT</div>
           <h2 className="max-w-xl text-2xl font-semibold text-white md:text-3xl">{tr("ui_tools_from_a_one_line_idea_to")}</h2>
           <p className="mt-2 max-w-lg text-sm text-white/60">{tr("ui_tools_text_visual_audio_video_workshop_canvas")}</p>
         </div>

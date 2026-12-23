@@ -10,7 +10,7 @@ Test mới: `tests/studio/test_tenancy_review.py` (11 test tấn công), `tests/
 |:-:|:---|:---|
 | 1 | `/api/media/` công khai | **Xác nhận** (lộ bất kỳ file của tenant nào nếu biết slug). **Đã vá** (commit `77510b8`), xem mục 3. |
 | 2 | Route không qua `_assert_project_access` | **Xác nhận, nặng hơn mô tả**: 5 route portrait-match, `DELETE /api/platform/assets`, `POST /api/share/x`. **Đã vá** (`e56cfec`). Đã rà toàn bộ decorator trong `app.py`, danh sách ở mục 2. |
-| 3 | Token demo/DTok còn hoạt động ở SaaS mode | **Xác nhận**. **Đã vá** (`77510b8`): từ chối, bật lại bằng `STUDIO_SAAS_ALLOW_LEGACY_AUTH=1` (chỉ dev). |
+| 3 | Token demo còn hoạt động ở SaaS mode | **Xác nhận**. **Đã vá** (`77510b8`): từ chối, bật lại bằng `STUDIO_SAAS_ALLOW_LEGACY_AUTH=1` (chỉ dev). |
 | 4 | BYOK/credits/usage theo `userId` không theo tenant | **Xác nhận, chưa vá** (lớn, xem mục 5). |
 | 5 | `register` không transaction | **Xác nhận bằng đọc code**: lỗi giữa chừng để lại user không có org, `login` trả 403 "no workspace" và không đăng ký lại được (409). Chưa vá (cần `delete_user`/transaction trong cả hai store; PgStore chưa chạy được). |
 | 6 | Khóa đăng nhập theo email, trong bộ nhớ | **Xác nhận**: kẻ tấn công khóa được nạn nhân 15 phút bằng 5 lần sai; không chia sẻ giữa replica. Chưa vá (cần khóa theo cặp email+IP và kho dùng chung, thuộc workstream security-compliance). |
@@ -50,7 +50,7 @@ Rà route: mọi route có `{project_id}` hoặc `projectId` đọc từ body na
 1. `2e01f7f` invite burn, admin escalation, brute-force đổi mật khẩu, map khóa không giới hạn
 2. `0fab2bd` ẩn danh không liệt kê dự án tenant
 3. `e56cfec` kiểm tenant cho portrait-match, xóa asset, X share
-4. `77510b8` media ký + tắt token demo/DTok ở SaaS mode
+4. `77510b8` media ký + tắt token demo ở SaaS mode
 
 ## 5. Chưa vá và đề xuất
 

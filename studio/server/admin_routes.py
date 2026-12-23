@@ -203,8 +203,23 @@ def wallet_topups(request: Request) -> JSONResponse:
 
 
 @router.post("/wallet/topups/{tid}/{action}")
-def wallet_topup_decide(tid: int, action: str) -> JSONResponse:
-    return _out(ext.topup_decide(_user(), tid, action))
+async def wallet_topup_decide(tid: int, action: str, request: Request) -> JSONResponse:
+    return _out(ext.topup_decide(_user(), tid, action, await _body(request)))
+
+
+@router.get("/wallet/orgs/{org_id}")
+def wallet_view(org_id: str) -> JSONResponse:
+    return _out(ext.wallet_view(_user(), org_id))
+
+
+@router.post("/wallet/orgs/{org_id}/money")
+async def wallet_money(org_id: str, request: Request) -> JSONResponse:
+    return _out(ext.wallet_money(_user(), org_id, await _body(request)))
+
+
+@router.post("/wallet/orgs/{org_id}/plan")
+async def wallet_plan(org_id: str, request: Request) -> JSONResponse:
+    return _out(ext.wallet_plan(_user(), org_id, await _body(request)))
 
 
 @router.post("/wallet/orgs/{org_id}")

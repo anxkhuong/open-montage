@@ -1,6 +1,6 @@
-"""S3-compatible object store (DTok MinIO).
+"""S3-compatible object store (MinIO and friends).
 
-Reads the same OSS_* names as dtok-app, plus Studio-specific overrides:
+Reads the OSS_* names, plus Studio-specific overrides:
 
   OSS_API_BASE_URL / MINIO_ENDPOINT / S3_ENDPOINT
   OSS_CONSOLE_USERNAME / MINIO_ACCESS_KEY / S3_ACCESS_KEY
@@ -69,7 +69,7 @@ def ping() -> dict[str, Any]:
         client = _s3()
         if client is None:
             return {"enabled": True, "ok": False, "error": "boto3 missing"}
-        # HeadBucket often 403 on this shared dtok-app policy; PUT+GET a tiny probe instead.
+        # HeadBucket often 403 on shared bucket policies; PUT+GET a tiny probe instead.
         key = f"{prefix()}/.health"
         client.put_object(Bucket=bucket(), Key=key, Body=b"ok", ContentType="text/plain")
         client.get_object(Bucket=bucket(), Key=key)

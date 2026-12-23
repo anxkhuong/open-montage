@@ -268,24 +268,6 @@ def demo_auth_config() -> dict[str, Any]:
     }
 
 
-def google_auth_config() -> dict[str, Any]:
-    cfg = (load_platform_config().get("auth") or {}).get("google") or {}
-    env_enabled = os.environ.get("STUDIO_GOOGLE_ENABLED")
-    if env_enabled is not None and str(env_enabled).strip() != "":
-        enabled = str(env_enabled).strip().lower() not in ("0", "false", "no", "off")
-    else:
-        enabled = bool(cfg.get("enabled", True))
-    client_id = (
-        (os.environ.get("STUDIO_GOOGLE_CLIENT_ID") or "").strip()
-        or str(cfg.get("clientId") or "").strip()
-    )
-    return {
-        "enabled": enabled and bool(client_id),
-        "clientId": client_id,
-        "provider": "google",
-    }
-
-
 def _saas_auth_flags() -> dict[str, Any]:
     try:
         import tenancy
@@ -302,19 +284,18 @@ def auth_payload() -> dict[str, Any]:
         required = str(env_required).strip().lower() not in ("0", "false", "no", "off")
     else:
         required = bool(cfg.get("required", True))
-    methods = list(cfg.get("methods") or ["password", "google"])
     gate_app = bool(cfg.get("gateApp", False))
     default_nav = str(cfg.get("defaultNav") or "inspire").strip() or "inspire"
+    saas = _saas_auth_flags()
+    demo = demo_auth_config()
+    if saas["enabled"] and not saas["legacy"]:
+        demo = {**demo, "enabled": False, "autoEnter": False}  # the server refuses demo sign-in here
     return {
         "required": required,
         "gateApp": gate_app,
         "defaultNav": default_nav,
-        "client": cfg.get("client") or "WEB",
-        "methods": methods,
-        "apiBaseUrl": (os.environ.get("API_BASE_URL") or "https://api-app.dtok.io/api/v1").rstrip("/"),
-        "demo": demo_auth_config(),
-        "google": google_auth_config(),
-        "saas": _saas_auth_flags(),
+        "demo": demo,
+        "saas": saas,
     }
 
 

@@ -10,7 +10,6 @@
 </p>
 
 <p align="center">
-  <a href="https://openmontage.dtok.io/"><img src="assets/badges/live-demo-zh.svg" alt="在线体验" height="20"/></a>
   <a href="https://github.com/charliewwdev/OpenMontage/stargazers"><img src="assets/badges/stars.svg" alt="GitHub stars" height="20"/></a>
   <a href="LICENSE"><img src="assets/badges/license.svg" alt="License: AGPL-3.0" height="20"/></a>
   <a href="https://github.com/charliewwdev/OpenMontage/releases"><img src="assets/badges/release.svg" alt="Release" height="20"/></a>
@@ -39,7 +38,6 @@
 <p align="center">
   ▶️ <a href="https://github.com/charliewwdev/OpenMontage/releases/download/v0.1.0/drama-studio-promo-1080p.mp4"><b>观看完整宣传片（1080p，1 分 41 秒）</b></a> ·
   <a href="https://github.com/charliewwdev/OpenMontage/releases/download/v0.1.0/drama-studio-promo-60s-vertical.mp4">60 秒竖版</a> ·
-  🌐 <a href="https://openmontage.dtok.io/"><b>在线体验</b></a> ·
   💡 <a href="docs/examples.md">开箱提示词</a>
 </p>
 <p align="center"><sub>Docker Compose 自部署 · 自带 LLM Key · 出图 / 出视频用 Seedream / Seedance（火山方舟，付费） · edge-tts 配音 · FFmpeg 剪辑 · AGPL-3.0 开源</sub></p>
@@ -71,7 +69,6 @@ OpenMontage Drama Studio 是面向短剧 / 短视频制作的 **产品化工坊*
 
 | | |
 |:---|:---|
-| 产品地址 | [openmontage.dtok.io](https://openmontage.dtok.io/) |
 | 典型路径 | 先逛逛 → 登录创作 → 配密钥 → 七步成片 |
 | 状态持久化 | 项目 / 密钥 / 积分 / 用量 → **PostgreSQL**；图片视频 → **MinIO / S3**；媒体任务队列 → **Redis** |
 | 主要模型 | 文本 LLM（OpenAI 兼容等多家）· Seedream 出图 · Seedance 出视频 |

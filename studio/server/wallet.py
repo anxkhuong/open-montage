@@ -182,11 +182,11 @@ class MemoryStore:
                 and (not before or t["id"] < before)]
         return [dict(t) for t in rows[:limit]]
 
-    def close_topup(self, tid: int, status: str, by: str, org: str = "") -> dict[str, Any] | None:
+    def close_topup(self, tid: int, status: str, by: str, org: str = "", amount: int = 0) -> dict[str, Any] | None:
         with self._lock:
             for t in self.topups:
                 if t["id"] == tid and t["status"] == "pending" and (not org or t["org_id"] == org):
-                    t.update(status=status, decided_at=int(time.time()), decided_by=by)
+                    t.update(status=status, decided_at=int(time.time()), decided_by=by, amount=amount or t["amount"])
                     return dict(t)
         return None
 
@@ -268,10 +268,11 @@ class PgStore:
         return self._rows(f"SELECT {','.join(self._U)} FROM saas_topups WHERE {' AND '.join(w)} ORDER BY id DESC LIMIT %s",
                           (*a, limit), self._U)
 
-    def close_topup(self, tid: int, status: str, by: str, org: str = "") -> dict[str, Any] | None:
-        r = self._rows(f"UPDATE saas_topups SET status=%s, decided_at=%s, decided_by=%s WHERE id=%s AND status='pending' "
+    def close_topup(self, tid: int, status: str, by: str, org: str = "", amount: int = 0) -> dict[str, Any] | None:
+        r = self._rows(f"UPDATE saas_topups SET status=%s, decided_at=%s, decided_by=%s, amount=COALESCE(NULLIF(%s,0),amount) "
+                       f"WHERE id=%s AND status='pending' "
                        f"AND (%s='' OR org_id=%s) RETURNING {','.join(self._U)}",
-                       (status, int(time.time()), by, tid, org, org), self._U)
+                       (status, int(time.time()), by, amount, tid, org, org), self._U)
         return r[0] if r else None
 
     def debtors(self, limit: int = 100) -> list[dict[str, Any]]:
@@ -341,9 +342,12 @@ def request_topup(org: str, amount: int, user_id: str, email: str) -> dict[str, 
                               "ref_code": "TT" + secrets.token_hex(4).upper(), "created_at": int(time.time())})
 
 
-def decide_topup(tid: int, approve: bool, actor: str) -> dict[str, Any]:
+def decide_topup(tid: int, approve: bool, actor: str, amount: int = 0) -> dict[str, Any]:
     """Idempotent: only a pending request can be decided, so money is credited once."""
-    row = store().close_topup(tid, "approved" if approve else "rejected", actor)
+    if amount < 0 or amount > 10**10:
+        raise WalletError("topup_amount")
+    # ``amount`` overrides the requested figure when the customer transferred a different sum.
+    row = store().close_topup(tid, "approved" if approve else "rejected", actor, amount=amount if approve else 0)
     if not row:
         raise WalletError("topup_not_pending")
     if approve:

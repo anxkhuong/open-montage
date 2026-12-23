@@ -87,13 +87,12 @@ COMFYUI_VIDEO_MODEL=minimax-h3
 STUDIO_VIDEO_BACKEND=auto
 ```
 
-线上：`STUDIO_URL=https://openmontage.dtok.io ./scripts/restore_studio_keys.sh`  
-（若 Cloudflare 挡 urllib，用带浏览器 UA 的 `curl` POST `/api/settings/keys`。）
+线上：在「模型配置」里填同一地址。
 
 ### 5. 确认 Studio 已认到
 
 ```bash
-curl -sS -A 'Mozilla/5.0' 'https://openmontage.dtok.io/api/settings/keys?probe=1'
+curl -sS -A 'Mozilla/5.0' 'http://127.0.0.1:8787/api/settings/keys?probe=1'
 # comfyui.reachable == true
 # 有 H3 权重时 videoReady == true
 ```

@@ -1,4 +1,4 @@
-import { WalletTerms } from "./money";
+import { WalletPanel } from "./money";
 import { useState } from "react";
 import { api } from "../../api";
 import { tr } from "../../lib/i18n";
@@ -212,13 +212,14 @@ export function UserDetailPage({ uid, me }) {
               { key: "name", label: tr("adm_name"), render: (o) => <button type="button" className="text-[var(--accent-2)] hover:underline" onClick={() => go(`#/orgs/${o.id}`)}>{o.name}</button> },
               { key: "role", label: tr("adm_role"), render: (o) => <Badge>{o.role}</Badge> },
               { key: "plan", label: tr("adm_plan") },
-              { key: "credits", label: tr("adm_credits"), className: "tabular-nums" },
+              { key: "credits", label: tr("adm_balance"), className: "tabular-nums" },
               { key: "members", label: tr("adm_members"), render: (o) => o.members.length },
             ]}
             rows={data.orgs}
           />
         </Card>
       </div>
+      {data.orgs.map((o) => <WalletPanel key={o.id} orgId={o.id} title={`${tr("adm_wallet_title")}: ${o.name}`} onSaved={reload} />)}
       <Card title={tr("adm_signin_history")} actions={<button type="button" className="btn-ghost text-xs" onClick={() => go(`#/events?userId=${uid}`)}>{tr("adm_open")}</button>}>
         <Table columns={evCols} rows={data.events} />
       </Card>
@@ -271,7 +272,7 @@ export function OrgsPage() {
               { key: "name", label: tr("adm_name"), render: (o) => <span className="font-medium">{o.name}</span> },
               { key: "plan", label: tr("adm_plan"), render: (o) => <Badge tone={o.plan === "free" ? "muted" : "info"}>{o.plan}</Badge> },
               { key: "members", label: tr("adm_members"), className: "tabular-nums" },
-              { key: "credits", label: tr("adm_credits"), className: "tabular-nums" },
+              { key: "credits", label: tr("adm_balance"), className: "tabular-nums" },
               { key: "createdAt", label: tr("adm_created"), render: (o) => fmtTime(o.createdAt) },
             ]}
             rows={data.orgs}
@@ -285,21 +286,15 @@ export function OrgsPage() {
 
 export function OrgDetailPage({ oid }) {
   const { data, error, loading, reload } = useLoad(() => api(`/api/admin/orgs/${oid}`), [oid]);
-  const [delta, setDelta] = useState("");
-  const [reason, setReason] = useState("");
-  const [busy, setBusy] = useState(false);
   if (loading || error) return <Loading error={error} />;
   const o = data.org;
   const run = async (fn, okMsg) => {
-    setBusy(true);
     try {
       await fn();
       toast.success(okMsg || tr("adm_saved"));
       reload();
     } catch (e) {
       toast.error(errMsg(e));
-    } finally {
-      setBusy(false);
     }
   };
   return (
@@ -309,22 +304,7 @@ export function OrgDetailPage({ oid }) {
         <h2 className="text-xl font-semibold">{o.name}</h2>
         <code className="text-xs text-[var(--muted)]">{o.id}</code>
       </div>
-      <div className="grid gap-4 lg:grid-cols-3">
-        {data.wallet ? <div className="lg:col-span-3"><WalletTerms key={oid} orgId={oid} wallet={data.wallet} onSaved={reload} /></div> : null}
-        <Card title={tr("adm_plan")}>
-          <Select value={o.plan} onChange={(plan) => run(() => post(`/api/admin/orgs/${oid}/plan`, { plan }))} options={data.plans.map((p) => [p, p])} />
-          <p className="mt-2 text-[11px] text-[var(--muted)]">{data.meteringEnabled ? tr("adm_plan_enforced") : tr("adm_plan_not_enforced")}</p>
-        </Card>
-        <Card title={`${tr("adm_credits")}: ${o.credits}`} className="lg:col-span-2">
-          <div className="flex flex-wrap gap-2">
-            <input className="field !w-28" type="number" placeholder="+/-" value={delta} onChange={(e) => setDelta(e.target.value)} />
-            <input className="field min-w-[200px] flex-1" placeholder={tr("adm_reason")} value={reason} onChange={(e) => setReason(e.target.value)} />
-            <button type="button" className="btn-primary" disabled={busy || !delta || !reason.trim()} onClick={() => run(async () => { await post(`/api/admin/orgs/${oid}/credits`, { delta: Number(delta), reason }); setDelta(""); setReason(""); })}>
-              {tr("adm_apply")}
-            </button>
-          </div>
-        </Card>
-      </div>
+      <WalletPanel orgId={oid} onSaved={reload} />
       {Object.keys(data.usage || {}).length ? (
         <Card title={tr("adm_usage")}>
           <div className="grid gap-4 md:grid-cols-2">
@@ -353,14 +333,6 @@ export function OrgDetailPage({ oid }) {
         />
       </Card>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title={tr("adm_ledger")}>
-          <Table columns={[
-            { key: "ts", label: tr("adm_time"), render: (l) => fmtTime(l.ts) },
-            { key: "delta", label: "Δ", render: (l) => <b className={l.delta > 0 ? "text-[var(--ok)]" : "text-red-400"}>{l.delta > 0 ? `+${l.delta}` : l.delta}</b> },
-            { key: "balance", label: tr("adm_balance"), className: "tabular-nums" },
-            { key: "reason", label: tr("adm_reason") },
-          ]} rows={data.ledger} />
-        </Card>
         <Card title={tr("adm_projects")}>
           <Table columns={[
             { key: "title", label: tr("adm_title") },

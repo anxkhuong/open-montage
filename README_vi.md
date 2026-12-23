@@ -10,7 +10,6 @@
 </p>
 
 <p align="center">
-  <a href="https://openmontage.dtok.io/"><img src="assets/badges/live-demo.svg" alt="Bản demo trực tiếp" height="20"/></a>
   <a href="https://github.com/charliewwdev/OpenMontage/stargazers"><img src="assets/badges/stars.svg" alt="Sao GitHub" height="20"/></a>
   <a href="LICENSE"><img src="assets/badges/license.svg" alt="Giấy phép: AGPL-3.0" height="20"/></a>
   <a href="https://github.com/charliewwdev/OpenMontage/releases"><img src="assets/badges/release.svg" alt="Phiên bản phát hành" height="20"/></a>
@@ -39,7 +38,6 @@
 <p align="center">
   ▶️ <a href="https://github.com/charliewwdev/OpenMontage/releases/download/v0.1.0/drama-studio-promo-1080p.mp4"><b>Xem video giới thiệu đầy đủ (1080p, 1:41)</b></a> ·
   <a href="https://github.com/charliewwdev/OpenMontage/releases/download/v0.1.0/drama-studio-promo-60s-vertical.mp4">Bản dọc 60 giây</a> ·
-  🌐 <a href="https://openmontage.dtok.io/"><b>Dùng thử bản demo trực tiếp</b></a> ·
   💡 <a href="docs/examples.md">Prompt khởi đầu</a>
 </p>
 <p align="center"><sub>Tự lưu trữ bằng Docker Compose · tự mang khóa LLM của bạn · Seedream / Seedance (trả phí, Volcengine Ark) cho ảnh và cảnh quay video · giọng đọc edge-tts · biên tập bằng FFmpeg · AGPL-3.0</sub></p>
@@ -72,7 +70,7 @@ trở thành các ảnh tham chiếu để tạo cảnh quay video, nhờ đó b
 - **Từng bước hoặc một chạm.** Tự chạy từng giai đoạn, hoặc để agent chạy toàn bộ quy trình ở nền
   rồi chạy lại bất kỳ giai đoạn nào hoặc đổi sang phiên bản khác.
 
-Dùng thử bản được lưu trữ sẵn: **[openmontage.dtok.io](https://openmontage.dtok.io/)** · Prompt khởi đầu: [`docs/examples.md`](docs/examples.md) · Hạn mức GPU miễn phí: [`docs/FREE_GPU.md`](docs/FREE_GPU.md) · Cẩm nang Comfy trên Colab: [`docs/COMFY_COLAB.md`](docs/COMFY_COLAB.md) · Tài liệu Studio: [`studio/README.vi.md`](studio/README.vi.md)
+Prompt khởi đầu: [`docs/examples.md`](docs/examples.md) · Hạn mức GPU miễn phí: [`docs/FREE_GPU.md`](docs/FREE_GPU.md) · Cẩm nang Comfy trên Colab: [`docs/COMFY_COLAB.md`](docs/COMFY_COLAB.md) · Tài liệu Studio: [`studio/README.vi.md`](studio/README.vi.md)
 
 ## Xưởng phim 7 giai đoạn
 

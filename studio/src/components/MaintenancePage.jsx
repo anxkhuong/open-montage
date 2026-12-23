@@ -6,7 +6,7 @@ import { tr, useLocale } from "../lib/i18n";
  * In-app standby when the API is unreachable (deploy / restart).
  * Complements public/maintenance.html used by nginx when upstream is down.
  */
-export function MaintenancePage({ onRetry, brand = "OpenMontage" }) {
+export function MaintenancePage({ onRetry, brand = "ThonIT" }) {
   useLocale();
   const [tick, setTick] = useState(0);
 

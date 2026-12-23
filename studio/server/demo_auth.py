@@ -1,4 +1,4 @@
-"""Local demo session — skip DTok so visitors can operate studio data immediately."""
+"""Local demo session — lets visitors can operate studio data immediately."""
 
 from __future__ import annotations
 

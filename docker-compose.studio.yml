@@ -3,7 +3,7 @@
 # optional MinIO / edge-worker out of this file:
 #   Local + MinIO:  docker compose -f docker-compose.studio.yml -f docker-compose.studio.minio.yml up --build
 #   Edge worker:    docker compose -f docker-compose.studio.yml -f docker-compose.studio.edge.yml up media-worker-edge
-# Hosted: set MINIO_* to external MinIO (e.g. minio-api.dtok.io). Then open the FQDN and click Demo.
+# Hosted: set MINIO_* to an external MinIO. Then open the FQDN and click Demo.
 
 services:
   drama-db:
@@ -80,15 +80,12 @@ services:
       STUDIO_DIST: /app/studio/dist
       STUDIO_PUBLIC_URL: ${STUDIO_PUBLIC_URL:-http://localhost:8787}
       STUDIO_CORS_ORIGINS: ${STUDIO_CORS_ORIGINS:-${STUDIO_PUBLIC_URL:-http://localhost:8787}}
-      # Empty = local Demo-only auth (no external account API). Set for hosted password/Google.
-      API_BASE_URL: ${API_BASE_URL:-}
       STUDIO_AUTH_REQUIRED: ${STUDIO_AUTH_REQUIRED:-true}
       STUDIO_DEMO_ENABLED: ${STUDIO_DEMO_ENABLED:-true}
       STUDIO_DEMO_AUTO_ENTER: ${STUDIO_DEMO_AUTO_ENTER:-false}
       STUDIO_DEMO_SECRET: ${STUDIO_DEMO_SECRET:-}
       STUDIO_OPS_TOKEN: ${STUDIO_OPS_TOKEN:-}
-      STUDIO_GOOGLE_ENABLED: ${STUDIO_GOOGLE_ENABLED:-false}
-      # Optional generation keys (same names as repo .env.example / dtok-style secrets)
+      # Optional generation keys (same names as repo .env.example )
       FAL_KEY: ${FAL_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}

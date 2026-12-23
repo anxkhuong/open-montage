@@ -788,7 +788,7 @@ export function StudioShell({
               </button>
             </div>
           ) : null}
-          {!keysMissing && (project.brief || "").trim() && (!autoJob || autoJob.status === "success") ? (
+          {(project.brief || "").trim() && (!autoJob || autoJob.status === "success") ? (
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-white/[.03] px-4 py-2.5 text-xs text-white/60 md:px-6">
               <span>{t("studio_auto_cta_hint")}</span>
               <button type="button" className="btn-secondary !min-h-8 !px-3" onClick={() => void startAutoFromWorkshop()}>

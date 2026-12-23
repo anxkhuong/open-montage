@@ -15,16 +15,7 @@ auth:
   required: true
   gateApp: false
   defaultNav: workshop
-  client: WEB
-  methods:
-    - password
-    - google
   # Soft launch: Demo is opt-in only (no auto-enter).
-  # Override Google web client via STUDIO_GOOGLE_CLIENT_ID if needed.
-  google:
-    enabled: true
-    # Google Cloud OAuth client "ThonIT Studio" (dtok-438fb) — GIS one-tap / button
-    clientId: 165025931859-umal625a9njtveircsijfcr6d1v5s2dk.apps.googleusercontent.com
   # Optional Demo (shared seed data). Disabled auto-enter for product launch.
   demo:
     enabled: false
@@ -218,11 +209,11 @@ sixSteps:
 
 pipelineLabels:
   - "Viết kịch bản"
-  - "Chốt kịch bản"
-  - "Phân tích thông minh"
-  - "Tạo tư liệu"
-  - "Sắp xếp phân cảnh"
-  - "Dựng thành phim"
+  - "Duyệt kịch bản"
+  - "AI phân tích"
+  - "Tạo hình ảnh"
+  - "Chia cảnh quay"
+  - "Ghép thành phim"
 
 creationSteps:
   - "Kịch bản chuyên nghiệp"
@@ -246,7 +237,7 @@ entryCards:
   - id: drama
     title: "Phim ngắn ăn khách"
     badge: "+"
-    desc: "Mô hình phim ngắn ăn khách chuyên nghiệp · dọc 9:16"
+    desc: "Phim ngắn kịch tính, cuốn người xem · màn hình dọc 9:16"
     tone: from-[#ef4444] via-[#f97316] to-[#fb7185]
     available: true
     preset:
@@ -255,7 +246,7 @@ entryCards:
   - id: portrait-match
     title: "Chuẩn dọc"
     badge: "H3"
-    desc: "Ảnh chân dung không khí TikTok · khóa nhận dạng khung hình đầu/cuối · dọc 9:16"
+    desc: "Ảnh chân dung kiểu TikTok, giữ đúng gương mặt · dọc 9:16"
     tone: from-[#0ea5e9] via-[#6366f1] to-[#a855f7]
     available: true
     preset:
@@ -265,7 +256,7 @@ entryCards:
   - id: short
     title: "Phim ngắn"
     badge: "+"
-    desc: "Chuyển thể tiểu thuyết / ngang 16:9"
+    desc: "Làm phim từ truyện, tiểu thuyết · ngang 16:9"
     tone: from-[#3b82f6] via-[#6366f1] to-[#8b5cf6]
     available: true
     preset:
@@ -274,7 +265,7 @@ entryCards:
   - id: formal
     title: "Chính kịch"
     badge: "+"
-    desc: "Đề tài hiện thực · ngang 16:9"
+    desc: "Chuyện đời thường, gần gũi · ngang 16:9"
     tone: from-[#475569] to-[#334155]
     available: true
     preset:
@@ -283,35 +274,35 @@ entryCards:
   - id: upload
     title: "Tải kịch bản lên"
     badge: "+"
-    desc: "Chuyển TXT / MD / DOCX thành sản xuất"
+    desc: "Có sẵn kịch bản? Tải file TXT, MD hoặc Word lên"
     tone: from-[#eab308] via-[#f59e0b] to-[#f97316]
     available: true
     mode: upload
 
 nav:
   - id: tv
-    label: "Kênh tác phẩm"
+    label: "Phim đã làm"
     icon: Tv
   - id: assets
-    label: "Tài sản cá nhân"
+    label: "Kho của tôi"
     icon: Images
   - id: skills
-    label: "Chuyên gia kỹ năng"
+    label: "Trợ thủ làm phim"
     icon: BookOpen
   - id: tools
-    label: "Trung tâm sáng tạo"
+    label: "Công cụ sáng tạo"
     icon: Wand2
   - id: agent
-    label: "Agent sáng tạo"
+    label: "Trò chuyện với AI"
     icon: Sparkles
   - id: workshop
     label: "Xưởng phim"
     icon: Film
   - id: canvas
-    label: "Canvas vô hạn"
+    label: "Bảng ý tưởng"
     icon: Workflow
   - id: inspire
-    label: "Trung tâm nội dung viral"
+    label: "Ý tưởng đang hot"
     icon: Flame
   - id: cup
     label: "Thử thách sáng tạo"
@@ -329,10 +320,10 @@ nav:
     label: "Quyền riêng tư & dữ liệu"
     icon: ShieldCheck
   - id: jobs
-    label: "Hàng đợi tác vụ"
+    label: "Việc đang chạy"
     icon: ListTodo
   - id: help
-    label: "Trung tâm trợ giúp"
+    label: "Hướng dẫn"
     icon: HelpCircle
   - id: wallet
     label: "Ví & gói cước"
@@ -341,87 +332,87 @@ nav:
 tools:
   - id: script
     title: "Bàn làm việc kịch bản"
-    desc: "Viết, viết tiếp, viết lại và chốt kịch bản bằng AI"
+    desc: "AI viết, viết tiếp, viết lại và duyệt kịch bản"
     icon: ScrollText
     group: text
     nav: workshop
     step: script
   - id: brief
-    title: "Tinh chỉnh bản tóm tắt"
-    desc: "Mở rộng ý tưởng một câu thành bản tóm tắt đầy đủ"
+    title: "Viết ý tưởng cho hay"
+    desc: "Từ một câu, AI viết thành ý tưởng đầy đủ"
     icon: Sparkles
     group: text
     nav: agent
   - id: character
     title: "Diện mạo nhân vật"
-    desc: "Thiết kế ý tưởng và concept art nhân vật"
+    desc: "Vẽ và tạo hình nhân vật"
     icon: Users
     group: visual
     nav: workshop
     step: character
   - id: scene
     title: "Bối cảnh trống"
-    desc: "Vẽ bối cảnh, thiết lập không gian và ánh sáng"
+    desc: "Vẽ bối cảnh, chọn không gian và ánh sáng"
     icon: ImageIcon
     group: visual
     nav: workshop
     step: scene
   - id: prop
     title: "Thiết kế đạo cụ"
-    desc: "Tạo đạo cụ then chốt và chi tiết chất liệu"
+    desc: "Tạo đạo cụ quan trọng và các chi tiết"
     icon: ImageIcon
     group: visual
     nav: workshop
     step: prop
   - id: storyboard
     title: "Bàn phân cảnh"
-    desc: "Tách phân cảnh hình ảnh và kịch bản cảnh quay"
+    desc: "Chia kịch bản thành từng cảnh quay"
     icon: Clapperboard
     group: video
     nav: workshop
     step: storyboard
   - id: seedance
     title: "Tạo video bằng AI"
-    desc: "Phân cảnh chuyển động Seedance và kết hợp hình ảnh"
+    desc: "Biến cảnh thành video và ghép hình"
     icon: Film
     group: video
     nav: workshop
     step: storyboard
   - id: edit
     title: "Dựng thành phẩm"
-    desc: "Dựng dòng thời gian và xuất bằng FFmpeg"
+    desc: "Cắt ghép trên thanh thời gian và xuất phim"
     icon: Scissors
     group: video
     nav: workshop
     step: edit
   - id: audio-guide
     title: "Bàn làm việc lồng tiếng"
-    desc: "Lồng tiếng thuyết minh và hội thoại theo từng tập"
+    desc: "Đọc lời dẫn và lời thoại cho từng tập"
     icon: Mic2
     group: audio
     nav: workshop
     step: audio
   - id: agent
-    title: "Agent sáng tạo"
-    desc: "Từ một câu hoặc kịch bản đến bản dựng hoàn chỉnh chỉ với một chạm"
+    title: "Trò chuyện với AI"
+    desc: "Từ một câu hay kịch bản ra phim hoàn chỉnh chỉ với một cú bấm"
     icon: Sparkles
     group: workflow
     nav: agent
   - id: canvas
-    title: "Canvas vô hạn"
-    desc: "Trực quan hóa các node quy trình của dự án"
+    title: "Bảng ý tưởng"
+    desc: "Xem các bước của dự án dưới dạng sơ đồ"
     icon: Wand2
     group: workflow
     nav: canvas
   - id: inspire
-    title: "Trung tâm nội dung viral"
-    desc: "Quy trình làm video viral trên mạng xã hội như TikTok / Reels / YouTube Shorts"
+    title: "Ý tưởng đang hot"
+    desc: "Cách làm video ngắn hút xem cho TikTok / Reels / YouTube Shorts"
     icon: Flame
     group: workflow
     nav: inspire
   - id: assets
-    title: "Tài sản cá nhân"
-    desc: "Thư viện tài sản và quản lý prompt"
+    title: "Kho của tôi"
+    desc: "Kho hình, file và mô tả mẫu"
     icon: Images
     group: workflow
     nav: assets
@@ -433,13 +424,13 @@ tools:
     nav: wallet
   - id: usage
     title: "Mức sử dụng"
-    desc: "Xu hướng yêu cầu, token và chi phí"
+    desc: "Theo dõi số lượt dùng và chi phí"
     icon: Activity
     group: workflow
     nav: usage
   - id: jobs
-    title: "Hàng đợi tác vụ"
-    desc: "Hàng đợi nền cho media và tiến độ quy trình một chạm"
+    title: "Việc đang chạy"
+    desc: "Xem các video, phim đang được làm"
     icon: ListTodo
     group: workflow
     nav: jobs
@@ -483,7 +474,7 @@ viralScenarios:
     workflow: portrait-match
     templateId: ref1
     whyItWorks:
-      - "Gần như không có cốt truyện, giữ người xem bằng gương mặt, ánh sáng và nhạc cắt nhịp"
+      - "Gần như không cần cốt truyện, giữ người xem bằng gương mặt, ánh sáng và nhạc"
       - "Tiêu đề thơ + #chandung #amnhac để vào đúng nhóm chủ đề"
       - "Bình luận tranh cãi \"có phải AI không\" giúp đẩy tương tác lần hai"
     beats:
@@ -546,7 +537,7 @@ viralScenarios:
     genre: "Review gợi ý"
     hook: "Một câu chạm nỗi đau + tiêu đề lớn đáng chụp lại"
     whyItWorks:
-      - "Đồng cảm nỗi đau khiến người xem dừng lướt"
+      - "Chạm đúng nỗi bực của người xem nên họ dừng lại"
       - "Công thức ba bước dễ được lưu lại"
     beats:
       - t: 0–3s
@@ -585,7 +576,7 @@ viralScenarios:
     hook: "Tiêu đề dạng câu hỏi"
     whyItWorks:
       - "Hứa trả lời trong 30 giây, tăng tỉ lệ xem hết"
-      - "Cận cảnh + phụ đề, mật độ thông tin cao"
+      - "Cận cảnh kèm phụ đề, xem nhanh mà nhiều ý"
     beats:
       - t: 0–3s
         action: "Tiêu đề câu hỏi + cận cảnh người nói"
@@ -640,7 +631,7 @@ challenges:
   - id: hook-15
     title: "Thử thách hook 15 giây"
     prize: "+50 tín dụng nhà sáng tạo"
-    brief: "Viết một tập kịch bản có móc xung đột giữ người xem trong 15 giây đầu, tạo ít nhất 3 phân cảnh."
+    brief: "Viết một tập kịch bản mà 15 giây đầu đã có mâu thuẫn hút người xem, chia ít nhất 3 cảnh."
   - id: character-loop
     title: "Thử thách nhất quán nhân vật"
     prize: "+80 tín dụng nhà sáng tạo"
@@ -651,26 +642,26 @@ challenges:
     brief: "Hoàn thành một tập 9:16: kịch bản → nhân vật → bối cảnh → phân cảnh → dựng và xuất."
 
 resources:
-  - title: "Giới thiệu xưởng làm việc theo từng bước"
+  - title: "Làm phim từng bước"
     desc: "Kịch bản → Nhân vật → Bối cảnh → Đạo cụ → Bàn làm việc → Phân cảnh → Lồng tiếng → Biên tập"
     href: help
     icon: Film
     external: false
     group: docs
-  - title: "Chuyên gia kỹ năng"
-    desc: "Duyệt các kỹ năng đạo diễn và tinh chỉnh tích hợp sẵn"
+  - title: "Trợ thủ làm phim"
+    desc: "Các trợ thủ đạo diễn và chỉnh sửa có sẵn"
     href: skills
     icon: BookOpen
     external: false
     group: docs
-  - title: "Tài sản cá nhân"
-    desc: "Thư viện tài sản và quản lý prompt"
+  - title: "Kho của tôi"
+    desc: "Kho hình, file và mô tả mẫu"
     href: assets
     icon: Images
     external: false
     group: studio
-  - title: "Trung tâm nội dung viral"
-    desc: "Nhịp cảnh video ngắn thực tế + công thức nền tảng + bảng cảm hứng hình ảnh"
+  - title: "Ý tưởng đang hot"
+    desc: "Nhịp video ngắn thực tế, công thức cho từng nền tảng và ảnh gợi ý"
     href: inspire
     icon: Flame
     external: false
@@ -694,7 +685,7 @@ resources:
     external: true
     group: providers
   - title: "Hướng dẫn FFmpeg"
-    desc: "Phụ thuộc cho biên tập và xuất"
+    desc: "Công cụ cần để cắt ghép và xuất phim"
     href: https://ffmpeg.org/documentation.html
     icon: Mic2
     external: true
@@ -704,30 +695,30 @@ helpSections:
   - title: "Bắt đầu nhanh"
     body: "1. Đăng nhập tài khoản. 2. Mở \"Ví & gói cước\" để nạp tiền hoặc chọn gói. 3. Tạo dự án và làm lần lượt: kịch bản, nhân vật, bối cảnh, phân cảnh, lồng tiếng, dựng phim."
   - title: "Xưởng làm việc theo từng bước"
-    body: "Kịch bản (LLM văn bản) → Nhân vật / Bối cảnh / Đạo cụ (Seedream) → Bàn làm việc (các đoạn) → Phân cảnh (Seedance) → Lồng tiếng → Biên tập (FFmpeg). \"Quy trình trọn gói một chạm\" cũng có thể chạy từ đầu đến cuối ở nền; mỗi bước vẫn có thể chạy lại riêng hoặc đổi sang phiên bản khác."
+    body: "Viết kịch bản → tạo nhân vật, bối cảnh, đạo cụ → chia đoạn → làm video → lồng tiếng → biên tập. Bạn cũng có thể bấm \"Làm phim tự động\" để hệ thống làm trọn từ đầu đến cuối, bước nào chưa ưng thì làm lại riêng bước đó."
   - title: "Cài đặt mô hình & năng lực"
     body: "Mọi mô hình AI do ThonIT cung cấp sẵn, bạn không cần khóa API riêng. Gói tháng có hạn mức; gói trả theo lượt trừ ví theo từng ảnh, giây video và token. Tài khoản trả sau được dùng trước trong hạn mức nợ."
   - title: "Tài sản & canvas"
-    body: "Thư viện tài sản tập hợp ảnh nhân vật / bối cảnh / đạo cụ và các file bạn tải lên; thư viện prompt cho phép tạo và tái sử dụng prompt; canvas vô hạn hiển thị tiến độ các node của dự án hiện tại; kênh tác phẩm cho phép xem lại các bản dựng đã xuất."
-  - title: "Trung tâm nội dung viral"
-    body: "\"Cảnh video ngắn thực tế\" ở trên cùng hiển thị cấu trúc nhịp của các video viral trên TikTok / Reels và các nền tảng khác (VD: ảnh chân dung không khí AI cắt theo nhịp nhạc, cú hook của phim ngắn) và có thể đưa vào sáng tạo chỉ với một cú nhấp; công thức nền tảng và prompt quy trình có thể sao chép; bức tường ảnh bên dưới chỉ để tham khảo không khí (chủ yếu là ảnh tĩnh), không phải thu thập các bản dựng thịnh hành."
+    body: "Kho của tôi cất ảnh nhân vật, bối cảnh, đạo cụ, file bạn tải lên và mô tả mẫu. Bảng ý tưởng cho thấy dự án đang làm tới đâu. Phim đã làm là nơi xem lại phim đã xuất."
+  - title: "Ý tưởng đang hot"
+    body: "Mục \"Kịch bản video ngắn thực tế\" cho bạn thấy nhịp của video đang được yêu thích trên TikTok, Reels… (ví dụ ảnh chân dung AI cắt theo nhạc, đoạn mở đầu hút người xem) và bấm một cái là làm theo. Công thức và mô tả sao chép được. Ảnh bên dưới chỉ để gợi ý không khí."
 
 splitStages:
   - startsAt: 0
-    title: "Đang đối chiếu kịch bản và tư liệu sáng tạo"
-    detail: "Nhận diện nhân vật, bối cảnh trống, đạo cụ và phong cách hình ảnh của tập này."
+    title: "Đang đọc kịch bản và hình ảnh"
+    detail: "Tìm nhân vật, bối cảnh, đạo cụ và phong cách của tập này."
   - startsAt: 25
-    title: "Đang tách nhịp cốt truyện và thời lượng"
-    detail: "Lên kế hoạch các đoạn video liên tục theo bối cảnh, thoại, hành động và các bước ngoặt cảm xúc."
+    title: "Đang chia nhịp câu chuyện"
+    detail: "Chia thành các đoạn video liền mạch theo bối cảnh, lời thoại, hành động và cảm xúc."
   - startsAt: 70
-    title: "Đang lên kế hoạch chuyển cảnh và tham chiếu tài sản"
-    detail: "Ghép mỗi cảnh quay với ảnh tham chiếu của nhân vật, bối cảnh và đạo cụ xuất hiện trong đó."
+    title: "Đang tính chuyển cảnh và chọn hình"
+    detail: "Gắn mỗi cảnh với ảnh nhân vật, bối cảnh và đạo cụ xuất hiện trong đó."
   - startsAt: 130
-    title: "Đang viết prompt video Seedance"
-    detail: "Sắp xếp cỡ cảnh, chuyển động máy quay, hành động, thoại, âm thanh và phong cách hình ảnh."
+    title: "Đang viết mô tả cho từng cảnh"
+    detail: "Ghi cỡ cảnh, máy quay, hành động, lời thoại, âm thanh và phong cách."
   - startsAt: 220
-    title: "Đang kiểm tra tính đầy đủ và lắp ráp kết quả"
-    detail: "Đối chiếu độ bao phủ cốt truyện, thời lượng đoạn, tham chiếu tài sản và cấu trúc đầu ra."
+    title: "Đang kiểm tra lại lần cuối"
+    detail: "Soát xem đã đủ cốt truyện, thời lượng và hình ảnh chưa."
 
 seedreamModels:
   - id: doubao-seedream-5-0-pro-260628
@@ -843,7 +834,7 @@ skillTags:
 skillCatalog:
   - id: drama-script
     title: "Tạo kịch bản theo tập"
-    summary: "Tạo kịch bản phim ngắn quay được theo đề tài và khung hình, kèm hồ sơ nhân vật, bối cảnh, đạo cụ."
+    summary: "Viết kịch bản phim ngắn theo đề tài bạn chọn, kèm danh sách nhân vật, bối cảnh, đạo cụ."
     source: official
     category: film
     tags: ["Phim ngắn", "Viết kịch bản"]
@@ -853,7 +844,7 @@ skillCatalog:
       step: script
   - id: drama-entity-still
     title: "Ảnh tạo hình tư liệu"
-    summary: "Tạo ảnh tạo hình nhân vật, bối cảnh, đạo cụ, khóa khuôn mặt giữa các biến thể và học từ lần kiểm tra không đạt."
+    summary: "Vẽ nhân vật, bối cảnh, đạo cụ, giữ đúng gương mặt ở mọi kiểu tạo hình và tự rút kinh nghiệm khi ảnh chưa đạt."
     source: official
     category: image
     tags: ["Phim ngắn", "Tạo ảnh", "Thiết kế nhân vật", "Kiểm tra chất lượng"]
@@ -863,7 +854,7 @@ skillCatalog:
       step: character
   - id: drama-shot-prompt
     title: "Prompt phân cảnh"
-    summary: "Tách một tập đã chốt thành prompt từng cảnh quay cho mô hình video, giữ thoại và tham chiếu tư liệu."
+    summary: "Chia một tập đã duyệt thành mô tả từng cảnh quay, giữ đúng lời thoại và hình ảnh."
     source: official
     category: film
     tags: ["Phim ngắn", "Thiết kế phân cảnh", "Ngôn ngữ máy quay", "Seedance"]
@@ -873,7 +864,7 @@ skillCatalog:
       step: workspace
   - id: script-brief
     title: "Tối ưu yêu cầu sáng tạo"
-    summary: "Biến một ý tưởng một câu thành yêu cầu rõ ràng để viết kịch bản."
+    summary: "Từ một câu ý tưởng, viết thành yêu cầu rõ ràng để làm kịch bản."
     source: official
     category: text
     tags: ["Tối ưu nội dung", "Viết kịch bản", "Phim ngắn"]
@@ -883,7 +874,7 @@ skillCatalog:
       step: script
   - id: portrait-idlock
     title: "Chân dung mẫu · khóa nhận diện khung đầu cuối"
-    summary: "Chân dung điện ảnh khóa nhận diện ở khung đầu và cuối, làm tiếp trong xưởng phim như phim ngắn."
+    summary: "Ảnh chân dung điện ảnh giữ đúng gương mặt từ đầu đến cuối, làm tiếp trong xưởng phim."
     source: official
     category: video
     tags: ["Tạo video", "Chuẩn dọc", "Khóa nhận diện", "Phim ngắn"]
@@ -893,56 +884,56 @@ skillCatalog:
       step: workspace
   - id: character-look
     title: "Thiết kế tạo hình nhân vật"
-    summary: "Mô tả tạo hình ổn định và hướng dẫn tạo ảnh cho nhân vật chính, giữ nhất quán qua các cảnh."
+    summary: "Giúp nhân vật chính có tạo hình ổn định, cảnh nào cũng nhận ra."
     source: official
     category: image
     tags: ["Thiết kế nhân vật", "Tạo ảnh", "Phim ngắn"]
     accent: "#f472b6"
-    prompt: "Theo kỹ năng tạo hình nhân vật: thiết kế tạo hình ổn định cho nhân vật chính (tóc, trang phục, trang điểm), ba góc nhìn và prompt tạo ảnh."
+    prompt: "Thiết kế tạo hình ổn định cho nhân vật chính (tóc, trang phục, trang điểm), đủ ba góc nhìn và mô tả để tạo ảnh."
     workshop:
       route: workshop
       step: character
       aliasOf: drama-entity-still
   - id: scene-look
     title: "Thiết kế không gian bối cảnh"
-    summary: "Thiết kế cảnh trống và không gian thật, đưa ra ánh sáng, tông màu và bảng bối cảnh dùng lại được."
+    summary: "Thiết kế địa điểm, ánh sáng và tông màu dùng lại được cho nhiều cảnh."
     source: official
     category: image
     tags: ["Thiết kế bối cảnh", "Tạo ảnh"]
     accent: "#34d399"
-    prompt: "Theo kỹ năng thiết kế bối cảnh: thiết kế không gian, ánh sáng và tông màu cho một bộ cảnh trống của phim ngắn, kèm prompt bảng bối cảnh."
+    prompt: "Thiết kế không gian, ánh sáng và tông màu cho một bộ bối cảnh phim ngắn, kèm mô tả để tạo ảnh."
     workshop:
       route: workshop
       step: scene
       aliasOf: drama-entity-still
   - id: director-workflow
     title: "Quy trình đạo diễn"
-    summary: "Dùng tư duy đạo diễn nối kịch bản → tư liệu → phân cảnh → thành phim, kiểm soát chất lượng và nhịp."
+    summary: "Dẫn bạn đi từ kịch bản đến phim như một đạo diễn, để ý chất lượng và nhịp phim."
     source: official
     category: productivity
     tags: ["Quy trình sáng tạo", "Phim ngắn", "Trò chuyện"]
     accent: "#fbbf24"
-    prompt: "Theo quy trình đạo diễn: lập kế hoạch sáu bước từ kịch bản đến thành phim và tiêu chí nghiệm thu từng bước."
+    prompt: "Hãy lập kế hoạch sáu bước từ kịch bản đến phim hoàn chỉnh, ghi rõ mỗi bước thế nào là đạt."
     workshop:
       route: agent
   - id: voice-guide
     title: "Lồng tiếng nhân vật"
-    summary: "Chọn chất giọng cho nhân vật, viết hướng dẫn lời dẫn và thoại."
+    summary: "Chọn giọng cho nhân vật, viết lời dẫn và lời thoại."
     source: official
     category: audio
     tags: ["Lồng tiếng", "Phim ngắn", "Trò chuyện"]
     accent: "#fb923c"
-    prompt: "Theo kỹ năng lồng tiếng: chọn chất giọng cho các nhân vật chính và viết một đoạn lời dẫn mở đầu."
+    prompt: "Chọn giọng cho các nhân vật chính và viết một đoạn lời dẫn mở đầu."
     workshop:
       route: agent
   - id: seedance-clip
     title: "Dựng cảnh từ ảnh"
-    summary: "Tạo video từ ảnh cho từng cảnh, kiểm soát thời lượng, chuyển động máy và nhịp thoại."
+    summary: "Biến ảnh thành video cho từng cảnh, chỉnh được độ dài, máy quay và nhịp thoại."
     source: official
     category: video
     tags: ["Tạo video", "Seedance", "Ngôn ngữ máy quay"]
     accent: "#22d3ee"
-    prompt: "Theo kỹ năng cảnh quay: chia cảnh này thành các đoạn 4–15 giây tạo được, ghi rõ cỡ cảnh, chuyển động máy và thoại."
+    prompt: "Chia cảnh này thành các đoạn 4–15 giây, ghi rõ cỡ cảnh, chuyển động máy quay và lời thoại."
     workshop:
       route: workshop
       step: workspace
@@ -951,83 +942,83 @@ toolHub:
   categories:
     - id: text
       title: "Sáng tạo văn bản"
-      desc: "Kịch bản AI, kịch bản phim ngắn, phân cảnh phim, ý tưởng câu chuyện"
+      desc: "AI viết kịch bản phim ngắn, phân cảnh, ý tưởng câu chuyện"
       accent: "from-[#1d4ed8] to-[#60a5fa]"
       nav: workshop
       step: script
     - id: visual
       title: "Sáng tạo hình ảnh"
-      desc: "Thiết kế ý tưởng, nghệ thuật nhân vật, vẽ bối cảnh, phân cảnh hình ảnh"
+      desc: "Vẽ nhân vật, bối cảnh, phác thảo cảnh quay"
       accent: "from-[#9d174d] to-[#f472b6]"
       nav: workshop
       step: character
     - id: audio
       title: "Sáng tạo âm thanh"
-      desc: "Tổng hợp giọng nói, thiết kế âm thanh, nhạc nền, giọng nhân vật"
+      desc: "Đọc lời thoại, hiệu ứng âm thanh, nhạc nền, giọng nhân vật"
       accent: "from-[#c2410c] to-[#fb923c]"
       nav: workshop
       step: audio
     - id: video
       title: "Sáng tạo video"
-      desc: "Tạo video bằng AI, phân cảnh chuyển động, kết hợp hình ảnh, hiệu ứng"
+      desc: "Làm video bằng AI, ảnh chuyển động, ghép hình, hiệu ứng"
       accent: "from-[#047857] to-[#34d399]"
       nav: workshop
       step: storyboard
     - id: workshop
       title: "Xưởng phim"
-      desc: "Quy trình chuyên nghiệp theo kịch bản cho phim ngắn, MV, quảng cáo và các bản dựng hoàn chỉnh khác"
+      desc: "Quy trình có sẵn cho phim ngắn, MV, quảng cáo và nhiều loại video khác"
       accent: "from-[#4c1d95] to-[#8b5cf6]"
       nav: workshop
     - id: canvas
       title: "Sáng tạo trên canvas"
-      desc: "Trình dựng quy trình trực quan: kết nối nhiều node AI và sáng tạo không giới hạn"
+      desc: "Nối nhiều công cụ AI thành quy trình của riêng bạn"
       accent: "from-[#a16207] to-[#fbbf24]"
       nav: canvas
   workflow:
-    title: "Quy trình phim ngắn AI hoàn chỉnh"
-    description: "Đạo diễn sản xuất AI của bạn: nền tảng cung cấp năng lực AI, bạn là đạo diễn — tạo tài sản, kiểm soát chất lượng, dựng bộ phim cuối cùng"
+    title: "Làm phim ngắn bằng AI từ đầu đến cuối"
+    description: "Bạn làm đạo diễn, AI làm phần còn lại: tạo hình, kiểm tra chất lượng và ghép thành phim"
     steps:
       - title: "Kịch bản"
-        desc: "AI viết kịch bản quay với mô tả cảnh, thoại và ghi chú hành động"
+        desc: "AI viết kịch bản quay, có tả cảnh, lời thoại và hành động"
         step: script
       - title: "Tuyển diễn viên"
-        desc: "AI tạo diện mạo nhân vật ảo và concept art bối cảnh"
+        desc: "AI vẽ nhân vật ảo và bối cảnh"
         step: character
       - title: "Quay phim"
-        desc: "AI chuyển ảnh thành video, làm nhân vật và bối cảnh tĩnh trở nên sống động"
+        desc: "AI làm ảnh chuyển động, cho nhân vật và khung cảnh sống động hẳn lên"
         step: storyboard
       - title: "Lồng tiếng"
-        desc: "AI tạo giọng thuyết minh và hội thoại có thể trộn vào khi biên tập"
+        desc: "AI đọc lời dẫn và lời thoại, ghép vào phim khi biên tập"
         step: audio
       - title: "Dựng thành phẩm"
-        desc: "Dựng tư liệu thành một bộ phim ngắn hoàn chỉnh và xuất ra"
+        desc: "Ghép các đoạn thành phim hoàn chỉnh rồi xuất ra"
         step: edit
 
 pages:
   inspire:
     eyebrow: Viral Content
-    title: "Trung tâm nội dung viral"
-    description: "Trước tiên hãy xem video ngắn viral thực tế trên từng nền tảng trông như thế nào (cấu trúc nhịp), rồi chọn công thức nền tảng và đưa vào sáng tạo chỉ với một cú nhấp; bức tường ảnh bên dưới chỉ để tham khảo không khí, không phải mẫu bản dựng."
+    title: "Ý tưởng đang hot"
+    description: "Xem video ngắn đang được yêu thích trên từng nền tảng, chọn kiểu bạn thích rồi làm theo chỉ với một cú bấm. Ảnh bên dưới chỉ để gợi ý không khí."
   challenge:
     eyebrow: Challenge
     title: "Thử thách sáng tạo"
-    description: "Các nhiệm vụ theo chủ đề có giới hạn thời gian giúp bạn làm quen nhịp làm việc của xưởng từng bước. Tiến độ hoàn thành được ghi vào ghi chú dự án."
+    description: "Những bài tập nhỏ có thời hạn, giúp bạn làm quen dần với xưởng phim."
   tools:
     eyebrow: Creation center
-    title: "Trung tâm sáng tạo AI"
-    description: "Mô tả ý tưởng của bạn trực tiếp, hoặc chọn một danh mục để bắt đầu"
+    title: "Công cụ sáng tạo"
+    description: "Gõ ý tưởng của bạn, hoặc chọn một mục bên dưới để bắt đầu"
   skills:
     eyebrow: Skills
-    title: "Chuyên gia kỹ năng × Xưởng phim"
-    description: "Các kỹ năng chính thức được gắn với các bước của xưởng — một cú nhấp sẽ mở bước kịch bản / định trang / phân cảnh / chuẩn dọc; các kỹ năng trò chuyện vẫn đi qua Agent sáng tạo."
+    title: "Trợ thủ làm phim"
+    description: "Mỗi trợ thủ lo một việc: viết kịch bản, tạo nhân vật, chia cảnh… Bấm một cái là vào đúng bước đó."
   resources:
     eyebrow: Resources
     title: "Trung tâm tài nguyên"
     description: "Tài liệu, bảng điều khiển mô hình và tài liệu tham khảo sản xuất."
   help:
     eyebrow: Help
-    title: "Trung tâm trợ giúp"
-    description: "Hướng dẫn dùng xưởng phim, cùng các câu hỏi thường gặp."
+    title: "Hướng dẫn"
+    description: "Cách làm phim từng bước và những câu hỏi hay gặp."
 
 # SaaS billing skeleton (workstream `billing`). Plan labels live in locales
 # (nameKey/descKey). No real payment gateway is wired; provider = mock/stub.

@@ -294,15 +294,18 @@ def topups_page(user: dict[str, Any], query: dict[str, Any]) -> tuple[int, dict[
                  "currency": rs.plans_view()["currency"]}
 
 
-def topup_decide(user: dict[str, Any], tid: int, action: str) -> tuple[int, dict[str, Any]]:
+def topup_decide(user: dict[str, Any], tid: int, action: str, body: dict[str, Any] | None = None) -> tuple[int, dict[str, Any]]:
     if (d := _deny(user)):
         return d
     if action not in {"approve", "reject"}:
         return ac._err(400, "setting_invalid", "bad action")
     try:
-        row = wallet.decide_topup(tid, action == "approve", str(user.get("email") or ""))
+        amount = int((body or {}).get("amount") or 0)
+        row = wallet.decide_topup(tid, action == "approve", str(user.get("email") or ""), amount)
     except wallet.WalletError as e:
         return ac._err(409, e.code, e.code)
+    except (TypeError, ValueError):
+        return ac._err(400, "admin_invalid_amount", "invalid amount")
     ac.audit().record(user, f"topup.{action}", row["org_id"], {"amount": row["amount"], "ref": row["ref_code"]})
     return 200, {"ok": True, "topup": row}
 
@@ -318,3 +321,67 @@ def wallet_terms(user: dict[str, Any], org_id: str, body: dict[str, Any]) -> tup
         return ac._err(400, getattr(e, "code", "wallet_bad_limit"), str(e))
     ac.audit().record(user, "wallet.terms", org_id, {"mode": body.get("mode"), "creditLimit": body.get("creditLimit")})
     return 200, {"ok": True, **wallet.info(org_id)}
+
+
+def wallet_view(user: dict[str, Any], org_id: str) -> tuple[int, dict[str, Any]]:
+    """Everything an administrator needs to manage one workspace's money and plan."""
+    if (d := _deny(user)):
+        return d
+    org = tenancy.get_store().get_org(org_id)
+    if not org:
+        return ac._err(404, "admin_user_not_found", "organization not found")
+    plans = rs.plans_view()
+    return 200, {"ok": True, "org": {"id": org_id, "name": org["name"]}, **wallet.info(org_id),
+                 "currency": plans["currency"], "plan": wallet.effective_plan(org_id),
+                 "plans": [{"id": p["id"], "name": p.get("name"), "priceMonthly": p.get("priceMonthly")} for p in plans["plans"]],
+                 "transactions": wallet.store().list_tx(org_id, 0, 20),
+                 "topups": wallet.store().list_topups(org=org_id, limit=10)}
+
+
+def wallet_money(user: dict[str, Any], org_id: str, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    """``op``: topup (money received), deduct, or set (make the balance equal ``amount``)."""
+    if (d := _deny(user)):
+        return d
+    if not tenancy.get_store().get_org(org_id):
+        return ac._err(404, "admin_user_not_found", "organization not found")
+    reason = str(body.get("reason") or "").strip()
+    if not reason:
+        return ac._err(400, "admin_reason_required", "reason required")
+    op = str(body.get("op") or "")
+    raw = body.get("amount")
+    try:
+        amount = int(raw)
+    except (TypeError, ValueError):
+        return ac._err(400, "admin_invalid_amount", "invalid amount")
+    limit = int(ac.config()["maxCreditAdjust"])
+    if op not in {"topup", "deduct", "set"} or isinstance(raw, bool) or abs(amount) > limit or (op != "set" and amount <= 0):
+        return ac._err(400, "admin_invalid_amount", "invalid amount")
+    before = int(wallet.info(org_id)["balance"])
+    delta = amount if op == "topup" else -amount if op == "deduct" else amount - before
+    if delta == 0:
+        return ac._err(400, "admin_invalid_amount", "nothing to change")
+    try:
+        balance = wallet.credit(org_id, delta, kind="topup" if op == "topup" else "adjust", note=reason,
+                                actor=str(user.get("email") or ""))
+    except wallet.WalletError:
+        return ac._err(400, "admin_balance_negative", "balance cannot go below the credit limit")
+    ac.audit().record(user, f"wallet.{op}", org_id, {"delta": delta, "from": before, "balance": balance, "reason": reason})
+    return wallet_view(user, org_id)
+
+
+def wallet_plan(user: dict[str, Any], org_id: str, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    """Grant a plan. ``renewAt`` (epoch seconds) is when its fee is next taken; 0 = never charged."""
+    if (d := _deny(user)):
+        return d
+    try:
+        renew_at = int(body.get("renewAt") or 0)
+    except (TypeError, ValueError):
+        return ac._err(400, "setting_invalid", "bad date")
+    if renew_at and not time.time() < renew_at < time.time() + 10 * 365 * 86400:
+        return ac._err(400, "setting_invalid", "date must be in the future")
+    status, payload = ac.set_org_plan(user, org_id, str(body.get("plan") or ""))
+    if status != 200:
+        return status, payload
+    wallet.store().set_fields(org_id, plan_until=renew_at)
+    ac.audit().record(user, "wallet.plan_renewal", org_id, {"renewAt": renew_at})
+    return wallet_view(user, org_id)

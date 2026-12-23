@@ -10,7 +10,6 @@
 </p>
 
 <p align="center">
-  <a href="https://openmontage.dtok.io/"><img src="assets/badges/live-demo.svg" alt="Live demo" height="20"/></a>
   <a href="https://github.com/charliewwdev/OpenMontage/stargazers"><img src="assets/badges/stars.svg" alt="GitHub stars" height="20"/></a>
   <a href="LICENSE"><img src="assets/badges/license.svg" alt="License: AGPL-3.0" height="20"/></a>
   <a href="https://github.com/charliewwdev/OpenMontage/releases"><img src="assets/badges/release.svg" alt="Release" height="20"/></a>
@@ -39,7 +38,6 @@
 <p align="center">
   ▶️ <a href="https://github.com/charliewwdev/OpenMontage/releases/download/v0.1.0/drama-studio-promo-1080p.mp4"><b>Watch the full promo (1080p, 1:41)</b></a> ·
   <a href="https://github.com/charliewwdev/OpenMontage/releases/download/v0.1.0/drama-studio-promo-60s-vertical.mp4">60 s vertical cut</a> ·
-  🌐 <a href="https://openmontage.dtok.io/"><b>Try the live demo</b></a> ·
   💡 <a href="docs/examples.md">Starter prompts</a>
 </p>
 <p align="center"><sub>Self-host with Docker Compose · bring your own LLM key · Seedream / Seedance (paid, Volcengine Ark) for images and video shots · edge-tts voice · FFmpeg edit · AGPL-3.0</sub></p>
@@ -72,7 +70,7 @@ become reference images that feed the video shots, so you can redo a single char
 - **Step by step or one click.** Run each stage yourself, or let the agent run the whole pipeline in the background
   and then re-run any stage or swap a version.
 
-Try the hosted instance: **[openmontage.dtok.io](https://openmontage.dtok.io/)** · Starter prompts: [`docs/examples.md`](docs/examples.md) · Free GPU quotas: [`docs/FREE_GPU.md`](docs/FREE_GPU.md) · Colab Comfy playbook: [`docs/COMFY_COLAB.md`](docs/COMFY_COLAB.md) · Studio docs: [`studio/README.en.md`](studio/README.en.md)
+Starter prompts: [`docs/examples.md`](docs/examples.md) · Free GPU quotas: [`docs/FREE_GPU.md`](docs/FREE_GPU.md) · Colab Comfy playbook: [`docs/COMFY_COLAB.md`](docs/COMFY_COLAB.md) · Studio docs: [`studio/README.en.md`](studio/README.en.md)
 
 ## The 7-stage workshop
 

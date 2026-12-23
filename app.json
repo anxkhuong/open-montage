@@ -2,7 +2,6 @@
   "name": "OpenMontage Drama Studio",
   "description": "Self-hostable AI short-drama workshop: script → cast → storyboard → shots → voice → edit. Bring your own LLM / Seedream / Seedance keys.",
   "repository": "https://github.com/charliewwdev/OpenMontage",
-  "website": "https://openmontage.dtok.io/",
   "logo": "https://raw.githubusercontent.com/charliewwdev/OpenMontage/main/assets/drama-studio-mark.svg",
   "keywords": [
     "ai",
@@ -40,10 +39,6 @@
     },
     "STUDIO_DEMO_AUTO_ENTER": {
       "description": "Skip the login screen and enter Demo automatically.",
-      "value": "false"
-    },
-    "STUDIO_GOOGLE_ENABLED": {
-      "description": "Show Google sign-in (needs API_BASE_URL / OAuth client).",
       "value": "false"
     },
     "STUDIO_REQUIRE_GITHUB_STAR": {

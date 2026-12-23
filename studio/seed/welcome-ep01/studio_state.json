@@ -235,7 +235,7 @@
       "projectId": "welcome-ep01",
       "episodeId": "ep_welcome01",
       "shotOrder": 1,
-      "prompt": "slow push in establishing",
+      "prompt": "Toàn cảnh mở đầu, máy từ từ tiến vào",
       "duration": 3,
       "referenceEntityIds": [
         "char_duy"
@@ -253,7 +253,7 @@
       "projectId": "welcome-ep01",
       "episodeId": "ep_welcome01",
       "shotOrder": 2,
-      "prompt": "subtle performance, cinematic",
+      "prompt": "Diễn xuất nhẹ nhàng, ánh sáng điện ảnh",
       "duration": 4,
       "referenceEntityIds": [
         "char_duy"
@@ -271,7 +271,7 @@
       "projectId": "welcome-ep01",
       "episodeId": "ep_welcome01",
       "shotOrder": 3,
-      "prompt": "slow push in establishing",
+      "prompt": "Toàn cảnh mở đầu, máy từ từ tiến vào",
       "duration": 3,
       "referenceEntityIds": [
         "char_linh",
@@ -290,7 +290,7 @@
       "projectId": "welcome-ep01",
       "episodeId": "ep_welcome01",
       "shotOrder": 4,
-      "prompt": "subtle performance, cinematic",
+      "prompt": "Diễn xuất nhẹ nhàng, ánh sáng điện ảnh",
       "duration": 4,
       "referenceEntityIds": [
         "char_linh"
@@ -308,7 +308,7 @@
       "projectId": "welcome-ep01",
       "episodeId": "ep_welcome01",
       "shotOrder": 5,
-      "prompt": "subtle performance, cinematic",
+      "prompt": "Diễn xuất nhẹ nhàng, ánh sáng điện ảnh",
       "duration": 4,
       "referenceEntityIds": [
         "char_duy"

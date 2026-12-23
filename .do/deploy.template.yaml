@@ -43,9 +43,6 @@ spec:
         - key: STUDIO_DEMO_AUTO_ENTER
           scope: RUN_TIME
           value: "false"
-        - key: STUDIO_GOOGLE_ENABLED
-          scope: RUN_TIME
-          value: "false"
         - key: STUDIO_REQUIRE_GITHUB_STAR
           scope: RUN_TIME
           value: "0"
