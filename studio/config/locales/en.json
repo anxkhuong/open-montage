@@ -2121,13 +2121,13 @@
   "adm_bank_reason_reopened": "Reopened",
   "adm_bank_block_org": "Never approve this workspace's transfers automatically",
   "adm_bank_reconcile": "Reconcile with a statement",
-  "adm_bank_reconcile_help": "Paste the incoming rows of your statement. They are compared by FT reference.",
+  "adm_bank_reconcile_help": "Paste the incoming rows of your statement, one transfer per line. They are compared by the website's own top-up code (for example XP7K3M9Q).",
   "adm_bank_reconcile_run": "Compare",
-  "adm_bank_reconcile_result": "{checked} references checked, {matched} matched.",
+  "adm_bank_reconcile_result": "{checked} top-up codes on the statement, {matched} matched.",
   "adm_bank_reconcile_ok": "Everything matches",
-  "adm_bank_missing": "On the statement but never received",
+  "adm_bank_missing": "On the statement but not recorded",
   "adm_bank_extra": "Recorded but not on the statement (check now)",
-  "bank_statement_empty": "No FT reference found in the pasted text",
+  "bank_statement_empty": "No top-up code found in the pasted text",
   "bank_statement_too_long": "Too many rows, split them",
   "bank_tx_not_credited": "This transfer was not credited",
   "bank_tx_not_closed": "Only dismissed or reversed transfers can be reopened",
@@ -2174,5 +2174,6 @@
   "adm_set_backup_keep": "Copies kept",
   "adm_set_backup_keep_help": "Older copies are deleted.",
   "adm_set_backup_files": "Include files",
-  "adm_set_backup_files_help": "Images, videos and files in the projects folder. Unchanged files take no extra space."
+  "adm_set_backup_files_help": "Images, videos and files in the projects folder. Unchanged files take no extra space.",
+  "adm_bank_no_code_lines": "Lines without a code, check them by hand"
 }

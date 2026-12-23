@@ -34,12 +34,18 @@ export async function eventId(tx) {
   return `${ft}-${[...new Uint8Array(hash).slice(0, 8)].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
 }
 
+// The same shape as the website's wallet.new_code(): no 0/O/1/I/L, at least one digit.
+const CODE_BODY = "(?=[A-HJKMNP-Z]{0,5}[2-9])[2-9A-HJKMNP-Z]{6}";
+
 /** Order code anywhere in the memo; banks add words and drop spaces. */
 export function findOrder(memo, sites) {
-  const squashed = plain(memo).replace(/[^A-Z0-9]/g, "");
-  for (const site of sites) {
-    const m = new RegExp(`${site.prefix}[0-9A-F]{8}`).exec(squashed);
-    if (m) return { site: site.id, code: m[0] };
+  const text = plain(memo);
+  // A code standing alone wins; otherwise look again with spaces and punctuation removed.
+  for (const candidates of [text.split(/[^A-Z0-9]+/), [text.replace(/[^A-Z0-9]/g, "")]]) {
+    for (const site of sites) {
+      const m = candidates.join(" ").match(new RegExp(`${site.prefix}${CODE_BODY}`));
+      if (m) return { site: site.id, code: m[0] };
+    }
   }
   return { site: sites.find((s) => s.default)?.id || "", code: "" };
 }

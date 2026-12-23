@@ -126,7 +126,18 @@ function Reconcile() {
       {result ? (
         <div className="mt-3 space-y-2 text-sm">
           <p>{tr("adm_bank_reconcile_result", { checked: result.checked, matched: result.matched })}</p>
-          {result.missing.length ? <p className="text-amber-300">{tr("adm_bank_missing")}: {result.missing.join(", ")}</p> : null}
+          {result.missing.length ? (
+            <ul className="text-amber-300">
+              <li>{tr("adm_bank_missing")}:</li>
+              {result.missing.map((m) => <li key={m.code}>{m.code} × {m.times}{m.email ? ` · ${m.email}` : ""}</li>)}
+            </ul>
+          ) : null}
+          {result.noCode.length ? (
+            <ul className="text-[var(--muted)]">
+              <li>{tr("adm_bank_no_code_lines")}:</li>
+              {result.noCode.map((line, i) => <li key={i}>{line}</li>)}
+            </ul>
+          ) : null}
           {result.extra.length ? (
             <ul className="text-rose-300">
               <li>{tr("adm_bank_extra")}:</li>

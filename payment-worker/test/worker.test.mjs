@@ -19,7 +19,7 @@ const SITES = [{ id: "shop", prefix: "XP", webhook: "https://shop.test/hook", de
 const utf8 = (s) => fromBytes(new TextEncoder().encode(s));
 const qp = (s) => [...utf8(s)].map((c) => (c.charCodeAt(0) > 126 || c === "=" ? `=${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}` : c)).join("");
 
-async function mail({ verb = "tăng", amount = "60.000", balance = "60.000", time = "13/08/2025 12:17", memo = "TRAN VAN A XP1A2B3C4D FT00000000000001",
+async function mail({ verb = "tăng", amount = "60.000", balance = "60.000", time = "13/08/2025 12:17", memo = "TRAN VAN A XP7K3M9Q FT00000000000001",
   to = "pay@example.test", name = "TRAN VAN A", domain = "timo.vn", extraTag = "" } = {}) {
   const body = `--B\r\nContent-Type: text/html; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n` +
     qp(`<p><span>${name}</span> thân mến,</p><p>Tài khoản Spend Account vừa ${verb} ${amount} VND vào ${time}.\r\n` +
@@ -56,7 +56,7 @@ test("records a signed credit once, with its order and site", async () => {
   assert.equal(await run(env, raw), "recorded");
   assert.equal(await run(env, raw), "duplicate");
   const [tx] = rows(sql);
-  assert.deepEqual([tx.amount, tx.balance, tx.code, tx.site, tx.direction], [60000, 60000, "XP1A2B3C4D", "shop", "in"]);
+  assert.deepEqual([tx.amount, tx.balance, tx.code, tx.site, tx.direction], [60000, 60000, "XP7K3M9Q", "shop", "in"]);
   assert.match(tx.event_id, /^FT00000000000001-/);
 });
 
@@ -98,7 +98,7 @@ test("typed text cannot set the amount; money out is kept but not delivered", as
 
 test("delivers a signed webhook, waits for a missing predecessor, retries", async () => {
   const { sql, env } = makeEnv();
-  await run(env, await mail({ memo: "AB 00FF00FF", balance: "500.000" }));
+  await run(env, await mail({ memo: "AB7K3M9Q", balance: "500.000" }));
   const calls = [];
   const send = (status) => async (url, init) => { calls.push({ url, init }); return { status }; };
 

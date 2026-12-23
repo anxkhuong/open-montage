@@ -2121,13 +2121,13 @@
   "adm_bank_reason_reopened": "Được mở lại",
   "adm_bank_block_org": "Không tự duyệt tiền chuyển khoản của người này",
   "adm_bank_reconcile": "Đối soát với sao kê",
-  "adm_bank_reconcile_help": "Dán phần tiền vào của sao kê. Hệ thống so theo mã giao dịch FT.",
+  "adm_bank_reconcile_help": "Dán phần tiền vào của sao kê, mỗi giao dịch một dòng. Hệ thống so theo mã nạp tiền do website tạo (ví dụ XP7K3M9Q).",
   "adm_bank_reconcile_run": "Đối soát",
-  "adm_bank_reconcile_result": "Kiểm tra {checked} mã, khớp {matched}.",
+  "adm_bank_reconcile_result": "Sao kê có {checked} mã nạp, khớp {matched}.",
   "adm_bank_reconcile_ok": "Khớp hoàn toàn",
-  "adm_bank_missing": "Có trong sao kê nhưng hệ thống không nhận được",
+  "adm_bank_missing": "Có trong sao kê nhưng hệ thống chưa ghi nhận",
   "adm_bank_extra": "Hệ thống đã ghi nhưng không có trong sao kê (kiểm tra ngay)",
-  "bank_statement_empty": "Không tìm thấy mã FT nào trong phần đã dán",
+  "bank_statement_empty": "Không tìm thấy mã nạp tiền nào trong phần đã dán",
   "bank_statement_too_long": "Quá nhiều dòng, hãy chia nhỏ",
   "bank_tx_not_credited": "Khoản này chưa được cộng nên không hoàn tác được",
   "bank_tx_not_closed": "Chỉ mở lại được khoản đã bỏ qua hoặc đã hoàn tác",
@@ -2174,5 +2174,6 @@
   "adm_set_backup_keep": "Số bản giữ lại",
   "adm_set_backup_keep_help": "Bản cũ hơn sẽ bị xoá.",
   "adm_set_backup_files": "Sao lưu cả tệp",
-  "adm_set_backup_files_help": "Gồm ảnh, video và tệp trong thư mục dự án. Tệp không đổi không tốn thêm chỗ."
+  "adm_set_backup_files_help": "Gồm ảnh, video và tệp trong thư mục dự án. Tệp không đổi không tốn thêm chỗ.",
+  "adm_bank_no_code_lines": "Dòng không có mã, hãy xem tay"
 }

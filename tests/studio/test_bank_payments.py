@@ -152,12 +152,18 @@ def test_blocked_workspace_is_never_credited_automatically(bank):
     assert not bank_payments.is_blocked("org1")
 
 
-def test_reconcile_lists_missing_and_unexpected(bank):
+def test_reconcile_matches_by_the_website_code(bank):
     now = int(time.time())
-    for n, age in ((1, 300), (2, 200), (3, 100)):
-        _send({**_event("", n=n), "id": f"FT0000000000{n}-abc", "occurredAt": now - age})
-    result = bank_payments.reconcile("in FT00000000001; in FT00000000003; in ft00000000009")
-    assert result["matched"] == 2 and result["missing"] == ["FT00000000009"]
-    assert [r["event_id"] for r in result["extra"]] == ["FT00000000002-abc"]
+    orders = [wallet.request_topup("org1", 100_000, "u", "a@a.test") for _ in range(3)]
+    codes = [o["ref_code"] for o in orders]
+    assert all(wallet.find_codes(c) == [c] and len(c) == 8 for c in codes) and len(set(codes)) == 3
+    for n, (code, age) in enumerate(zip(codes, (300, 200, 100)), start=1):
+        _send({**_event(code, n=n), "id": f"FT0000000000{n}-abc", "occurredAt": now - age})
+    statement = f"100000 NGUYEN VAN A{codes[0].lower()}FT00000000099\n100000 {codes[2]}\n100000 {codes[2]}\n50000 quen ghi ma"
+    result = bank_payments.reconcile(statement)
+    assert result["checked"] == 3 and result["matched"] == 2
+    assert [(m["code"], m["times"]) for m in result["missing"]] == [(codes[2], 1)]
+    assert [r["code"] for r in result["extra"]] == [codes[1]]
+    assert result["noCode"] == ["50000 quen ghi ma"]
     with pytest.raises(wallet.WalletError):
         bank_payments.reconcile("nothing here")

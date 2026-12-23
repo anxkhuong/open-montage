@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import math
 import os
+import re
 import secrets
 import threading
 import time
@@ -172,6 +173,9 @@ class MemoryStore:
         rows = [t for t in reversed(self.tx) if t["org_id"] == org and (not before or t["id"] < before)]
         return [dict(t) for t in rows[:limit]]
 
+    def has_code(self, code: str) -> bool:
+        return any(t["ref_code"] == code for t in self.topups)
+
     def add_topup(self, row: dict[str, Any]) -> dict[str, Any]:
         with self._lock:
             row = {**row, "id": len(self.topups) + 1, "status": "pending", "decided_at": 0, "decided_by": ""}
@@ -253,6 +257,9 @@ class PgStore:
     def list_tx(self, org: str, before: int, limit: int) -> list[dict[str, Any]]:
         return self._rows(f"SELECT {','.join(self._T)} FROM saas_wallet_tx WHERE org_id=%s AND (%s=0 OR id<%s) ORDER BY id DESC LIMIT %s",
                           (org, before, before, limit), self._T)
+
+    def has_code(self, code: str) -> bool:
+        return bool(self._rows("SELECT 1 FROM saas_topups WHERE ref_code=%s", (code,), ["x"]))
 
     def add_topup(self, row: dict[str, Any]) -> dict[str, Any]:
         r = self._rows(f"INSERT INTO saas_topups (org_id,user_id,email,amount,ref_code,created_at) VALUES (%s,%s,%s,%s,%s,%s) "
@@ -342,6 +349,26 @@ def ref_prefix() -> str:
     return raw[:4] or "TT"
 
 
+# Payers type this by hand: no 0/O or 1/I/L. The Worker's findOrder() matches the same shape.
+CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+CODE_LENGTH = 6
+
+
+def new_code() -> str:
+    """An unused order code such as XP7K3M9Q.  At least one digit, so it cannot read as a word."""
+    while True:
+        body = "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH))
+        code = ref_prefix() + body
+        if any(c.isdigit() for c in body) and not store().has_code(code):
+            return code
+
+
+def find_codes(text: str) -> list[str]:
+    """Order codes written anywhere in a line of text (banks often drop the spaces around them)."""
+    pattern = f"{ref_prefix()}(?=[A-Z]{{0,{CODE_LENGTH - 1}}}[2-9])[{CODE_ALPHABET}]{{{CODE_LENGTH}}}"
+    return list(dict.fromkeys(re.findall(pattern, text.upper())))
+
+
 def request_topup(org: str, amount: int, user_id: str, email: str) -> dict[str, Any]:
     if amount < min_topup() or amount > 10**10:
         raise WalletError("topup_amount")
@@ -349,7 +376,7 @@ def request_topup(org: str, amount: int, user_id: str, email: str) -> dict[str, 
     if len(pending) >= 5:
         raise WalletError("topup_too_many")
     return store().add_topup({"org_id": org, "user_id": user_id, "email": email, "amount": int(amount),
-                              "ref_code": ref_prefix() + secrets.token_hex(4).upper(), "created_at": int(time.time())})
+                              "ref_code": new_code(), "created_at": int(time.time())})
 
 
 def decide_topup(tid: int, approve: bool, actor: str, amount: int = 0) -> dict[str, Any]:

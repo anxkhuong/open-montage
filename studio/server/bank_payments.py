@@ -140,8 +140,8 @@ class _MemoryTx:
     def count(self, statuses: tuple[str, ...]) -> int:
         return sum(1 for r in self.rows.values() if r["status"] in statuses)
 
-    def by_ids_prefix(self, refs: list[str]) -> list[dict[str, Any]]:
-        return [r for r in self.all_rows() if r["event_id"].split("-")[0] in refs]
+    def by_codes(self, codes: list[str]) -> list[dict[str, Any]]:
+        return [r for r in self.all_rows() if r["code"] in codes]
 
     def between(self, start: int, end: int) -> list[dict[str, Any]]:
         return [r for r in self.all_rows() if start <= r["occurred_at"] <= end]
@@ -214,8 +214,8 @@ class _PgTx:
         self.cur.execute("SELECT count(*) FROM saas_bank_tx WHERE status = ANY(%s)", (list(statuses),))
         return int(self.cur.fetchone()[0])
 
-    def by_ids_prefix(self, refs: list[str]) -> list[dict[str, Any]]:
-        return self._many("split_part(b.event_id, '-', 1) = ANY(%s)", (refs,), 5000)
+    def by_codes(self, codes: list[str]) -> list[dict[str, Any]]:
+        return self._many("b.code = ANY(%s)", (codes,), 5000)
 
     def between(self, start: int, end: int) -> list[dict[str, Any]]:
         return self._many("b.occurred_at BETWEEN %s AND %s", (start, end), 5000)
@@ -312,21 +312,45 @@ def set_blocked(org: str, on: bool, actor: str, note: str = "") -> None:
 
 
 def reconcile(statement: str) -> dict[str, Any]:
-    """Compare bank references pasted from a statement with what was recorded (money in only)."""
-    refs = sorted(set(re.findall(r"FT\d{11,}", statement.upper())))
-    if not refs:
-        raise wallet.WalletError("bank_statement_empty")
-    if len(refs) > 2000:
+    """Compare a pasted statement (money in only, one transfer per line) with what was recorded.
+
+    Lines are matched by this website's own order code, never by the bank's reference.  Amounts
+    are not compared: statement layouts differ.
+    """
+    lines = [x.strip() for x in statement.splitlines() if x.strip()]
+    if len(lines) > 2000:
         raise wallet.WalletError("bank_statement_too_long")
+    listed: dict[str, int] = {}  # code -> number of statement lines carrying it
+    no_code: list[str] = []
+    for line in lines:
+        codes = wallet.find_codes(line)
+        for code in codes:
+            listed[code] = listed.get(code, 0) + 1
+        if not codes:
+            no_code.append(line[:200])
+    if not listed:
+        raise wallet.WalletError("bank_statement_empty")
+    matched = 0
+    missing: list[dict[str, Any]] = []
+    extra: list[dict[str, Any]] = []
     with transaction() as tx:
-        matched = tx.by_ids_prefix(refs)
-        found = {r["event_id"].split("-")[0] for r in matched}
-        extra: list[dict[str, Any]] = []
-        if matched:  # recorded inside the statement's period, yet the statement does not list it
-            times = [r["occurred_at"] for r in matched]
-            extra = [r for r in tx.between(min(times), max(times)) if r["event_id"].split("-")[0] not in refs]
+        rows = tx.by_codes(list(listed))
+        for code, times in listed.items():
+            found = sorted((r for r in rows if r["code"] == code), key=lambda r: r["occurred_at"])
+            order = tx.topup(code)
+            # A request an administrator approved by hand has no bank record, but the money is in.
+            recorded = len(found) or int(bool(order) and order["status"] == "approved")
+            matched += min(times, recorded)
+            if times > recorded:
+                missing.append({"code": code, "times": times - recorded, "email": (order or {}).get("email", ""),
+                                "status": (order or {}).get("status", "")})
+            extra += found[times:]  # recorded more often than the bank lists it
+        if rows:  # recorded inside the statement's period, yet the statement does not list it
+            seen = [r["occurred_at"] for r in rows]
+            extra += [r for r in tx.between(min(seen), max(seen))
+                      if r["code"] and r["code"] not in listed and r["status"] != "manual"]
         extra = _with_orders(tx, extra)
-    return {"checked": len(refs), "matched": len(found), "missing": [r for r in refs if r not in found], "extra": extra}
+    return {"checked": sum(listed.values()), "matched": matched, "missing": missing, "extra": extra, "noCode": no_code[:50]}
 
 
 def alert(text: str) -> None:
