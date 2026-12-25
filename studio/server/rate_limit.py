@@ -57,7 +57,7 @@ def client_key(headers, peer: str, user_id: str = "", trust_proxy: bool = False)
         return f"u:{user_id}"
     ip = peer or "unknown"
     if trust_proxy or os.environ.get("STUDIO_TRUST_PROXY", "").strip().lower() in {"1", "true", "yes"}:
-        fwd = (headers.get("x-forwarded-for") or "").split(",")[0].strip()
+        fwd = (headers.get("x-forwarded-for") or "").split(",")[-1].strip()
         if fwd:
             ip = fwd
     return f"ip:{ip}"

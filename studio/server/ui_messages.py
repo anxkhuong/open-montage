@@ -75,6 +75,14 @@ MESSAGES: dict[str, dict[str, str]] = {
         "en": "You have reached the {period} {metric} limit of the {plan} plan ({limit}). Upgrade your plan or wait for the reset.",
         "vi": "Bạn đã đạt giới hạn {metric} {period} của gói {plan} ({limit}). Hãy nâng cấp gói hoặc chờ đặt lại hạn mức.",
     },
+    "not_your_item": {
+        "en": "Only the person who shared this can change it.",
+        "vi": "Chỉ người đã chia sẻ mục này mới được sửa.",
+    },
+    "server_error": {
+        "en": "Something went wrong. Please try again.",
+        "vi": "Có lỗi xảy ra, vui lòng thử lại.",
+    },
     "storage_full": {
         "en": "Your storage is full. Delete some files or projects, or choose a plan with more space.",
         "vi": "Dung lượng lưu trữ đã đầy. Hãy xoá bớt tệp hoặc dự án, hoặc chọn gói có dung lượng lớn hơn.",

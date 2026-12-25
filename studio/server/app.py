@@ -4,7 +4,9 @@
 from __future__ import annotations
 
 import base64
+import hmac
 import json
+import logging
 import mimetypes
 import os
 import sys
@@ -81,6 +83,7 @@ from platform_config import (  # noqa: E402
 )
 import asset_library as assetlib  # noqa: E402
 from pinterest_feed import fetch_pins, fetch_remote_image  # noqa: E402
+from safe_paths import client_metadata  # noqa: E402
 import inspire_store  # noqa: E402
 import storage_quota  # noqa: E402
 import prompt_library  # noqa: E402
@@ -178,14 +181,13 @@ def _ops_token_expected() -> str:
     return (
         (os.environ.get("STUDIO_OPS_TOKEN") or "").strip()
         or (os.environ.get("STUDIO_DEMO_SECRET") or "").strip()
-        or "openmontage-demo-local"
     )
 
 
 def _ops_token_ok(request: Request) -> bool:
     got = (request.headers.get(OPS_TOKEN_HEADER) or request.headers.get("X-Studio-Ops-Token") or "").strip()
     expected = _ops_token_expected()
-    return bool(got and expected and got == expected)
+    return bool(got and expected and hmac.compare_digest(got.encode("utf-8", "replace"), expected.encode("utf-8")))
 
 # Postgres: schema → merge ALL disk history into PG first → then hydrate caches.
 # Order matters: never switch readers to PG-primary before disk→PG merge finishes.
@@ -466,7 +468,9 @@ async def unhandled_handler(_: Request, exc: Exception) -> JSONResponse:
             )
     except Exception:
         pass
-    return JSONResponse(status_code=500, content={"error": str(exc)})
+    logging.getLogger("studio.app").error("unhandled error", exc_info=exc)
+    message = ui_msg("server_error") if tenancy.enabled() else str(exc)
+    return JSONResponse(status_code=500, content={"error": message})
 
 
 def _providers_payload() -> dict[str, Any]:
@@ -1694,7 +1698,12 @@ async def post_community_skill(request: Request) -> dict[str, Any]:
     }
     import community_skills as _cskills
 
-    existing = [x for x in _cskills.load_community_skills(PROJECTS_ROOT) if x.get("id") != sid]
+    saved = _cskills.load_community_skills(PROJECTS_ROOT)
+    old = next((x for x in saved if x.get("id") == sid), None)
+    if old and old.get("authorId") != current_user_id() and not _is_platform_admin():
+        raise _http_error(403, ui_msg("not_your_item"))
+    item["authorId"] = (old or {}).get("authorId") or current_user_id() or ""
+    existing = [x for x in saved if x.get("id") != sid]
     existing.insert(0, item)
     _cskills.save_community_skills(PROJECTS_ROOT, existing)
     return {"ok": True, "skill": item}
@@ -2209,7 +2218,7 @@ def portrait_match_asset(asset_path: str) -> FileResponse:
 
     root = assets_root().resolve()
     target = (root / asset_path).resolve()
-    if not str(target).startswith(str(root)) or not target.is_file():
+    if not target.is_relative_to(root) or not target.is_file():
         raise _http_error(404, "asset not found")
     return FileResponse(target)
 
@@ -2825,7 +2834,7 @@ async def entities_post(project_id: str, request: Request) -> dict[str, Any]:
             body.get("entityId") or body.get("id"),
             image_id=body.get("imageId"),
         )
-    ent = upsert_entity(STORE, pid, body)
+    ent = upsert_entity(STORE, pid, client_metadata(body))
     return {"entity": ent, "bundle": STORE.bundle(pid)}
 
 
@@ -2834,7 +2843,7 @@ async def entities_patch(project_id: str, request: Request) -> dict[str, Any]:
     pid = unquote(project_id)
     _assert_project_access(pid, write=True)
     body = await request.json()
-    ent = upsert_entity(STORE, pid, {**body, "id": body.get("entityId") or body.get("id")})
+    ent = upsert_entity(STORE, pid, client_metadata({**body, "id": body.get("entityId") or body.get("id")}))
     return {"entity": ent, "bundle": STORE.bundle(pid)}
 
 
@@ -3075,6 +3084,8 @@ async def edit_actions(project_id: str, request: Request) -> dict[str, Any]:
     episode_id = body.get("episodeId")
     if not episode_id:
         raise _http_error(400, "episodeId required")
+    if not any(e.get("id") == episode_id for e in (STORE.load(pid) or {}).get("episodes") or []):
+        raise _http_error(404, "episode not found")
     if op == "ensure":
         edit = ensure_edit_draft(STORE, pid, episode_id)
         return {"edit": edit, "bundle": STORE.bundle(pid)}
@@ -3134,7 +3145,7 @@ def media_file(project_id: str, media_path: str, request: Request) -> FileRespon
     if not file_path or not file_path.is_file():
         raise _http_error(404, "file not found")
     resolved = file_path.resolve()
-    if not str(resolved).startswith(str(project.resolve())):
+    if not resolved.is_relative_to(project.resolve()):
         raise _http_error(400, "invalid path")
     ctype = mimetypes.guess_type(str(resolved))[0] or "application/octet-stream"
     if resolved.suffix.lower() == ".svg":
@@ -3256,7 +3267,7 @@ def _mount_ui() -> None:
             )
             return HTMLResponse(html, headers={"Cache-Control": "no-store"})
         candidate = (DIST_DIR / full_path).resolve()
-        if str(candidate).startswith(str(DIST_DIR.resolve())) and candidate.is_file():
+        if candidate.is_relative_to(DIST_DIR.resolve()) and candidate.is_file():
             return FileResponse(candidate)
         if not index.is_file():
             raise _http_error(404, "UI not built; run npm run build in studio/")

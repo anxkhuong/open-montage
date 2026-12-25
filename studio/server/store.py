@@ -121,7 +121,7 @@ class ProjectStore:
         if not project_id or "/" in project_id or "\\" in project_id or project_id.startswith("."):
             return None
         path = (self.root / project_id).resolve()
-        if not str(path).startswith(str(self.root.resolve())):
+        if not path.is_relative_to(self.root.resolve()):
             return None
         return path
 

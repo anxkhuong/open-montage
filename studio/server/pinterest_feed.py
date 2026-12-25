@@ -355,45 +355,47 @@ def _public_items(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
+_IMAGE_HOSTS = ("pinimg.com", "pinterest.com")
+_IMAGE_MAX_BYTES = 15 * 1024 * 1024
+
+
+def _allowed_image_url(url: str) -> bool:
+    try:
+        parts = urllib.parse.urlsplit(url)
+        host = (parts.hostname or "").lower().rstrip(".")
+        if parts.scheme != "https" or parts.username or parts.password or parts.port not in (None, 443):
+            return False
+    except ValueError:
+        return False
+    return any(host == h or host.endswith("." + h) for h in _IMAGE_HOSTS)
+
+
+class _ImageRedirects(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not _allowed_image_url(newurl):
+            raise ValueError("host not allowed")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def fetch_remote_image(url: str) -> tuple[bytes, str]:
     """Fetch a remote inspiration image (used by /api/inspire/img)."""
     raw = (url or "").strip()
-    if not raw.startswith("https://"):
-        raise ValueError("invalid image url")
-    host = (urllib.parse.urlparse(raw).hostname or "").lower()
-    if not (host.endswith("pinimg.com") or host.endswith("pinterest.com") or host.endswith("pinimg.com.")):
+    if not _allowed_image_url(raw) or "\\" in raw or any(c.isspace() for c in raw):
         raise ValueError("host not allowed")
-    data = b""
-    curl = shutil.which("curl")
-    if curl:
-        proc = subprocess.run(
-            [
-                curl,
-                "-fsSL",
-                "--connect-timeout",
-                "8",
-                "--max-time",
-                "25",
-                "-A",
-                _UA,
-                "-H",
-                "Accept: image/avif,image/webp,image/*,*/*",
-                raw,
-            ],
-            capture_output=True,
-            check=False,
-        )
-        if proc.returncode == 0 and proc.stdout:
-            data = proc.stdout
-    if not data:
-        req = urllib.request.Request(
-            raw,
-            headers={"Accept": "image/avif,image/webp,image/*,*/*", "User-Agent": _UA},
-        )
-        with urllib.request.urlopen(req, timeout=20, context=_ssl_context()) as resp:
-            data = resp.read()
+    req = urllib.request.Request(
+        raw,
+        headers={"Accept": "image/avif,image/webp,image/*,*/*", "User-Agent": _UA},
+    )
+    opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=_ssl_context()), _ImageRedirects())
+    with opener.open(req, timeout=20) as resp:
+        kind = (resp.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        if not kind.startswith("image/") or kind == "image/svg+xml":
+            raise ValueError("not an image")
+        data = resp.read(_IMAGE_MAX_BYTES + 1)
     if not data:
         raise RuntimeError("empty image body")
+    if len(data) > _IMAGE_MAX_BYTES:
+        raise ValueError("image too large")
     ctype = "image/jpeg"
     lower = raw.lower()
     if lower.endswith(".png"):

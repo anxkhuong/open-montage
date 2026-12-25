@@ -22,6 +22,9 @@ from starlette.responses import JSONResponse
 from rate_limit import check_request
 from security_config import security_config
 
+# Types a browser can run scripts from. Served under /api/ they are user or third-party content.
+ACTIVE_CONTENT_TYPES = {"text/html", "application/xhtml+xml", "image/svg+xml", "text/xml", "application/xml"}
+
 MESSAGES = {
     "rate_limited": {
         "en": "Too many requests, retry in {retry}s",
@@ -99,6 +102,9 @@ class SecurityMiddleware(BaseHTTPMiddleware):
                 )
         resp = await call_next(request)
         h = security_config().get("headers", {})
+        kind = resp.headers.get("content-type", "").split(";")[0].strip().lower()
+        if path.startswith("/api/") and kind in ACTIVE_CONTENT_TYPES:
+            resp.headers["Content-Security-Policy"] = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:"
         resp.headers.setdefault("X-Content-Type-Options", h.get("contentTypeOptions", "nosniff"))
         resp.headers.setdefault("X-Frame-Options", h.get("frameOptions", "DENY"))
         resp.headers.setdefault("Referrer-Policy", h.get("referrerPolicy", "strict-origin-when-cross-origin"))

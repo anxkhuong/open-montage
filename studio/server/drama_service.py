@@ -9,6 +9,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+from safe_paths import image_ext, inside
 from store import ProjectStore, _now, new_id
 
 SKILLS_ROOT = Path(__file__).resolve().parents[1] / "skills"
@@ -777,8 +778,8 @@ def _entity_still_ref_path(
     # Portrait-match: seed img2img from Douyin keyframe lock before first qaPass still exists.
     lock_rel = str((ent.get("metadata") or {}).get("identityLockPath") or "").strip()
     if lock_rel:
-        lock_path = store._dir(project_id) / lock_rel
-        if lock_path.is_file():
+        lock_path = inside(store._dir(project_id), lock_rel)
+        if lock_path and lock_path.is_file():
             return lock_path
     return None
 
@@ -1749,7 +1750,7 @@ def upload_entity_image(store: ProjectStore, project_id: str, entity_id: str, da
     img_id = new_id("img_")
     kind = str(ent.get("kind") or "")
     # Character / prop cutouts always land as PNG so alpha punch can stick.
-    use_ext = "png" if kind in {"character", "prop"} else ext.lstrip(".")
+    use_ext = "png" if kind in {"character", "prop"} else image_ext(ext)
     rel = f"media/images/{img_id}.{use_ext}"
     store.write_media(project_id, rel, data)
     if kind in {"character", "prop"}:

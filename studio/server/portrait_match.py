@@ -8,6 +8,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from safe_paths import image_ext, inside
 from drama_service import _now, new_id
 
 _ASSETS = Path(__file__).resolve().parents[1] / "assets" / "portrait-match"
@@ -538,11 +539,11 @@ def _bind_character_from_original(store: Any, project_id: str, ent: dict[str, An
     lock_rel = str((ent.get("metadata") or {}).get("identityLockPath") or "").strip()
     if not lock_rel:
         return False
-    src = store._dir(project_id) / lock_rel
-    if not src.is_file():
+    src = inside(store._dir(project_id), lock_rel)
+    if not src or not src.is_file():
         return False
     img_id = new_id("img_")
-    ext = src.suffix.lstrip(".") or "jpg"
+    ext = image_ext(src.suffix, "jpg")
     if ext.lower() not in {"jpg", "jpeg", "png", "webp"}:
         ext = "jpg"
     rel = f"media/images/{img_id}.{ext}"
@@ -1296,8 +1297,8 @@ def assemble_portrait(store: Any, project_id: str) -> dict[str, Any]:
         f"media/audio/{tid}_original.m4a",
     ):
         if rel:
-            cand = store._dir(project_id) / str(rel)
-            if cand.is_file():
+            cand = inside(store._dir(project_id), rel)
+            if cand and cand.is_file():
                 audio_path = cand
                 break
     if audio_path is None:
