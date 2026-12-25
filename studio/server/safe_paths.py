@@ -29,3 +29,11 @@ def client_metadata(payload: dict) -> dict:
     if not isinstance(meta, dict):
         return payload
     return {**payload, "metadata": {k: v for k, v in meta.items() if not str(k).lower().endswith("path")}}
+
+
+def require_web_url(url: object) -> str:
+    """A URL handed back by a provider may be fetched only over http(s), never file:// and friends."""
+    text = str(url or "").strip()
+    if not text.lower().startswith(("https://", "http://")):
+        raise ValueError("unsupported download address")
+    return text

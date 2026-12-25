@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from safe_paths import require_web_url
+
 import asyncio
 import logging
 import subprocess
@@ -172,7 +174,7 @@ def _indextts_speech(text: str, out_path: Path, *, speaker: str | None = None) -
                 data = json.loads(raw.decode("utf-8", errors="replace"))
                 audio_url = str(data.get("url") or data.get("audio_url") or data.get("audio") or "")
                 if audio_url.startswith("http"):
-                    with urllib.request.urlopen(audio_url, timeout=180) as audio_resp:
+                    with urllib.request.urlopen(require_web_url(audio_url), timeout=180) as audio_resp:
                         raw = audio_resp.read()
                 else:
                     last = str(data.get("error") or data.get("message") or "IndexTTS2 未返回音频")[:200]

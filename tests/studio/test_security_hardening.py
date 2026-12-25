@@ -111,3 +111,91 @@ def test_forwarded_address_is_the_one_the_proxy_added():
     from rate_limit import client_key
 
     assert client_key({"x-forwarded-for": "1.1.1.1, 2.2.2.2"}, "10.0.0.1", trust_proxy=True) == "ip:2.2.2.2"
+
+
+def test_a_junk_token_does_not_buy_a_fresh_rate_limit_bucket(env):  # noqa: F811
+    codes = [env.post("/api/saas/register", json={"email": "no", "password": "x"},
+                      headers={"Authorization": f"Bearer junk{i}"}).status_code for i in range(12)]
+    assert codes.count(429) == 2, codes
+
+
+def test_wrong_guesses_from_one_address_do_not_lock_the_owner_out(monkeypatch):
+    import admin_store
+    import tenancy
+
+    tenancy.set_store(tenancy.MemoryStore())
+    tenancy._failed_logins.clear()
+    body = {"email": "victim@v.test", "password": "correct-horse-battery"}
+    assert tenancy.register(body)[0] == 201
+    monkeypatch.setattr(admin_store, "request_meta", lambda: ("6.6.6.6", ""))
+    for _ in range(tenancy.MAX_FAILED_LOGINS):
+        tenancy.login({**body, "password": "wrong-password-x"})
+    assert tenancy.login(body)[0] == 429
+    monkeypatch.setattr(admin_store, "request_meta", lambda: ("7.7.7.7", ""))
+    assert tenancy.login(body)[0] == 200
+
+
+@pytest.mark.parametrize("password", ["1111111111", "password123", "qwertyuiop", "short"])
+def test_easy_passwords_are_refused(env, password):  # noqa: F811
+    r = env.post("/api/saas/register", json={"email": "w@w.test", "password": password})
+    assert r.status_code == 400, r.text
+
+
+def test_admin_address_cannot_be_claimed_and_needs_a_second_factor(env, monkeypatch):  # noqa: F811
+    import account_security
+    import admin_console
+    import tenancy
+
+    monkeypatch.setenv("STUDIO_PLATFORM_ADMINS", "boss@x.test")
+    monkeypatch.delenv("STUDIO_ADMIN_SELF_REGISTER")
+    r = env.post("/api/saas/register", json={"email": "boss@x.test", "password": "correct-horse-battery"})
+    assert r.status_code == 409, r.text
+    monkeypatch.setenv("STUDIO_ADMIN_REQUIRE_2FA", "1")
+    store = tenancy.get_store()
+    user, _ = store.register_account("boss@x.test", tenancy.hash_password("correct-horse-battery"), "b", "o")
+    who = {"id": user["id"], "email": user["email"], "saas": True}
+    assert not admin_console.is_admin(who)
+    secret = account_security.totp_enroll(who)[1]["data"]["secret"]
+    assert account_security.totp_confirm(who, {"code": account_security._totp_at(secret, __import__("time").time())})[0] == 200
+    assert admin_console.is_admin(who)
+
+
+def test_signed_out_visitors_see_no_internals(env):  # noqa: F811
+    assert env.get("/openapi.json").headers.get("content-type", "").startswith("text/html") or env.get("/openapi.json").status_code == 404
+    assert env.get("/docs").text.find("swagger-ui") == -1
+    health = env.get("/api/health").json()
+    assert health["ok"] and not {"root", "projects_root", "keys"} & set(health)
+    assert env.get("/api/settings/usage").json()["hero"]["requests"] == 0
+    assert "script-src 'self'" in env.get("/").headers.get("content-security-policy", "script-src 'self'")
+
+
+def test_provider_downloads_are_web_addresses_only():
+    from safe_paths import require_web_url
+
+    with pytest.raises(ValueError):
+        require_web_url("file:///etc/passwd")
+    assert require_web_url("https://cdn.example.com/a.mp4")
+
+
+def test_server_command_creates_an_administrator_with_a_second_factor(env, monkeypatch):  # noqa: F811
+    import time
+
+    import account_security
+    import admin_console
+    import manage_admin
+    import tenancy
+
+    monkeypatch.setenv("STUDIO_PLATFORM_ADMINS", "boss@x.test")
+    monkeypatch.setenv("STUDIO_ADMIN_REQUIRE_2FA", "1")
+    said: list[str] = []
+
+    def ask(prompt):
+        if "code" in prompt:
+            secret = next(s for s in said if "Secret key" in s).split()[-1]
+            return account_security._totp_at(secret, time.time())
+        return "a long admin passphrase"
+
+    assert manage_admin.main(["boss@x.test"], ask=ask, say=said.append) == 0, said
+    user = tenancy.get_store().get_user_by_email("boss@x.test")
+    assert admin_console.is_admin({"id": user["id"], "email": user["email"], "saas": True})
+    assert manage_admin.main(["someone@else.test"], ask=ask, say=said.append) == 2

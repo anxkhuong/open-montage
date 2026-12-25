@@ -16,6 +16,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     HOST=0.0.0.0 \
     PORT=8787 \
+    STUDIO_TRUST_PROXY=1 \
     OPENMONTAGE_ROOT=/app \
     PROJECTS_ROOT=/data/projects \
     STUDIO_DIST=/app/studio/dist
@@ -31,7 +32,8 @@ RUN apt-get update \
 
 # Studio API: FastAPI + schema validation + YAML pipeline manifests
 COPY studio/server/requirements.txt /tmp/studio-requirements.txt
-RUN pip install --no-cache-dir jsonschema pyyaml -r /tmp/studio-requirements.txt \
+COPY studio/server/constraints.txt /tmp/studio-constraints.txt
+RUN pip install --no-cache-dir jsonschema pyyaml -r /tmp/studio-requirements.txt -c /tmp/studio-constraints.txt \
   && opentelemetry-bootstrap -a install \
   && rm -f /tmp/studio-requirements.txt
 

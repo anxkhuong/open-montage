@@ -75,6 +75,8 @@ def check_request(path: str, method: str, headers, peer: str, user_id: str = "",
     rule = match_rule(path, method, cfg)
     if not rule:
         return True, 0, ""
+    if rule.get("by") == "ip":
+        user_id = ""
     key = f"{rule['id']}|{client_key(headers, peer, user_id, bool(cfg.get('trustProxy')))}"
     ok, retry = (limiter or LIMITER).hit(key, int(rule["limit"]), float(rule["windowSec"]))
     return ok, retry, str(rule["id"])

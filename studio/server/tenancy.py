@@ -38,6 +38,7 @@ TOKEN_TTL_SECONDS = 7 * 24 * 3600
 INVITE_TTL_SECONDS = 7 * 24 * 3600
 MIN_PASSWORD_LEN = 10
 MAX_FAILED_LOGINS = 5
+MAX_FAILED_LOGINS_PER_ACCOUNT = 50
 LOCKOUT_SECONDS = 15 * 60
 
 ROLES = ("owner", "admin", "member", "viewer")
@@ -530,27 +531,73 @@ _failed_logins: dict[str, tuple[int, float]] = {}
 _failed_lock = threading.Lock()
 
 
-def _locked(email: str) -> bool:
+def _client_ip() -> str:
+    try:
+        import admin_store
+
+        return admin_store.request_meta()[0]
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def _failure_keys(email: str) -> list[tuple[str, int]]:
+    """A stranger's wrong guesses lock their own address out, not the account's owner."""
+    ip = _client_ip()
+    if not ip:
+        return [(email, MAX_FAILED_LOGINS)]
+    return [(f"{email}|{ip}", MAX_FAILED_LOGINS), (email, MAX_FAILED_LOGINS_PER_ACCOUNT)]
+
+
+def _failures(key: str) -> int:
     store = get_store()
     if hasattr(store, "failures"):  # shared (Postgres) state
-        n, first = store.failures(email)
+        n, first = store.failures(key)
         if n and time.time() - first >= LOCKOUT_SECONDS:
-            store.clear_failures(email)
-            return False
-        return n >= MAX_FAILED_LOGINS
+            store.clear_failures(key)
+            return 0
+        return n
     with _failed_lock:
-        n, first = _failed_logins.get(email, (0, 0.0))
-        if n >= MAX_FAILED_LOGINS and time.time() - first < LOCKOUT_SECONDS:
-            return True
+        n, first = _failed_logins.get(key, (0, 0.0))
         if n and time.time() - first >= LOCKOUT_SECONDS:
-            _failed_logins.pop(email, None)
-        return False
+            _failed_logins.pop(key, None)
+            return 0
+        return n
+
+
+def _locked(email: str) -> bool:
+    return any(_failures(key) >= limit for key, limit in _failure_keys(email))
+
+
+def clear_failed_logins(email: str) -> None:
+    store = get_store()
+    for key, _ in _failure_keys(email):
+        if hasattr(store, "clear_failures"):
+            store.clear_failures(key)
+        with _failed_lock:
+            _failed_logins.pop(key, None)
 
 
 MAX_TRACKED_FAILURES = 10000
 
 
 def _note_failure(email: str) -> None:
+    for key, limit in _failure_keys(email):
+        _count_failure(key)
+        if _failures(key) == limit:
+            _alert_lockout(email)
+
+
+def _alert_lockout(email: str) -> None:
+    try:
+        import bank_payments
+
+        name, _, domain = email.partition("@")
+        bank_payments.alert(f"Sign-in locked after repeated failures: {name[:2]}***@{domain}")
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _count_failure(email: str) -> None:
     store = get_store()
     if hasattr(store, "note_failure"):
         store.note_failure(email, time.time())
@@ -568,6 +615,23 @@ def _note_failure(email: str) -> None:
 
 def _err(status: int, msg: str) -> tuple[int, dict[str, Any]]:
     return status, {"ok": False, "error": msg}
+
+
+_COMMON_PASSWORDS = {
+    "1234567890", "12345678910", "123456789a", "0123456789", "0987654321", "qwertyuiop", "1q2w3e4r5t",
+    "password12", "password123", "password1234", "passw0rd123", "iloveyou123", "abc1234567",
+    "abcdefghij", "matkhau123", "matkhau1234", "admin12345", "admin123456", "welcome123",
+}
+
+
+def password_problem(password: str, email: str = "") -> str:
+    """Why a new password is refused, or "" when it is acceptable."""
+    if len(password) < MIN_PASSWORD_LEN:
+        return f"password must be at least {MIN_PASSWORD_LEN} characters"
+    low = password.lower()
+    if low in _COMMON_PASSWORDS or len(set(low)) < 5 or (email and low in {email, email.split("@")[0]}):
+        return "password is too easy to guess"
+    return ""
 
 
 def _norm_email(email: Any) -> str:
@@ -588,6 +652,15 @@ def _session(store: Any, user: dict[str, Any], tenant_id: str) -> dict[str, Any]
 # --------------------------------------------------------------------------- auth API
 
 
+def _is_reserved_admin_email(email: str) -> bool:
+    """Without this, whoever signs up first with an administrator's address owns the platform."""
+    if os.environ.get("STUDIO_ADMIN_SELF_REGISTER", "").strip() == "1":
+        return False
+    import admin_console
+
+    return email in admin_console.admin_emails()
+
+
 def register(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
     store = get_store()
     email = _norm_email(body.get("email"))
@@ -595,8 +668,11 @@ def register(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
     name = str(body.get("name") or "").strip()[:80]
     if not _EMAIL_RE.match(email):
         return _err(400, "invalid email")
-    if len(password) < MIN_PASSWORD_LEN:
-        return _err(400, f"password must be at least {MIN_PASSWORD_LEN} characters")
+    problem = password_problem(password, email)
+    if problem:
+        return _err(400, problem)
+    if _is_reserved_admin_email(email):
+        return _err(409, "email already registered")  # administrators are created on the server
     org_name = str(body.get("orgName") or "").strip()[:80] or f"{name or email.split('@')[0]}'s workspace"
     created = store.register_account(email, hash_password(password), name, org_name)
     if not created:
@@ -643,10 +719,7 @@ def login(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
                 _note_failure(email)  # wrong codes count towards the lockout
             _emit("login", user=user, ok=False, detail={"reason": "mfa_required" if not body.get("code") else "bad_code"})
             return 401, {"ok": False, "error": "second factor required", "mfaRequired": True}
-    if hasattr(store, "clear_failures"):
-        store.clear_failures(email)
-    with _failed_lock:
-        _failed_logins.pop(email, None)
+    clear_failed_logins(email)
     orgs = store.list_user_orgs(user["id"])
     if not orgs:
         return _err(403, "account has no workspace")
@@ -707,8 +780,9 @@ def change_password(token: str, body: dict[str, Any]) -> tuple[int, dict[str, An
         _note_failure(user["email"])  # a stolen session must not be able to brute-force the password
         return _err(403, "current password is incorrect")
     new = str(body.get("newPassword") or "")
-    if len(new) < MIN_PASSWORD_LEN:
-        return _err(400, f"password must be at least {MIN_PASSWORD_LEN} characters")
+    problem = password_problem(new, user["email"])
+    if problem:
+        return _err(400, problem)
     store.set_password(user["id"], hash_password(new))
     _emit("password_change", user=row)
     fresh = store.get_user(user["id"])

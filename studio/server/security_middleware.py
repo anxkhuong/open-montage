@@ -108,6 +108,9 @@ class SecurityMiddleware(BaseHTTPMiddleware):
         resp.headers.setdefault("X-Content-Type-Options", h.get("contentTypeOptions", "nosniff"))
         resp.headers.setdefault("X-Frame-Options", h.get("frameOptions", "DENY"))
         resp.headers.setdefault("Referrer-Policy", h.get("referrerPolicy", "strict-origin-when-cross-origin"))
+        csp = h.get("contentSecurityPolicy")
+        if csp and not path.startswith("/api/") and resp.headers.get("content-type", "").startswith("text/html"):
+            resp.headers.setdefault("Content-Security-Policy", " ".join(str(csp).split()))
         if h.get("permissionsPolicy"):
             resp.headers.setdefault("Permissions-Policy", h["permissionsPolicy"])
         if request.url.scheme == "https":
@@ -119,9 +122,17 @@ def _bearer_id(request) -> str:
     """Key by token hash (cheap, no network call) so users behind one NAT don't share a bucket."""
     import hashlib
 
+    import tenancy
+
     auth = request.headers.get("authorization") or ""
-    if auth.lower().startswith("bearer ") and auth[7:].strip():
-        return "t" + hashlib.sha256(auth[7:].strip().encode()).hexdigest()[:16]
+    token = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
+    if not token:
+        return ""
+    try:  # an unverified token must not buy a fresh bucket
+        if tenancy.parse_token(token):
+            return "t" + hashlib.sha256(token.encode()).hexdigest()[:16]
+    except Exception:
+        return ""
     return ""
 
 

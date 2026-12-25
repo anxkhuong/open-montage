@@ -4,6 +4,8 @@ rateLimit:
   enabled: true
   # Per-client (user id, else IP) sliding window. First matching rule wins.
   rules:
+    - { id: register, prefixes: ["/api/saas/register"],          methods: ["POST"],                          limit: 10,  windowSec: 3600, by: ip }
+    - { id: signin,   prefixes: ["/api/saas/login", "/api/saas/password", "/api/saas/email"], methods: ["POST"], limit: 30, windowSec: 60, by: ip }
     - { id: auth,    prefixes: ["/api/auth/"],             methods: ["POST"],                          limit: 20,  windowSec: 60 }
     - { id: privacy, prefixes: ["/api/privacy/"],          methods: ["GET", "POST", "DELETE"],        limit: 6,   windowSec: 300 }
     - { id: keys,    prefixes: ["/api/settings/keys"],     methods: ["POST", "PUT", "PATCH", "DELETE"], limit: 30, windowSec: 60 }
@@ -18,6 +20,13 @@ csrf:
   safeMethods: ["GET", "HEAD", "OPTIONS"]
 headers:
   contentTypeOptions: nosniff
+  # Pages only (not /api). Scripts from this site alone, so injected markup cannot read the session token.
+  contentSecurityPolicy: >-
+    default-src 'self'; script-src 'self';
+    style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
+    font-src 'self' data: https://fonts.gstatic.com;
+    img-src 'self' data: blob: https:; media-src 'self' data: blob: https:;
+    connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'
   frameOptions: DENY
   referrerPolicy: strict-origin-when-cross-origin
   permissionsPolicy: "camera=(), microphone=(), geolocation=()"

@@ -9,6 +9,7 @@ import json
 import logging
 import mimetypes
 import os
+import re
 import sys
 import threading
 import time
@@ -265,7 +266,12 @@ init_credits(PROJECTS_ROOT)
 SEEDANCE_MODELS = seedance_models()
 
 
-app = FastAPI(title="OpenMontage Drama Studio", version="0.2.0")
+_API_DOCS = os.environ.get("STUDIO_API_DOCS", "").strip() == "1"  # the route map is not for the public
+app = FastAPI(
+    title="OpenMontage Drama Studio", version="0.2.0",
+    docs_url="/docs" if _API_DOCS else None, redoc_url="/redoc" if _API_DOCS else None,
+    openapi_url="/openapi.json" if _API_DOCS else None,
+)
 app.add_middleware(
     CORSMiddleware,
     **cors_kwargs(CORS_ORIGINS),  # security-compliance: no wildcard+credentials
@@ -441,14 +447,22 @@ async def http_exception_handler(_: Request, exc: HTTPException) -> JSONResponse
     return JSONResponse(status_code=exc.status_code, content={"error": str(detail)})
 
 
+_SERVER_PATH = re.compile(r"(?<![\w/])/(?:opt|var|home|root|tmp|etc|usr|srv|app|data|proc|mnt)(?:/[^\s'\":]*)+")
+
+
+def _public_error(exc: Exception) -> str:
+    text = str(exc)
+    return _SERVER_PATH.sub("…", text) if tenancy.enabled() else text
+
+
 @app.exception_handler(FileNotFoundError)
 async def not_found_handler(_: Request, exc: FileNotFoundError) -> JSONResponse:
-    return JSONResponse(status_code=404, content={"error": str(exc)})
+    return JSONResponse(status_code=404, content={"error": _public_error(exc)})
 
 
 @app.exception_handler(ValueError)
 async def bad_request_handler(_: Request, exc: ValueError) -> JSONResponse:
-    return JSONResponse(status_code=400, content={"error": str(exc)})
+    return JSONResponse(status_code=400, content={"error": _public_error(exc)})
 
 
 @app.exception_handler(Exception)
@@ -511,7 +525,7 @@ def health() -> dict[str, Any]:
         queue = queue_stats()
     except Exception as exc:  # noqa: BLE001
         queue = {"error": str(exc)[:120]}
-    return {
+    report = {
         "ok": True,
         "service": "openmontage-drama-studio",
         "framework": "fastapi",
@@ -526,6 +540,11 @@ def health() -> dict[str, Any]:
         "mediaQueue": queue,
         "uvicornWorkers": int(os.environ.get("UVICORN_WORKERS") or "1"),
     }
+    if tenancy.enabled() and not _is_platform_admin():  # no server paths, keys or internals
+        public = {k: report[k] for k in ("ok", "service", "framework", "dist", "ffmpeg", "providers")}
+        public["postgres"] = {k: pg_status.get(k) for k in ("enabled", "ok") if k in pg_status}
+        return public
+    return report
 
 
 @app.get("/api/settings/keys")
@@ -954,6 +973,8 @@ def get_usage(
     log_limit: int = Query(20, ge=1, le=500),
     log_offset: int = Query(0, ge=0),
 ) -> dict[str, Any]:
+    if tenancy.enabled() and not get_current_user():
+        provider = "__signed_out__"  # signed-out visitors: same shape, no rows
     return query_usage(
         range_key=range,
         date_from=date_from,

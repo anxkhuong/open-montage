@@ -9,7 +9,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-from safe_paths import image_ext, inside
+from safe_paths import image_ext, inside, require_web_url
 from store import ProjectStore, _now, new_id
 
 SKILLS_ROOT = Path(__file__).resolve().parents[1] / "skills"
@@ -2731,7 +2731,7 @@ def _download(url: str, dest: Path) -> None:
     from media_qa import assert_media_ok
 
     dest.parent.mkdir(parents=True, exist_ok=True)
-    with urllib.request.urlopen(url, timeout=300) as resp:
+    with urllib.request.urlopen(require_web_url(url), timeout=300) as resp:
         dest.write_bytes(resp.read())
     # Reject empty / non-media payloads so failed provider downloads never stick.
     assert_media_ok(dest, unlink_on_fail=True)

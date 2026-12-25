@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from safe_paths import require_web_url
+
 import base64
 import json
 import os
@@ -129,7 +131,7 @@ def generate_image(
             out_path.write_bytes(base64.b64decode(first["b64_json"]))
         else:
             img_url = str(first.get("url") or "")
-            with urllib.request.urlopen(img_url, timeout=120) as img_resp:
+            with urllib.request.urlopen(require_web_url(img_url), timeout=120) as img_resp:
                 out_path.write_bytes(img_resp.read())
         assert_media_ok(out_path, kind="image", unlink_on_fail=True)
     except MediaQAError as exc:

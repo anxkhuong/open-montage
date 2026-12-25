@@ -59,16 +59,16 @@ def request_password_reset(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
 def reset_password(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
     store = tenancy.get_store()
     new = str(body.get("newPassword") or "")
-    if len(new) < tenancy.MIN_PASSWORD_LEN:
-        return tenancy._err(400, f"password must be at least {tenancy.MIN_PASSWORD_LEN} characters")
+    problem = tenancy.password_problem(new)
+    if problem:
+        return tenancy._err(400, problem)
     uid = store.consume_account_token(tenancy._hash_invite(str(body.get("token") or "")), "reset")
     if not uid:
         return tenancy._err(400, "invalid or expired token")
     store.set_password(uid, tenancy.hash_password(new))  # also bumps token_version -> all sessions revoked
     user = store.get_user(uid)
     if user:
-        store.clear_failures(user["email"]) if hasattr(store, "clear_failures") else None
-        tenancy._failed_logins.pop(user["email"], None)
+        tenancy.clear_failed_logins(user["email"])
     return 200, {"ok": True, "msg": "password updated; please sign in"}
 
 

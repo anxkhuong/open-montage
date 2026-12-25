@@ -19,6 +19,17 @@ jobs:
           python-version: "3.11"
       - run: sudo apt-get update && sudo apt-get install -y shellcheck
       - run: bash scripts/ops/ci_local.sh
+  dependency-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pip-audit
+      # GHSA-rr9w-vmjp-9cg9 (Pillow ImageMath): no fixed release yet; this app does not call ImageMath
+      - run: pip-audit --no-deps -r studio/server/constraints.txt --ignore-vuln GHSA-rr9w-vmjp-9cg9
+      - run: npm audit --audit-level=high --prefix studio
+      - run: npm audit --audit-level=high --prefix remotion-composer
   migrations-postgres:
     runs-on: ubuntu-latest
     services:

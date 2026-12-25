@@ -289,8 +289,14 @@ def is_admin(user: dict[str, Any] | None) -> bool:
         return False
     if str(user.get("email") or "").lower() not in admin_emails():
         return False
-    stored = tenancy.get_store().get_user(str(user.get("id")))
-    return bool(stored and not stored.get("disabled"))
+    store = tenancy.get_store()
+    stored = store.get_user(str(user.get("id")))
+    if not stored or stored.get("disabled"):
+        return False
+    if os.environ.get("STUDIO_ADMIN_REQUIRE_2FA", "1").strip() == "0":
+        return True
+    mfa = store.get_totp(str(user.get("id")))
+    return bool(mfa and mfa.get("enabled"))
 
 
 def _err(status: int, key: str, fallback: str) -> tuple[int, dict[str, Any]]:

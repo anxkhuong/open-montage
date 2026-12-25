@@ -13,3 +13,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "studio" / "server"
 def _legacy_modes(monkeypatch):
     monkeypatch.setenv("STUDIO_WALLET", "0")
     monkeypatch.setenv("STUDIO_BYOK", "1")
+    monkeypatch.setenv("STUDIO_ADMIN_SELF_REGISTER", "1")
+    monkeypatch.setenv("STUDIO_ADMIN_REQUIRE_2FA", "0")
+    import rate_limit
+
+    rate_limit.LIMITER.reset()
