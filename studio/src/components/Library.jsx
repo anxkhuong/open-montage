@@ -419,7 +419,7 @@ export function Library({
               <p className="mt-0.5 text-xs text-[var(--muted)]">{tr("ui_library_providers", {
                   0: caps.configured ?? 0,
                   1: caps.total ?? 3,
-                  2: caps.deepseek || caps.llmReady ? ` · LLM${caps.llmBackend && caps.llmBackend !== "none" ? `/${caps.llmBackend}` : ""}` : "",
+                  2: caps.deepseek || caps.llmReady ? ` · ${tr("studio_ai_writer")}` : "",
                   3: caps.seedream ? " · Seedream" : "",
                   4: caps.seedance ? " · Seedance" : ""
                 })}</p>

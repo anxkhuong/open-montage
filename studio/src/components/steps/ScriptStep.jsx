@@ -458,7 +458,7 @@ export function ScriptStep({
             <div className="flex flex-col justify-between border-t border-[var(--line)] bg-[var(--navy)] p-6 text-white lg:border-l lg:border-t-0">
               <div>
                 <div className="timecode text-[10px] text-[var(--timecode)]">TEXT MODEL</div>
-                <div className="mt-2 text-lg font-semibold">{caps.llmBackend || "LLM"} · drama-script</div>
+                <div className="mt-2 text-lg font-semibold">{tr("studio_ai_writer")}</div>
                 <p className="mt-2 text-xs leading-6 text-white/55">{tr("ui_script_episodes_this_run_sets_how_many")}</p>
                 {episodes.length > 0 ? (
                   <div className="mt-5 rounded-xl border border-white/10 bg-white/5 p-4">

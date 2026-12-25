@@ -18,6 +18,12 @@ function fail(e) {
 const when = (ts) => (ts ? new Date(ts * 1000).toLocaleString(getLocale() === "vi" ? "vi-VN" : "en-US") : "—");
 
 /** Customer wallet: balance / debt, top-up requests, plans and transaction history. */
+/** Ledger notes are written as "metric:amount"; a film maker needs only what was made. */
+function friendlyNote(note) {
+  const metric = /^(tokens|images|video_seconds):/.exec(note || "")?.[1];
+  return metric ? tr(`wallet_note_${metric}`) : note;
+}
+
 export function WalletPage() {
   useLocale();
   const [data, setData] = useState(null);
@@ -122,7 +128,7 @@ export function WalletPage() {
             {["images", "video_seconds", "tokens"].map((m) => (
               <li key={m} className="flex justify-between gap-2">
                 <span className="text-[var(--muted)]">{tr(`wallet_metric_${m}`)}</span>
-                <span>{(usage[m]?.used || 0).toLocaleString()}{usage[m]?.limit && !data.payg ? ` / ${usage[m].limit.toLocaleString()}` : ""}</span>
+                <span>{usage[m]?.limit && !data.payg ? tr("quota_panel_used", { pct: Math.min(100, Math.round(((usage[m].used || 0) / usage[m].limit) * 100)) }) : tr("wallet_pay_per_use")}</span>
               </li>
             ))}
           </ul>
@@ -174,7 +180,7 @@ export function WalletPage() {
                 <ul className="mt-2 text-xs text-[var(--muted)]">
                   <li>{tr("wallet_price_image", { price: money(data.prices.images) })}</li>
                   <li>{tr("wallet_price_video", { price: money(data.prices.video_seconds) })}</li>
-                  <li>{tr("wallet_price_tokens", { price: money(data.prices.tokens) })}</li>
+                  <li>{tr("wallet_price_writing")}</li>
                 </ul>
               ) : null}
               {p.id === data.plan ? (
@@ -228,7 +234,7 @@ export function WalletPage() {
                   <tr key={t.id}>
                     <td className="py-1.5 whitespace-nowrap">{when(t.ts)}</td>
                     <td>{tr(`wallet_kind_${t.kind}`, {}, t.kind)}</td>
-                    <td className="text-[var(--muted)]">{t.note}</td>
+                    <td className="text-[var(--muted)]">{friendlyNote(t.note)}</td>
                     <td className={`text-right ${t.delta < 0 ? "text-rose-300" : "text-emerald-300"}`}>{t.delta > 0 ? "+" : ""}{money(t.delta)}</td>
                     <td className="text-right">{money(t.balance)}</td>
                   </tr>

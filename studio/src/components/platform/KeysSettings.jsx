@@ -22,64 +22,6 @@ import { QuotaPanel } from "./QuotaPanel";
 
 import { tr, useLocale } from "../../lib/i18n";
 
-function fmtUsd(n) {
-  const v = Number(n) || 0;
-  if (v < 0.01) return `$${v.toFixed(4)}`;
-  return `$${v.toFixed(2)}`;
-}
-
-function fmtNum(n) {
-  return new Intl.NumberFormat("zh-CN").format(Number(n) || 0);
-}
-
-function fmtPct(rate) {
-  return `${((Number(rate) || 0) * 100).toFixed(1)}%`;
-}
-
-function latencyBadge(ms) {
-  const s = (Number(ms) || 0) / 1000;
-  const label = `${s.toFixed(1)}s`;
-  const color = s <= 5 ? "text-[var(--ok)]" : s <= 120 ? "text-amber-400" : "text-red-400";
-  return <span className={`text-xs ${color}`}>{label}</span>;
-}
-
-function LineChart({ labels, series, height = 160 }) {
-  useLocale();
-  const width = 640;
-  const pad = 24;
-  const maxY = Math.max(1, ...series.flatMap((s) => s.data));
-  const n = Math.max(1, labels.length);
-  const toX = (i) => pad + (i * (width - pad * 2)) / Math.max(1, n - 1);
-  const toY = (v) => height - pad - ((v || 0) / maxY) * (height - pad * 2);
-  if (!labels.length) {
-    return (<div className="flex h-40 items-center justify-center text-sm text-[var(--muted)]">{tr("ui_keys_settings_no_data")}</div>);
-  }
-  return (
-    <svg viewBox={`0 0 ${width} ${height}`} className="h-40 w-full">
-      {[0.25, 0.5, 0.75, 1].map((p) => (
-        <line
-          key={p}
-          x1={pad}
-          x2={width - pad}
-          y1={toY(maxY * p)}
-          y2={toY(maxY * p)}
-          stroke="currentColor"
-          className="text-[var(--line)]"
-          strokeWidth="1"
-        />
-      ))}
-      {series.map((s) => {
-        const d = s.data
-          .map((v, i) => `${i === 0 ? "M" : "L"} ${toX(i)} ${toY(v)}`)
-          .join(" ");
-        return (
-          <path key={s.name} d={d} fill="none" stroke={s.color} strokeWidth="2.5" strokeLinejoin="round" />
-        );
-      })}
-    </svg>
-  );
-}
-
 function ProviderEditor({ open, catalog, initial, onClose, onSave }) {
   useLocale();
   const presets = catalog || [];
@@ -227,6 +169,41 @@ function ProviderEditor({ open, catalog, initial, onClose, onSave }) {
 function SectionLabel({ children }) {
   useLocale();
   return <p className="mb-2 mt-1 text-[11px] uppercase tracking-[0.08em] text-white/35">{children}</p>;
+}
+
+/** The one provider that needs no key: customers' text leaves for a third party only if switched on here. */
+function ThirdPartyCard({ status, onUpdated }) {
+  useLocale();
+  const [busy, setBusy] = useState("");
+  const toggle = async (key, on) => {
+    setBusy(key);
+    try {
+      const data = await api("/api/settings/keys", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ [key]: on ? "1" : "0" }),
+      });
+      onUpdated(data);
+      toast.success(tr("ui_keys_settings_saved"));
+    } catch (e) {
+      toast.error(String(e.message || e));
+    } finally {
+      setBusy("");
+    }
+  };
+  return (
+    <div className="panel space-y-2 px-5 py-4">
+      <h3 className="text-[15px] font-semibold">{tr("adm_poll_title")}</h3>
+      <p className="text-sm text-[var(--muted)]">{tr("adm_poll_hint")}</p>
+      {[["POLLINATIONS_TEXT", "text", "adm_poll_text"], ["POLLINATIONS_IMAGE", "image", "adm_poll_image"]].map(([key, field, label]) => (
+        <label key={key} className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={Boolean(status?.pollinations?.[field])} disabled={Boolean(busy)}
+            onChange={(e) => void toggle(key, e.target.checked)} />
+          {tr(label)}
+        </label>
+      ))}
+    </div>
+  );
 }
 
 function ProvidersTab({ status, catalog, onUpdated, testing, onTest }) {
@@ -1277,392 +1254,11 @@ function ComfyCard({ status, onUpdated }) {
   );
 }
 
-function buildPageItems(page, pageCount) {
-  if (pageCount <= 7) {
-    return Array.from({ length: pageCount }, (_, i) => i + 1);
-  }
-  const items = new Set([1, pageCount, page, page - 1, page + 1, page - 2, page + 2]);
-  const sorted = [...items].filter((n) => n >= 1 && n <= pageCount).sort((a, b) => a - b);
-  const out = [];
-  for (let i = 0; i < sorted.length; i += 1) {
-    if (i > 0 && sorted[i] - sorted[i - 1] > 1) out.push("…");
-    out.push(sorted[i]);
-  }
-  return out;
-}
-
-function LogsPager({ meta, pageSize, onPageChange, onPageSizeChange, loading }) {
-  useLocale();
-  const page = meta?.page || 1;
-  const pageCount = meta?.pageCount || 1;
-  const total = meta?.total || 0;
-  const limit = meta?.limit || pageSize;
-  const offset = meta?.offset || 0;
-  const from = total ? offset + 1 : 0;
-  const to = Math.min(offset + limit, total);
-  const items = buildPageItems(page, pageCount);
-
-  return (
-    <div className="flex flex-col gap-3 border-t border-[var(--line)] px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
-      <div className="text-xs text-[var(--muted)]">
-        {total ? (
-          <>{tr("ui_keys_settings_showing")}{" "}<span className="tabular-nums text-white/80">{from}</span>–
-                        <span className="tabular-nums text-white/80">{to}</span>{" "}{tr("ui_keys_settings_of", {
-              0: " "
-            })}<span className="tabular-nums text-white/80">{fmtNum(total)}</span>{" "}{tr("ui_keys_settings_entries")}</>
-        ) : (
-          tr("ui_keys_settings_no_records")
-        )}
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="flex items-center gap-1.5 text-xs text-[var(--muted)]">{tr("ui_keys_settings_per_page")}<select
-            className="field !w-auto !py-1 !text-xs"
-            value={pageSize}
-            disabled={loading}
-            onChange={(e) => onPageSizeChange?.(Number(e.target.value) || 20)}
-          >
-            {[10, 20, 50, 100].map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            className="btn-secondary !px-2 !py-1"
-            disabled={loading || page <= 1}
-            onClick={() => onPageChange?.(1)}
-            title={tr("ui_keys_settings_first")}
-            aria-label={tr("ui_keys_settings_first")}
-          >
-            <ChevronsLeft className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            className="btn-secondary !px-2 !py-1"
-            disabled={loading || page <= 1}
-            onClick={() => onPageChange?.(page - 1)}
-            title={tr("ui_keys_settings_previous")}
-            aria-label={tr("ui_keys_settings_previous")}
-          >
-            <ChevronLeft className="h-3.5 w-3.5" />
-          </button>
-          {items.map((item, idx) =>
-            item === "…" ? (
-              <span key={`e-${idx}`} className="px-1 text-xs text-[var(--muted)]">
-                …
-              </span>
-            ) : (
-              <button
-                key={item}
-                type="button"
-                className={`min-w-[2rem] rounded-md px-2 py-1 text-xs tabular-nums ${
-                  item === page ? "bg-white/15 text-white" : "text-[var(--muted)] hover:bg-white/8 hover:text-white"
-                }`}
-                disabled={loading || item === page}
-                onClick={() => onPageChange?.(item)}
-              >
-                {item}
-              </button>
-            ),
-          )}
-          <button
-            type="button"
-            className="btn-secondary !px-2 !py-1"
-            disabled={loading || page >= pageCount}
-            onClick={() => onPageChange?.(page + 1)}
-            title={tr("ui_keys_settings_next")}
-            aria-label={tr("ui_keys_settings_next")}
-          >
-            <ChevronRight className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            className="btn-secondary !px-2 !py-1"
-            disabled={loading || page >= pageCount}
-            onClick={() => onPageChange?.(pageCount)}
-            title={tr("ui_keys_settings_last")}
-            aria-label={tr("ui_keys_settings_last")}
-          >
-            <ChevronsRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export function UsageSettings() {
   useLocale();
-  const [loading, setLoading] = useState(true);
-  const [data, setData] = useState(null);
-  const [subTab, setSubTab] = useState("logs");
-  const [range, setRange] = useState("7d");
-  const [kind, setKind] = useState("all");
-  const [provider, setProvider] = useState("");
-  const [model, setModel] = useState("");
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
-
-  const load = async () => {
-    setLoading(true);
-    try {
-      const offset = Math.max(0, (page - 1) * pageSize);
-      const qs = new URLSearchParams({
-        range,
-        kind,
-        provider,
-        model,
-        log_limit: String(pageSize),
-        log_offset: String(offset),
-      });
-      const res = await api(`/api/settings/usage?${qs}`);
-      setData(res);
-      const meta = res?.logsMeta;
-      if (meta?.page && meta.page !== page) {
-        setPage(meta.page);
-      }
-    } catch (e) {
-      toast.error(String(e.message || e));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    setPage(1);
-  }, [range, kind, provider, model, pageSize]);
-
-  useEffect(() => {
-    void load();
-  }, [range, kind, provider, model, page, pageSize]);
-
-  const hero = data?.hero || {};
-  const trend = data?.trend || { buckets: [], requests: [], tokens_in: [], tokens_out: [], cost_usd: [] };
-  const logsMeta = data?.logsMeta || { total: 0, page: 1, pageCount: 1, offset: 0, limit: pageSize };
-
   return (
-    <PageShell eyebrow={tr("ui_eyebrow_settings")} title={tr("ui_keys_settings_usage")} description={tr("ui_keys_settings_see_call_counts_tokens_cost_and")}>
-      <div className="space-y-5">
+    <PageShell eyebrow={tr("ui_eyebrow_settings")} title={tr("ui_keys_settings_usage")} description={tr("usage_simple_hint")}>
       <QuotaPanel />
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="usage-seg">
-          {[
-            ["today", tr("ui_keys_settings_today")],
-            ["7d", tr("ui_keys_settings_last_7_days")],
-            ["30d", tr("ui_keys_settings_last_30_days")],
-          ].map(([id, label]) => (
-            <button key={id} type="button" className={range === id ? "active" : ""} onClick={() => setRange(id)}>
-              {label}
-            </button>
-          ))}
-        </div>
-        <select className="field !w-auto !py-1.5" value={kind} onChange={(e) => setKind(e.target.value)}>
-          <option value="all">{tr("ui_keys_settings_all_types")}</option>
-          <option value="text">{tr("ui_keys_settings_text")}</option>
-          <option value="image">{tr("ui_keys_settings_image")}</option>
-          <option value="video">{tr("ui_keys_settings_video")}</option>
-        </select>
-        <select className="field !w-auto !py-1.5" value={provider} onChange={(e) => setProvider(e.target.value)}>
-          <option value="">{tr("ui_keys_settings_all_providers")}</option>
-          {(data?.filters?.providers || []).map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
-        </select>
-        <select className="field !w-auto !py-1.5" value={model} onChange={(e) => setModel(e.target.value)}>
-          <option value="">{tr("ui_keys_settings_all_models")}</option>
-          {(data?.filters?.models || []).map((m) => (
-            <option key={m} value={m}>
-              {m}
-            </option>
-          ))}
-        </select>
-        <button type="button" className="btn-secondary" onClick={() => void load()}>{tr("ui_keys_settings_refresh")}</button>
-      </div>
-
-      {loading && !data ? (
-        <div className="panel flex items-center gap-2 px-5 py-10 text-sm text-[var(--muted)]">
-          <Loader2 className="h-4 w-4 animate-spin" />{" "}{tr("ui_keys_settings_loading_usage")}</div>
-      ) : (
-        <>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {[
-              [tr("ui_keys_settings_total_requests"), fmtNum(hero.requests)],
-              [tr("ui_keys_settings_tokens_actually_used"), fmtNum(hero.tokens)],
-              [tr("ui_keys_settings_estimated_cost"), fmtUsd(hero.cost_usd)],
-              [tr("ui_keys_settings_success_rate"), fmtPct(hero.success_rate)],
-            ].map(([label, value]) => (
-              <div key={label} className="usage-hero">
-                <div className="text-[11px] uppercase tracking-[0.08em] text-[var(--muted)]">{label}</div>
-                <div className="mt-1.5 text-2xl font-semibold tracking-tight">{value}</div>
-              </div>
-            ))}
-          </div>
-
-          <div className="grid gap-4 xl:grid-cols-2">
-            <section className="panel p-4">
-              <div className="label">{tr("ui_keys_settings_request_trend")}</div>
-              <LineChart
-                labels={trend.buckets || []}
-                series={[{ name: "requests", data: trend.requests || [], color: "#7c6cff" }]}
-              />
-            </section>
-            <section className="panel p-4">
-              <div className="mb-1 flex flex-wrap gap-3 text-[11px] text-[var(--muted)]">
-                <span className="text-sky-400">{tr("ui_keys_settings_input")}</span>
-                <span className="text-emerald-400">{tr("ui_keys_settings_output")}</span>
-                <span className="text-rose-400">{tr("ui_keys_settings_cost")}</span>
-              </div>
-              <div className="label">{tr("ui_keys_settings_token_cost_trend")}</div>
-              <LineChart
-                labels={trend.buckets || []}
-                series={[
-                  { name: "in", data: trend.tokens_in || [], color: "#38bdf8" },
-                  { name: "out", data: trend.tokens_out || [], color: "#34d399" },
-                  {
-                    name: "cost",
-                    data: (trend.cost_usd || []).map((v) => Number(v) * 100000),
-                    color: "#fb7185",
-                  },
-                ]}
-              />
-            </section>
-          </div>
-
-          <div className="usage-seg">
-            {[
-              ["logs", tr("ui_keys_settings_request_log")],
-              ["providers", tr("ui_keys_settings_provider")],
-              ["models", tr("ui_keys_settings_model")],
-            ].map(([id, label]) => (
-              <button key={id} type="button" className={subTab === id ? "active" : ""} onClick={() => setSubTab(id)}>
-                {label}
-              </button>
-            ))}
-          </div>
-
-          {subTab === "logs" ? (
-            <div className="panel overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="min-w-full text-left text-sm">
-                  <thead className="text-xs text-[var(--muted)]">
-                    <tr>
-                      {[tr("ui_keys_settings_time"), tr("ui_keys_settings_provider"), tr("ui_keys_settings_model"), tr("ui_keys_settings_type"), "Token", tr("ui_keys_settings_cost_2"), tr("ui_keys_settings_duration"), tr("ui_keys_settings_status")].map((h) => (
-                        <th key={h} className="px-3 py-2 font-medium">
-                          {h}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(data?.logs || []).map((row, idx) => (
-                      <tr key={`${row.ts}-${idx}`} className="border-t border-[var(--line)]">
-                        <td className="px-3 py-2 whitespace-nowrap text-xs">{String(row.ts || "").replace("T", " ").slice(0, 19)}</td>
-                        <td className="px-3 py-2">{row.provider}</td>
-                        <td className="px-3 py-2">{row.model}</td>
-                        <td className="px-3 py-2">{row.kind}</td>
-                        <td className="px-3 py-2 text-xs">
-                          {fmtNum(row.tokens_in)}→{fmtNum(row.tokens_out)}
-                        </td>
-                        <td className="px-3 py-2">{fmtUsd(row.cost_usd)}</td>
-                        <td className="px-3 py-2">{latencyBadge(row.latency_ms)}</td>
-                        <td className="px-3 py-2">
-                          {row.ok ? (
-                            <span className="inline-flex items-center gap-1 text-[var(--ok)]">
-                              <CheckCircle2 className="h-3.5 w-3.5" /> {row.status}
-                            </span>
-                          ) : (
-                            <span className="text-red-400">{row.status}</span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                    {!data?.logs?.length ? (
-                      <tr>
-                        <td colSpan={8} className="px-3 py-8 text-center text-[var(--muted)]">{tr("ui_keys_settings_no_requests_yet")}</td>
-                      </tr>
-                    ) : null}
-                  </tbody>
-                </table>
-              </div>
-              <LogsPager
-                meta={logsMeta}
-                pageSize={pageSize}
-                loading={loading}
-                onPageChange={(next) => setPage(Math.max(1, next))}
-                onPageSizeChange={(size) => {
-                  setPageSize(size);
-                  setPage(1);
-                }}
-              />
-            </div>
-          ) : null}
-
-          {subTab === "providers" ? (
-            <div className="panel overflow-x-auto">
-              <table className="min-w-full text-left text-sm">
-                <thead className="text-xs text-[var(--muted)]">
-                  <tr>
-                    {[tr("ui_keys_settings_provider"), tr("ui_keys_settings_requests"), tr("ui_keys_settings_succeeded"), tr("ui_keys_settings_failed"), tr("ui_keys_settings_success_rate"), "Token", tr("ui_keys_settings_cost_2"), tr("ui_keys_settings_avg_latency")].map((h) => (
-                      <th key={h} className="px-3 py-2 font-medium">
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {(data?.byProvider || []).map((row) => (
-                    <tr key={row.provider} className="border-t border-[var(--line)]">
-                      <td className="px-3 py-2">{row.provider}</td>
-                      <td className="px-3 py-2">{row.requests}</td>
-                      <td className="px-3 py-2">{row.ok}</td>
-                      <td className="px-3 py-2">{row.fail}</td>
-                      <td className="px-3 py-2">{fmtPct(row.success_rate)}</td>
-                      <td className="px-3 py-2">{fmtNum(row.tokens)}</td>
-                      <td className="px-3 py-2">{fmtUsd(row.cost_usd)}</td>
-                      <td className="px-3 py-2">{latencyBadge(row.avg_latency_ms)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : null}
-
-          {subTab === "models" ? (
-            <div className="panel overflow-x-auto">
-              <table className="min-w-full text-left text-sm">
-                <thead className="text-xs text-[var(--muted)]">
-                  <tr>
-                    {[tr("ui_keys_settings_model"), tr("ui_keys_settings_provider"), tr("ui_keys_settings_requests"), tr("ui_keys_settings_input_tokens"), tr("ui_keys_settings_output_tokens"), tr("ui_keys_settings_cost_2"), tr("ui_keys_settings_avg_latency")].map((h) => (
-                      <th key={h} className="px-3 py-2 font-medium">
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {(data?.byModel || []).map((row) => (
-                    <tr key={`${row.provider}-${row.model}`} className="border-t border-[var(--line)]">
-                      <td className="px-3 py-2">{row.model}</td>
-                      <td className="px-3 py-2">{row.provider}</td>
-                      <td className="px-3 py-2">{row.requests}</td>
-                      <td className="px-3 py-2">{fmtNum(row.tokens_in)}</td>
-                      <td className="px-3 py-2">{fmtNum(row.tokens_out)}</td>
-                      <td className="px-3 py-2">{fmtUsd(row.cost_usd)}</td>
-                      <td className="px-3 py-2">{latencyBadge(row.avg_latency_ms)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            ) : null}
-        </>
-      )}
-      </div>
     </PageShell>
   );
 }
@@ -1734,6 +1330,7 @@ export function KeysSettings({ config, onUpdated }) {
           <Loader2 className="h-4 w-4 animate-spin" />{" "}{tr("ui_keys_settings_loading_settings")}</div>
       ) : (
         <>
+        <ThirdPartyCard status={status} onUpdated={onKeysUpdated} />
         <ProvidersTab
           status={status}
           catalog={catalog}

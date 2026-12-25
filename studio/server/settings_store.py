@@ -30,7 +30,7 @@ def secrets_path(projects_root: Path | None = None, user_id: str | None = None) 
     if root is None:
         raise RuntimeError("secrets store not initialized; call init_secrets() first")
     uid = (user_id or "").strip()
-    if not uid:
+    if user_id is None:  # "" means the shared scope; only an omitted id means "whoever is calling"
         try:
             from auth_context import current_scope_id
 
@@ -144,7 +144,11 @@ def byok_enabled() -> bool:
 
 def is_preference_key(name: str) -> bool:
     """Non-secret choices a user may still keep for themselves (which model / backend)."""
-    return name.endswith(("_MODEL", "_BACKEND", "_VOICE")) or name in {"LLM_PROVIDER", "STUDIO_FREE_FIRST", "STUDIO_MEDIA_QA"}
+    # Text is priced by the token: which provider and model answer it is the platform's choice.
+    # A customer picks a text model only through STUDIO_TEXT_MODEL, i.e. from the priced catalog.
+    if name in {p.get("modelEnv") for p in LLM_PROVIDERS}:
+        return False
+    return name.endswith(("_MODEL", "_BACKEND", "_VOICE")) or name == "STUDIO_MEDIA_QA"
 
 
 def _restrict(loaded: dict[str, str], shared: dict[str, str]) -> dict[str, str]:
@@ -308,12 +312,17 @@ def _provider_public(item: dict[str, Any]) -> dict[str, Any]:
     models = item.get("models") or []
     model_ids = [str(m.get("id") or m) for m in models if (m.get("id") if isinstance(m, dict) else m)]
     key_optional = bool(item.get("keyOptional"))
+    usable = bool(key) or key_optional
+    if item["id"] == "pollinations":
+        from providers.pollinations_image import allowed
+
+        usable = allowed("POLLINATIONS_TEXT")
     return {
         "id": item["id"],
         "label": item["label"],
         "kind": item["kind"],
-        "configured": bool(key) or key_optional,
-        "masked": mask_secret(key) if key else ("（免 Key）" if key_optional else ""),
+        "configured": usable,
+        "masked": mask_secret(key) if key else ("—" if key_optional and usable else ""),
         "baseUrl": base,
         "model": model,
         "models": [
@@ -412,8 +421,13 @@ def _studio_image_models(
     active_seedream: str,
     comfy: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
-    """Concrete image models — free backends listed first for the model bar."""
-    out: list[dict[str, Any]] = []
+    """Concrete image models — the platform router's first, then free backends."""
+    import model_catalog
+
+    out: list[dict[str, Any]] = [
+        {"id": f"router:{m['id']}", "backend": "router", "model": m["id"], "label": m["label"], "group": "Router"}
+        for m in model_catalog.offered("image")
+    ]
     from providers.nvidia_flux import MODELS
 
     labels = {
@@ -428,7 +442,7 @@ def _studio_image_models(
                 "backend": "nvidia",
                 "model": mid,
                 "label": labels.get(mid, mid),
-                "group": "免费 · NVIDIA",
+                "group": "Miễn phí · NVIDIA",
                 "freeTier": True,
             }
         )
@@ -444,7 +458,7 @@ def _studio_image_models(
                     "backend": "cloudflare",
                     "model": mid,
                     "label": "FLUX.1 schnell (miễn phí · Cloudflare Neurons)",
-                    "group": "免费 · Cloudflare",
+                    "group": "Miễn phí · Cloudflare",
                     "freeTier": True,
                 }
             )
@@ -462,7 +476,7 @@ def _studio_image_models(
                     "backend": "pollinations",
                     "model": mid,
                     "label": f"{mid} (miễn phí · Pollinations)",
-                    "group": "免费 · Pollinations",
+                    "group": "Miễn phí · Pollinations",
                     "freeTier": True,
                 }
             )
@@ -480,7 +494,7 @@ def _studio_image_models(
                     "backend": "hf",
                     "model": mid,
                     "label": f"{mid.split('/')[-1]} (miễn phí · Hugging Face)",
-                    "group": "免费 · Hugging Face",
+                    "group": "Miễn phí · Hugging Face",
                     "freeTier": True,
                 }
             )
@@ -689,6 +703,10 @@ def _studio_audio_models() -> list[dict[str, Any]]:
 
 
 def public_status() -> dict[str, Any]:
+    import model_catalog
+
+    from providers.pollinations_image import allowed as pollinations_allowed
+
     providers = [_provider_public(item) for item in LLM_PROVIDERS]
     configured = [p for p in providers if p["configured"]]
     preferred_raw = (get_secret("LLM_PROVIDER") or "").strip().lower()
@@ -771,13 +789,13 @@ def public_status() -> dict[str, Any]:
             + ("…" if get_secret("CF_ACCOUNT_ID") else ""),
             "model": get_secret("CF_IMAGE_MODEL") or "@cf/black-forest-labs/flux-1-schnell",
         },
+        "pollinations": {"text": pollinations_allowed("POLLINATIONS_TEXT"), "image": pollinations_allowed("POLLINATIONS_IMAGE")},
         "pollinationsImage": {
-            "configured": (get_secret("POLLINATIONS_IMAGE") or "1").strip().lower()
-            not in {"0", "false", "off", "no"},
-            "masked": "（免 Key）",
+            "configured": pollinations_allowed("POLLINATIONS_IMAGE"),
             "model": get_secret("POLLINATIONS_IMAGE_MODEL") or "flux",
         },
         "comfyui": comfy,
+        "router": model_catalog.public(),
         "imageBackend": _image_backend_id(volc_key),
         "videoBackend": _video_backend_id(volc_key),
         "imageBackendPref": (get_secret("STUDIO_IMAGE_BACKEND") or "auto").lower() or "auto",
@@ -800,8 +818,7 @@ def public_status() -> dict[str, Any]:
             *(["cloudflare"] if (get_secret("CF_API_TOKEN") and get_secret("CF_ACCOUNT_ID")) else []),
             *(
                 ["pollinations"]
-                if (get_secret("POLLINATIONS_IMAGE") or "1").strip().lower()
-                not in {"0", "false", "off", "no"}
+                if pollinations_allowed("POLLINATIONS_IMAGE")
                 else []
             ),
             *(["hf"] if (get_secret("HF_TOKEN") or get_secret("HUGGINGFACE_HUB_TOKEN")) else []),
@@ -895,5 +912,22 @@ def save_secrets(
     else:
         _write_disk_map(path, current)
 
+    if user_id == "":
+        _forget_own_copies(payload, shared=path)
+
     _invalidate_cache()
     return public_status()
+
+
+def _forget_own_copies(payload: dict[str, Any], *, shared: Path) -> None:
+    """A platform value just saved must not stay hidden behind the administrator's own older copy."""
+    own = secrets_path(_projects_root)
+    if own == shared:
+        return
+    current = (_load_pg_map(own) if _pg_enabled() else _load_file(own)) or {}
+    stale = [k for k in payload if k in current]
+    if not stale:
+        return
+    for key in stale:
+        current.pop(key)
+    (_write_pg_map if _pg_enabled() else _write_disk_map)(own, current)

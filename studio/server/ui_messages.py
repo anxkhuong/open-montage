@@ -15,6 +15,12 @@ DEFAULT_LOCALE = "vi"
 _current_locale: ContextVar[str] = ContextVar("om_ui_locale", default=DEFAULT_LOCALE)
 
 MESSAGES: dict[str, dict[str, str]] = {
+    "voice_group": {"en": "Voices", "vi": "Giọng đọc"},
+    "style_n": {"en": "Style", "vi": "Kiểu"},
+    "ai_busy": {
+        "en": "The assistant is busy or had a problem. Please try again in a few minutes.",
+        "vi": "Trợ lý đang bận hoặc gặp trục trặc. Bạn thử lại sau ít phút nhé.",
+    },
     "entity_qa_force_hint": {
         "en": "Pass forceEntityQa=true to force video generation (reference images that failed QA will still be used).",
         "vi": "Truyền forceEntityQa=true để ép tạo video (các ảnh tham chiếu không đạt kiểm tra chất lượng vẫn sẽ được dùng).",
@@ -72,8 +78,8 @@ MESSAGES: dict[str, dict[str, str]] = {
         "vi": "Chưa cấu hình backend tạo video, hoặc backend được chọn ở trên cùng không khả dụng. Hãy chọn ComfyUI / Seedance ở bộ chuyển mô hình trên cùng và kiểm tra khóa hoặc địa chỉ GPU thuê.",
     },
     "quota_exceeded": {
-        "en": "You have reached the {period} {metric} limit of the {plan} plan ({limit}). Upgrade your plan or wait for the reset.",
-        "vi": "Bạn đã đạt giới hạn {metric} {period} của gói {plan} ({limit}). Hãy nâng cấp gói hoặc chờ đặt lại hạn mức.",
+        "en": "You have used up the {metric} allowance {period} on the {plan} plan. Upgrade or come back later.",
+        "vi": "Bạn đã dùng hết phần {metric} {period} trong gói {plan} rồi. Bạn nâng gói hoặc quay lại sau nhé.",
     },
     "not_your_item": {
         "en": "Only the person who shared this can change it.",
@@ -91,11 +97,11 @@ MESSAGES: dict[str, dict[str, str]] = {
         "en": "Not enough balance. Top up your wallet or choose a plan.",
         "vi": "Số dư không đủ. Hãy nạp thêm tiền hoặc chọn gói cước.",
     },
-    "quota_metric_tokens": {"en": "token", "vi": "token"},
-    "quota_metric_images": {"en": "image", "vi": "ảnh"},
-    "quota_metric_video_seconds": {"en": "video-second", "vi": "giây video"},
-    "quota_period_day": {"en": "daily", "vi": "hằng ngày"},
-    "quota_period_month": {"en": "monthly", "vi": "hằng tháng"},
+    "quota_metric_tokens": {"en": "script-writing", "vi": "viết kịch bản"},
+    "quota_metric_images": {"en": "picture", "vi": "vẽ ảnh"},
+    "quota_metric_video_seconds": {"en": "video", "vi": "làm video"},
+    "quota_period_day": {"en": "for today", "vi": "của hôm nay"},
+    "quota_period_month": {"en": "for this month", "vi": "của tháng này"},
     "auto_produce_missing_brief": {
         "en": "Enter a one-line idea or paste a script",
         "vi": "Hãy nhập ý tưởng một dòng hoặc dán kịch bản",
@@ -117,6 +123,19 @@ def set_request_locale(value: str | None) -> str:
 
 def get_request_locale() -> str:
     return _current_locale.get()
+
+
+def hide_engine_errors() -> bool:
+    """True for a SaaS customer: provider errors name engines, models and addresses."""
+    import tenancy
+    from auth_context import get_current_user
+
+    user = get_current_user() or {}
+    if not tenancy.enabled() or not user.get("saas"):
+        return False
+    import admin_console
+
+    return not admin_console.is_admin(user)
 
 
 def ui_msg(key: str, **params: object) -> str:

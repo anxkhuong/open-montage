@@ -627,7 +627,7 @@ async def post_keys(request: Request) -> dict[str, Any]:
     elif not byok_enabled():
         # Platform keys only: administrators write the shared scope, everyone else may only
         # remember which model they prefer.
-        if _is_platform_admin():
+        if _is_platform_admin() and not (payload and set(payload) <= {"STUDIO_TEXT_MODEL", "STUDIO_IMAGE_MODEL", "STUDIO_IMAGE_BACKEND"}):
             status = save_secrets(PROJECTS_ROOT, payload, user_id="")
         else:
             prefs = {k: v for k, v in payload.items() if is_preference_key(k)}
@@ -662,7 +662,33 @@ def _hide_key_hints(status: dict[str, Any]) -> dict[str, Any]:
             return [walk(x) for x in v]
         return v
 
-    return walk(status)
+    return _for_customers(walk(status))
+
+
+def _for_customers(status: dict[str, Any]) -> dict[str, Any]:
+    """The model menu as a film maker sees it: the platform's own choices and the voices, no engine names or prices."""
+    if not tenancy.enabled():
+        return status
+    router = dict(status.get("router") or {})
+    for kind in ("text", "image"):
+        router[kind] = [
+            {"id": m["id"], "label": m["label"] if m.get("label") and m["label"] != m["id"] else f"{ui_msg('style_n')} {n}"}
+            for n, m in enumerate(router.get(kind) or [], 1)
+        ]
+    labels = {m["id"]: m["label"] for m in router["image"]}
+    voices = [
+        {**m, "label": str(m.get("label") or "").replace("Edge · ", ""), "group": ui_msg("voice_group")}
+        for m in status.get("audioModels") or [] if m.get("backend") == "edge"
+    ]
+    return {
+        **status,
+        "simple": True,
+        "router": router,
+        "imageModels": [{**m, "label": labels.get(m["model"], m["label"]), "group": ""}
+                        for m in status.get("imageModels") or [] if m.get("backend") == "router"],
+        "videoModels": [],
+        "audioModels": voices,
+    }
 
 
 def _require_platform_keys_access() -> None:

@@ -204,6 +204,19 @@ async def pricing_save(request: Request) -> JSONResponse:
     return _out(ext.pricing_save(_user(), await _body(request)))
 
 
+# ---- router models ---------------------------------------------------------------------------
+
+
+@router.get("/models")
+def models_get() -> JSONResponse:
+    return _out(ext.models_get(_user()))
+
+
+@router.post("/models")
+async def models_save(request: Request) -> JSONResponse:
+    return _out(ext.models_save(_user(), await _body(request)))
+
+
 # ---- money ----------------------------------------------------------------------------------
 
 

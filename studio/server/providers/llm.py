@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import urllib.error
 import urllib.request
+from contextvars import ContextVar
 from typing import Any
 
 from .llm_catalog import LLM_PROVIDERS, provider_by_id
@@ -114,6 +116,10 @@ def _meta_by_id(pid: str) -> dict[str, Any] | None:
 def provider_configured(meta: dict[str, Any]) -> bool:
     if meta.get("inline"):
         return bool(meta["inline"].get("key") and meta["inline"].get("base"))
+    if meta.get("id") == "pollinations":
+        from .pollinations_image import allowed
+
+        return allowed("POLLINATIONS_TEXT")
     if meta.get("keyOptional"):
         return True
     return bool(_secret(str(meta.get("keyEnv") or "")))
@@ -175,7 +181,18 @@ def _provider_order() -> tuple[str, ...]:
     return _PAID_FALLBACK_LLM_IDS + _FREE_FIRST_LLM_IDS
 
 
+def _router_meta() -> dict[str, Any] | None:
+    import model_catalog
+
+    model = model_catalog.selected("text")
+    if not model:
+        return None
+    return {**(provider_by_id("custom") or {}), "routerModel": model}
+
+
 def resolve_provider() -> dict[str, Any]:
+    if router := _router_meta():
+        return router
     preferred = _llm_provider_pref()
     if preferred and preferred not in {"auto", "free"}:
         meta = _meta_by_id(preferred)
@@ -197,6 +214,8 @@ def resolve_provider() -> dict[str, Any]:
 
 def provider_candidates() -> list[dict[str, Any]]:
     """Providers to try for chat. Free-pool: full cascade; pinned: single provider."""
+    if router := _router_meta():
+        return [router]
     preferred = _llm_provider_pref()
     if preferred and preferred not in {"auto", "free"}:
         meta = _meta_by_id(preferred)
@@ -226,6 +245,32 @@ def llm_ready() -> bool:
     return bool(configured_providers())
 
 
+# Token counts the providers reported during the current chat_json call: (input, output).
+_usage: ContextVar[list[tuple[int, int]] | None] = ContextVar("llm_usage", default=None)
+
+
+def _reported_usage(raw: Any) -> tuple[int, int] | None:
+    """OpenAI-compatible, Anthropic and Gemini replies each say what they will invoice."""
+    if not isinstance(raw, dict):
+        return None
+    u = raw.get("usage") if isinstance(raw.get("usage"), dict) else {}
+    g = raw.get("usageMetadata") if isinstance(raw.get("usageMetadata"), dict) else {}
+
+    def num(source: dict, *names: str) -> int:
+        total = 0
+        for name in names:
+            try:
+                total += max(0, int(source.get(name) or 0))
+            except (TypeError, ValueError):
+                pass
+        return total
+
+    tin = (num(u, "prompt_tokens") or num(u, "input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
+           or num(g, "promptTokenCount"))
+    tout = num(u, "completion_tokens") or num(u, "output_tokens") or num(g, "candidatesTokenCount", "thoughtsTokenCount")
+    return (tin, tout) if tin or tout else None
+
+
 def _http_json(method: str, url: str, headers: dict[str, str], body: dict[str, Any] | None, timeout: int = 120) -> Any:
     data = None if body is None else json.dumps(body).encode("utf-8")
     # Groq / some edges return Cloudflare 1010 without a browser-like UA.
@@ -236,7 +281,11 @@ def _http_json(method: str, url: str, headers: dict[str, str], body: dict[str, A
     req = urllib.request.Request(url, data=data, method=method, headers=merged)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return json.loads(resp.read().decode("utf-8") or "{}")
+            raw = json.loads(resp.read().decode("utf-8") or "{}")
+            seen, used = _usage.get(), _reported_usage(raw)
+            if seen is not None and used:
+                seen.append(used)  # counted even if the reply turns out unusable: it was still invoiced
+            return raw
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", errors="replace")[:800]
         raise LlmError(f"Lỗi API mô hình ({exc.code}): {detail}") from exc
@@ -403,6 +452,8 @@ def _prepare_provider_endpoint(meta: dict[str, Any]) -> tuple[str, str, str, str
     key = _secret(str(meta.get("keyEnv") or ""))
     base = _secret(str(meta.get("baseEnv") or ""), str(meta.get("defaultBase") or ""))
     model = _secret(str(meta.get("modelEnv") or ""), str(meta.get("defaultModel") or ""))
+    if meta.get("routerModel"):
+        model = meta["routerModel"]["id"]
     if provider_id == "cloudflare" and not base:
         account = _secret("CF_ACCOUNT_ID")
         if not account:
@@ -455,13 +506,23 @@ def chat_json(
     assert_github_star_or_raise()
 
     system = f"{system}\n\n{output_language_rule()}"
-    candidates = provider_candidates()
+    try:
+        candidates = provider_candidates()
+    except LlmError as exc:
+        from ui_messages import hide_engine_errors, ui_msg
+
+        if not hide_engine_errors():
+            raise
+        logging.getLogger("studio.llm").warning("no text model: %s", exc)
+        raise LlmError(ui_msg("ai_busy")) from exc
     # Free-pool: short per-provider timeout so a cold NVIDIA does not block the product.
-    pool = llm_free_pool_active()
+    pool = llm_free_pool_active() and not any(m.get("routerModel") for m in candidates)
     per_timeout = 45 if pool else 120
     last_err: Exception | None = None
     t0 = time.time()
     tried: list[str] = []
+    reported: list[tuple[int, int]] = []
+    _usage.set(reported)
 
     for meta in candidates:
         provider_id, key, base, model = _prepare_provider_endpoint(meta)
@@ -496,14 +557,20 @@ def chat_json(
                 try:
                     from usage_store import record_usage
 
+                    import model_catalog
+
+                    # What the provider says it used; the estimate only when it says nothing.
+                    tin = sum(u[0] for u in reported) or _approx_tokens(sys_prompt + user_prompt)
+                    tout = sum(u[1] for u in reported) or _approx_tokens(text)
                     record_usage(
                         provider=provider_id,
                         model=model,
                         kind="text",
                         ok=True,
                         status=200,
-                        tokens_in=_approx_tokens(sys_prompt + user_prompt),
-                        tokens_out=_approx_tokens(text),
+                        tokens_in=tin,
+                        tokens_out=tout,
+                        billable_tokens=model_catalog.billable_tokens(meta.get("routerModel"), tin, tout),
                         latency_ms=int((time.time() - t0) * 1000),
                     )
                 except Exception:
@@ -526,7 +593,8 @@ def chat_json(
             kind="text",
             ok=False,
             status=500,
-            tokens_in=_approx_tokens(system + user),
+            tokens_in=sum(u[0] for u in reported) or _approx_tokens(system + user),
+            tokens_out=sum(u[1] for u in reported),
             latency_ms=int((time.time() - t0) * 1000),
             error=str(last_err or ""),
         )
@@ -535,4 +603,9 @@ def chat_json(
     detail = str(last_err) if last_err else "Gọi mô hình văn bản thất bại"
     if pool and len(tried) > 1:
         detail = f"{detail} (đã thử: {', '.join(tried)})"
+    from ui_messages import hide_engine_errors, ui_msg
+
+    if hide_engine_errors():
+        logging.getLogger("studio.llm").warning("text generation failed: %s", detail)
+        raise LlmError(ui_msg("ai_busy"))
     raise LlmError(detail)

@@ -18,6 +18,7 @@ from typing import Any
 import activity
 import backup
 import bank_payments
+import model_catalog
 import storage_quota
 import admin_console as ac
 import admin_ops as ops
@@ -271,6 +272,26 @@ def pricing_save(user: dict[str, Any], body: dict[str, Any]) -> tuple[int, dict[
         return _err(e)
     ac.audit().record(user, "pricing.update", "plans", res)
     return 200, {"ok": True, **rs.plans_view()}
+
+
+# --------------------------------------------------------------------------- router models
+
+
+def models_get(user: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    if (d := _deny(user)):
+        return d
+    return 200, {"ok": True, "models": model_catalog.load(), "routerReady": bool(model_catalog.router()[0])}
+
+
+def models_save(user: dict[str, Any], body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    if (d := _deny(user)):
+        return d
+    try:
+        models = model_catalog.save(body.get("models"))
+    except model_catalog.CatalogError as e:
+        return 400, {"error": f"invalid model list: {e}", "errorKey": f"adm_models_err_{e}"}
+    ac.audit().record(user, "models.update", "router", {"models": models})
+    return models_get(user)
 
 
 # --------------------------------------------------------------------------- money

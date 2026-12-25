@@ -268,6 +268,36 @@ class PollinationsImageBackend:
             raise RuntimeError(str(exc)) from exc
 
 
+class RouterImageBackend:
+    id = "router"
+
+    def configured(self) -> bool:
+        try:
+            import model_catalog
+
+            return bool(model_catalog.offered("image"))
+        except Exception:
+            return False
+
+    def unavailable_message(self) -> str:
+        return "Chưa có mô hình ảnh nào trên router, hoặc thiếu địa chỉ/khóa."
+
+    def generate(
+        self,
+        *,
+        prompt: str,
+        ratio: str,
+        out_path: Path,
+        reference_path: Path | None = None,
+        negative_prompt: str | None = None,
+        denoise: float | None = None,
+    ) -> Path:
+        del reference_path, negative_prompt, denoise
+        from .router_image import generate_image as router_generate
+
+        return router_generate(prompt=prompt, ratio=ratio, out_path=out_path)
+
+
 def _free_first_enabled() -> bool:
     return (_secret("STUDIO_FREE_FIRST") or "1").lower() not in {"0", "false", "off", "no"}
 
@@ -286,6 +316,7 @@ def _image_usable(backend: ImageBackend) -> bool:
 
 
 # Free stills first when STUDIO_IMAGE_BACKEND=auto; paid/rented backends after.
+IMAGE_BACKENDS.register(RouterImageBackend.id, RouterImageBackend(), priority=50)
 IMAGE_BACKENDS.register(NvidiaFluxImageBackend.id, NvidiaFluxImageBackend(), priority=40)
 IMAGE_BACKENDS.register(CloudflareImageBackend.id, CloudflareImageBackend(), priority=35)
 IMAGE_BACKENDS.register(PollinationsImageBackend.id, PollinationsImageBackend(), priority=33)
@@ -316,7 +347,21 @@ def image_backend() -> str:
     return backend.id if backend is not None else "none"
 
 
-def generate_image(
+def generate_image(**kwargs) -> Path:
+    try:
+        return _generate_image(**kwargs)
+    except Exception as exc:  # noqa: BLE001
+        from metering import MeteringError
+        from ui_messages import hide_engine_errors, ui_msg
+
+        # "you are out of quota / money" is meant for the customer; engine trouble is not.
+        if isinstance(exc, MeteringError) or not hide_engine_errors():
+            raise
+        log.warning("image generation failed: %s", exc)
+        raise RuntimeError(ui_msg("ai_busy")) from exc
+
+
+def _generate_image(
     *,
     prompt: str,
     ratio: str,
@@ -327,8 +372,13 @@ def generate_image(
 ) -> Path:
     from github_star import assert_github_star_or_raise
 
-    assert_github_star_or_raise()
     preferred, backend = resolve_image_backend()
+    price = None
+    if backend is not None and backend.id == "router":
+        import model_catalog
+
+        price = (model_catalog.selected("image") or {}).get("price") or None
+    assert_github_star_or_raise("image", price=price)
     log.info(
         "generate_image preferred=%s resolved=%s out=%s",
         preferred,

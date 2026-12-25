@@ -41,6 +41,7 @@ function resolveImageValue(keys) {
     const mid = keys?.cloudflareImage?.model || "@cf/black-forest-labs/flux-1-schnell";
     return `cloudflare:${mid}`;
   }
+  if (pref === "router") return `router:${keys?.router?.imageSelected || ""}`;
   return pref;
 }
 
@@ -104,7 +105,11 @@ export function StudioModelBar({ config, onChanged }) {
     void load();
     const onKeys = () => void load();
     window.addEventListener("studio-keys-changed", onKeys);
-    return () => window.removeEventListener("studio-keys-changed", onKeys);
+    window.addEventListener("studio-models-changed", onKeys);
+    return () => {
+      window.removeEventListener("studio-keys-changed", onKeys);
+      window.removeEventListener("studio-models-changed", onKeys);
+    };
   }, [caps.imageBackend, caps.videoBackend]);
 
   // Header has overflow-hidden ancestors, so a fixed inset backdrop cannot receive
@@ -209,6 +214,10 @@ export function StudioModelBar({ config, onChanged }) {
         STUDIO_IMAGE_BACKEND: "seedream",
         ...(model ? { SEEDREAM_MODEL: model } : {}),
       });
+      return;
+    }
+    if (backend === "router") {
+      void save({ STUDIO_IMAGE_BACKEND: "router", STUDIO_IMAGE_MODEL: model });
       return;
     }
     if (backend === "nvidia") {
@@ -340,10 +349,28 @@ export function StudioModelBar({ config, onChanged }) {
             role="dialog"
             aria-label={t("studio_model_switcher_title")}
           >
-            <div className="mb-2 text-[11px] font-semibold text-white/80">{t("studio_model_switcher_title")}</div>
-            <p className="mb-3 text-[10px] leading-4 text-white/40">{t("studio_model_switcher_hint")}</p>
+            <div className="mb-2 text-[11px] font-semibold text-white/80">{t(keys?.simple ? "studio_simple_title" : "studio_model_switcher_title")}</div>
+            <p className="mb-3 text-[10px] leading-4 text-white/40">{t(keys?.simple ? "studio_simple_hint" : "studio_model_switcher_hint")}</p>
 
-            <div className="mb-3 block">
+            {keys?.router?.text?.length ? (
+              <label className="mb-3 block">
+                <span className="label !mb-1">{t(keys?.simple ? "studio_simple_text" : "studio_model_text_label")}</span>
+                <select
+                  className="field !py-2 text-sm"
+                  disabled={busy}
+                  value={keys.router.textSelected}
+                  onChange={(e) => void save({ STUDIO_TEXT_MODEL: e.target.value })}
+                >
+                  {keys.router.text.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+
+            <div className={keys?.simple && !imageModels.length ? "hidden" : "mb-3 block"}>
               <span className="label !mb-1">{t("studio_model_image_label")}</span>
               <div className="max-h-64 overflow-y-auto rounded-xl border border-white/10 bg-black/30 p-1" role="listbox" aria-label={t("studio_model_image_label")}>
                 <button
@@ -357,7 +384,7 @@ export function StudioModelBar({ config, onChanged }) {
                 </button>
                 {imageGroups.map((g) => (
                   <div key={g.name} className="mt-1">
-                    <div className="px-2 py-1 text-[10px] font-medium text-white/40">{g.name}</div>
+                    {keys?.simple ? null : <div className="px-2 py-1 text-[10px] font-medium text-white/40">{g.name}</div>}
                     {g.items.map((m) => (
                       <button
                         key={m.id}
@@ -373,12 +400,14 @@ export function StudioModelBar({ config, onChanged }) {
                   </div>
                 ))}
               </div>
-              <span className="mt-1 block text-[10px] text-white/35">
-                {t("studio_model_active")}: {activeImageLabel}
-              </span>
+              {keys?.simple ? null : (
+                <span className="mt-1 block text-[10px] text-white/35">
+                  {t("studio_model_active")}: {activeImageLabel}
+                </span>
+              )}
             </div>
 
-            <label className="mb-3 block">
+            <label className={keys?.simple ? "hidden" : "mb-3 block"}>
               <span className="label !mb-1">{t("studio_model_video_label")}</span>
               <select
                 className="field !py-2 text-sm"
@@ -397,9 +426,11 @@ export function StudioModelBar({ config, onChanged }) {
                   </optgroup>
                 ))}
               </select>
-              <span className="mt-1 block text-[10px] text-white/35">
-                {t("studio_model_active")}: {activeVideoLabel}
-              </span>
+              {keys?.simple ? null : (
+                <span className="mt-1 block text-[10px] text-white/35">
+                  {t("studio_model_active")}: {activeVideoLabel}
+                </span>
+              )}
             </label>
 
             <label className="mb-3 block">
@@ -421,7 +452,7 @@ export function StudioModelBar({ config, onChanged }) {
                   </optgroup>
                 ))}
               </select>
-              <span className="mt-1 block text-[10px] text-white/35">
+              <span className={keys?.simple ? "hidden" : "mt-1 block text-[10px] text-white/35"}>
                 {t("studio_model_active")}: {activeAudioLabel}
                 {audioValue.startsWith("indextts:") && keys?.indextts && !keys.indextts.configured
                   ? ` · ${t("studio_model_indextts_need_url")}`

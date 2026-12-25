@@ -266,7 +266,7 @@ def _require_storage(org: str, kind: str) -> None:
         raise MeteringError(ui_msg("storage_full"), metric=_KIND_METRIC[kind])
 
 
-def enforce(kind: str, *, video_seconds: int | None = None) -> None:
+def enforce(kind: str, *, video_seconds: int | None = None, price: int | None = None) -> None:
     """Admit one generation or raise MeteringError.
 
     With the wallet on: pay-as-you-go plans pay for every unit; subscription plans are free
@@ -299,6 +299,8 @@ def enforce(kind: str, *, video_seconds: int | None = None) -> None:
                     raise _no_money("tokens")
         return
     amount = 1 if metric == "images" else int(video_seconds or video_seconds_per_shot())
+    if price and metric == "images" and wallet.unit_price(metric):
+        amount = max(1, -(-int(price) // wallet.unit_price(metric)))  # a dearer model uses more of the quota
     exceeded: tuple[str, int] | None = None
     charged: list[str] = []
     for period in PERIODS:
@@ -314,7 +316,7 @@ def enforce(kind: str, *, video_seconds: int | None = None) -> None:
         if exceeded and not overage:
             raise MeteringError(_message(metric, exceeded[0], exceeded[1], plan), metric=metric, period=exceeded[0], limit=exceeded[1])
         try:
-            wallet.charge(org, wallet.cost(metric, amount), note=f"{metric}:{amount}")
+            wallet.charge(org, int(price) if price and metric == "images" else wallet.cost(metric, amount), note=f"{metric}:{amount}")
         except wallet.WalletError:
             raise _no_money(metric) from None
     except MeteringError:

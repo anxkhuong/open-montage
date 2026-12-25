@@ -7,6 +7,7 @@ import {
 import { ActivityPage, PricingPage, ProjectDetailPage, ProjectsPage, SettingsPage } from "./pages2";
 import { BankPage } from "./bank";
 import { TopupsPage } from "./money";
+import { RouterModelsCard } from "./routerModels";
 import { KeysSettings } from "../platform/KeysSettings";
 import { api } from "../../api";
 
@@ -69,7 +70,7 @@ export function AdminApp({ user, brand, onLogout }) {
   else if (page === "settings") body = <SettingsPage />;
   else if (page === "topups") body = <TopupsPage />;
   else if (page === "bank") body = <BankPage />;
-  else if (page === "keys") body = <KeysSettings config={config} />;
+  else if (page === "keys") body = <div className="space-y-4"><RouterModelsCard /><KeysSettings config={config} /></div>;
   else if (page === "social") body = <SocialPage />;
   else if (page === "audit") body = <AuditPage />;
   else if (page === "system") body = <SystemPage />;

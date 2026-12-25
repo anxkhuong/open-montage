@@ -416,6 +416,7 @@ def all_secret_envs() -> tuple[str, ...]:
             "HF_IMAGE_MODEL",
             "CF_IMAGE_MODEL",
             "POLLINATIONS_API_KEY",
+            "POLLINATIONS_TEXT",  # 1 | 0 — unset: on when self-hosted, off in SaaS
             "POLLINATIONS_BASE_URL",
             "POLLINATIONS_MODEL",
             "POLLINATIONS_IMAGE_MODEL",
@@ -429,6 +430,8 @@ def all_secret_envs() -> tuple[str, ...]:
             "MISTRAL_API_KEY",
             "MISTRAL_BASE_URL",
             "MISTRAL_MODEL",
+            "STUDIO_TEXT_MODEL",  # customer's pick from the router catalog
+            "STUDIO_IMAGE_MODEL",
             "STUDIO_IMAGE_BACKEND",  # auto | nvidia | cloudflare | pollinations | hf | seedream | comfyui
             "STUDIO_VIDEO_BACKEND",  # auto | comfyui | seedance
             "STUDIO_FREE_FIRST",  # 1 (default) | 0 — dead Comfy pin falls through to next free/paid

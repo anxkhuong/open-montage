@@ -115,6 +115,7 @@ def record_usage(
     streaming: bool = False,
     error: str = "",
     projects_root: Path | None = None,
+    billable_tokens: int | None = None,
 ) -> dict[str, Any]:
     """Append one usage event. Safe no-op if store not initialized."""
     try:
@@ -160,7 +161,7 @@ def record_usage(
         try:
             import metering
 
-            metering.record_tokens(event["tokens_total"])
+            metering.record_tokens(event["tokens_total"] if billable_tokens is None else billable_tokens)
         except Exception:
             pass
     if _pg_enabled():

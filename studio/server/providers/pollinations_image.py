@@ -29,9 +29,22 @@ def _secret(name: str, default: str = "") -> str:
         return (os.environ.get(name) or default or "").strip()
 
 
+def allowed(flag_name: str) -> bool:
+    """Whether what users type may be sent to this third-party service.
+
+    An explicit 1/0 (set by the administrator) wins. Unset: on for a self-hosted studio,
+    off in SaaS mode, where the text belongs to customers. A paid key counts as choosing it.
+    """
+    flag = _secret(flag_name).lower()
+    if flag:
+        return flag not in {"0", "false", "off", "no"}
+    import tenancy
+
+    return bool(_secret("POLLINATIONS_API_KEY")) or not tenancy.enabled()
+
+
 def configured() -> bool:
-    flag = (_secret("POLLINATIONS_IMAGE") or "1").lower()
-    return flag not in {"0", "false", "off", "no"}
+    return allowed("POLLINATIONS_IMAGE")
 
 
 def active_model() -> str:
