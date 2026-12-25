@@ -294,6 +294,7 @@ class PgStore:
 _store: Any = None
 _store_for: Any = None
 _store_lock = threading.Lock()
+_subscribe_lock = threading.Lock()
 
 
 def store() -> Any:
@@ -407,14 +408,15 @@ def subscribe(org: str, plan_id: str, actor: str) -> None:
     if not p:
         raise WalletError("plan_unknown")
     st = store()
-    cur = admin_store.get().get_plan(org) or default_plan()
-    if cur == plan_id and st.get(org)["plan_until"] > time.time():
-        raise WalletError("plan_already_active")
-    price = int(round(float(p.get("priceMonthly") or 0)))
-    if price > 0:
-        charge(org, price, kind="subscription", note=plan_id, actor=actor)
-    admin_store.get().set_plan(org, plan_id)
-    st.set_fields(org, plan_until=int(time.time()) + PERIOD_SECONDS if price > 0 else 0)
+    with _subscribe_lock:  # a double click must not pay the monthly fee twice
+        cur = admin_store.get().get_plan(org) or default_plan()
+        if cur == plan_id and st.get(org)["plan_until"] > time.time():
+            raise WalletError("plan_already_active")
+        price = int(round(float(p.get("priceMonthly") or 0)))
+        if price > 0:
+            charge(org, price, kind="subscription", note=plan_id, actor=actor)
+        admin_store.get().set_plan(org, plan_id)
+        st.set_fields(org, plan_until=int(time.time()) + PERIOD_SECONDS if price > 0 else 0)
 
 
 def effective_plan(org: str) -> str:

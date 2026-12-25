@@ -406,6 +406,8 @@ class ProjectStore:
         # Guard against empty / unsafe folder names (e.g. bare "-1" from bad clients)
         if not base or base in {".", ".."} or base.startswith("-") or "/" in base or "\\" in base:
             base = slugify(f"drama-{title}") or f"drama-{new_id()[:8]}"
+        if base.startswith("welcome"):  # "welcome*" ids are the public samples; a user's title must not claim one
+            base = f"drama-{base}"
         project_id = base
         i = 2
         existing = set(self.list_ids())

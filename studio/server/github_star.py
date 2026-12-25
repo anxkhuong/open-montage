@@ -241,7 +241,7 @@ def _caller_kind(depth: int = 2) -> str:
     return ""
 
 
-def assert_github_star_or_raise(kind: str | None = None) -> None:
+def assert_github_star_or_raise(kind: str | None = None, *, video_seconds: int | None = None) -> None:
     """Hosted generation check (name kept for existing call sites).
 
     No star is required any more. Image and video calls count toward the
@@ -253,7 +253,7 @@ def assert_github_star_or_raise(kind: str | None = None) -> None:
     visitor_quota.consume(kind)
     import metering
 
-    metering.enforce(kind or "text")
+    metering.enforce(kind or "text", video_seconds=video_seconds)
 
 
 def attach_star_status(status: dict[str, Any]) -> dict[str, Any]:

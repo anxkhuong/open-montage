@@ -116,18 +116,27 @@ class SeedanceVideoBackend:
     def submit(self, **kwargs: Any) -> None:
         from job_queue import enqueue
         from .seedance import create_task
+        from github_star import assert_github_star_or_raise
 
         store = kwargs["store"]
         shot = kwargs["shot"]
         state = kwargs["state"]
         payload = kwargs["payload"]
-        task_id = create_task(
-            model=kwargs["model"],
-            content=kwargs["content"],
-            ratio=kwargs["ratio"],
-            resolution=kwargs["resolution"],
-            duration=kwargs["duration"],
-        )
+        try:
+            # Charge before the provider is asked: once the task exists we pay for it.
+            assert_github_star_or_raise("video", video_seconds=int(kwargs.get("duration") or 0) or None)
+            task_id = create_task(
+                model=kwargs["model"],
+                content=kwargs["content"],
+                ratio=kwargs["ratio"],
+                resolution=kwargs["resolution"],
+                duration=kwargs["duration"],
+            )
+        except Exception as exc:  # refused or rejected: the shot must not stay "generating"
+            shot["status"] = "failed"
+            shot["error"] = str(exc)
+            store.save(state)
+            raise
         shot["providerTaskId"] = task_id
         from drama_service import _now
 
@@ -207,7 +216,8 @@ def generate_video_file(
 ) -> dict:
     from github_star import assert_github_star_or_raise
 
-    assert_github_star_or_raise()
+    # The one charge for a locally rendered clip, by its real length.
+    assert_github_star_or_raise("video", video_seconds=int(duration or 0) or None)
     backend = VIDEO_BACKENDS.get("comfyui")
     if backend is None or not hasattr(backend, "render_file"):
         raise RuntimeError("Máy tạo video ComfyUI chưa được đăng ký")
@@ -228,9 +238,6 @@ def register_video_job(backend_id: str, runner: Any) -> None:
 
 
 def run_registered_video_job(backend_id: str, **kwargs: Any) -> None:
-    from github_star import assert_github_star_or_raise
-
-    assert_github_star_or_raise()
     from .video_jobs import ensure_registered
 
     ensure_registered()
