@@ -6,7 +6,7 @@ compatibility_date = "2025-09-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "bank-payments"
-database_id = "DIEN_ID_D1_VAO_DAY"   # printed by: npx wrangler d1 create bank-payments
+database_id = "e07896e2-b420-4eda-8d73-bc171aeee0a7"   # printed by: npx wrangler d1 create bank-payments
 
 [triggers]
 crons = ["* * * * *"]                 # retry webhooks, release held deliveries
