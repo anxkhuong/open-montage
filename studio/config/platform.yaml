@@ -245,7 +245,7 @@ entryCards:
       ratio: "9:16"
   - id: portrait-match
     title: "Chuẩn dọc"
-    badge: "H3"
+    badge: "Giữ mặt"
     desc: "Ảnh chân dung kiểu TikTok, giữ đúng gương mặt · dọc 9:16"
     tone: from-[#0ea5e9] via-[#6366f1] to-[#a855f7]
     available: true

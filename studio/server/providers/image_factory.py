@@ -377,7 +377,7 @@ def _generate_image(
     if backend is not None and backend.id == "router":
         import model_catalog
 
-        price = (model_catalog.selected("image") or {}).get("price") or None
+        price = model_catalog.unit_price_of(model_catalog.selected("image")) or None
     assert_github_star_or_raise("image", price=price)
     log.info(
         "generate_image preferred=%s resolved=%s out=%s",

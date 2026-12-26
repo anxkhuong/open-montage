@@ -54,8 +54,10 @@ def router(monkeypatch, tmp_path):
     model_catalog.save([
         {"type": "text", "id": "vendor/small", "priceIn": 100, "priceOut": 100, "default": True},
         {"type": "text", "id": "vendor/big", "priceIn": 200, "priceOut": 1000},
-        {"type": "image", "id": "vendor/pic", "price": 1200},
-    ])
+        {"type": "image", "id": "vendor/pic", "tokens": 12000},
+        {"type": "video", "id": "seedance", "label": "Phim đẹp", "tokens": 30000},
+        {"type": "video", "id": "seedance-pro", "tokens": 50000},
+    ], 30)
     yield seen
     server.shutdown()
 
@@ -94,12 +96,12 @@ def test_pictures_come_from_the_router_at_the_models_price(router, monkeypatch, 
     charged = []
     monkeypatch.setattr(github_star, "assert_github_star_or_raise", lambda *a, **k: charged.append(k.get("price")))
     out = image_factory.generate_image(prompt="a cat", ratio="9:16", out_path=tmp_path / "a.png")
-    assert out.read_bytes() == PNG and charged == [1200]
+    assert out.read_bytes() == PNG and charged == [1560]
     assert router[-1][1] == {"model": "vendor/pic", "prompt": "a cat", "n": 1, "size": "1024x1792"}
 
 
 @pytest.mark.parametrize("bad", [
-    [{"id": "a b"}], [{"id": "a", "priceIn": -1}], [{"id": "a"}, {"id": "a"}], [{"id": "a", "type": "video"}], "x",
+    [{"id": "a b"}], [{"id": "a", "priceIn": -1}], [{"id": "a"}, {"id": "a"}], [{"id": "a", "type": "audio"}], "x",
 ])
 def test_the_menu_is_validated(bad):
     with pytest.raises(model_catalog.CatalogError):
@@ -150,3 +152,35 @@ def test_a_customer_is_not_shown_engine_names_prices_or_errors(router, monkeypat
     with pytest.raises(llm.LlmError) as failure:
         llm.chat_json(system="s", user="u")
     assert "127.0.0.1" not in str(failure.value)
+
+
+def test_pictures_and_video_are_priced_from_the_token_price(router):
+    assert model_catalog.unit_price_of(model_catalog.selected("image")) == 1560  # 12000/1000 * 100 * 1.3
+    assert model_catalog.video_price("seedance", "seedance-lite", 10) == 39000  # the engine's row
+    assert model_catalog.video_price("seedance", "seedance-pro", 10) == 65000  # the model's own row wins
+    assert model_catalog.video_price("comfyui", "h3", 10) is None  # no row: the flat rate per second
+    assert [(m["kind"], m["price"]) for m in model_catalog.price_list()] == [("image", 1560), ("video", 3900), ("video", 6500)]
+    assert "tokens" not in str(model_catalog.price_list()) and "seedance" not in str(model_catalog.price_list())
+
+
+def test_only_what_a_customer_can_act_on_is_shown_on_a_shot():
+    from ui_messages import customer_error, ui_msg
+
+    for kept in (ui_msg("insufficient_balance"), ui_msg("quota_exceeded", metric="x", period="y", limit=1, plan="z")):
+        assert customer_error(kept) == kept
+    for engine in ("ComfyUI HTTP 500: boom", "missing seedance task id", "Không đạt kiểm tra: mismatch"):
+        assert customer_error(engine) == ui_msg("shot_failed")
+
+
+def test_the_project_a_customer_reads_hides_engine_errors_without_losing_them(monkeypatch, tmp_path):
+    import ui_messages
+    from store import ProjectStore
+
+    store = ProjectStore(tmp_path)
+    pid = store.create_project(title="Phim", owner_id="u")["project"]["id"]
+    state = store.load(pid)
+    state["shots"] = [{"id": "s1", "shotOrder": 1, "error": "ComfyUI HTTP 500"}]
+    store.save(state)
+    monkeypatch.setattr(ui_messages, "hide_engine_errors", lambda: True)
+    assert store.bundle(pid)["shots"][0]["error"] == ui_messages.ui_msg("shot_failed")
+    assert store.load(pid)["shots"][0]["error"] == "ComfyUI HTTP 500"

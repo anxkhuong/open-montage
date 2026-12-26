@@ -450,6 +450,12 @@ async def http_exception_handler(_: Request, exc: HTTPException) -> JSONResponse
 _SERVER_PATH = re.compile(r"(?<![\w/])/(?:opt|var|home|root|tmp|etc|usr|srv|app|data|proc|mnt)(?:/[^\s'\":]*)+")
 
 
+def _shot_error(exc: Exception) -> str:
+    from ui_messages import customer_error, hide_engine_errors
+
+    return customer_error(exc) if hide_engine_errors() else str(exc)
+
+
 def _public_error(exc: Exception) -> str:
     text = str(exc)
     return _SERVER_PATH.sub("…", text) if tenancy.enabled() else text
@@ -2819,7 +2825,7 @@ async def entities_post(project_id: str, request: Request) -> dict[str, Any]:
                     )
                 )
             except Exception as exc:
-                results.append({"entityId": eid, "error": str(exc)})
+                results.append({"entityId": eid, "error": _shot_error(exc)})
         return {"results": results, "async": not wait, "bundle": STORE.bundle(pid)}
     if action in {"fill-stills", "fill", "补图"}:
         # Coordinator + Comfy/QA run on the shared media queue (HTTP returns immediately).
@@ -3080,7 +3086,7 @@ async def storyboard_actions(project_id: str, request: Request) -> dict[str, Any
                         }
                     )
                 except Exception as exc:
-                    started.append({"segmentOrder": so, "error": str(exc)})
+                    started.append({"segmentOrder": so, "error": _shot_error(exc)})
             return {"started": started, "bundle": STORE.bundle(pid)}
         ids = body.get("shotIds") or []
         for sid in ids:
@@ -3106,7 +3112,7 @@ async def storyboard_actions(project_id: str, request: Request) -> dict[str, Any
                     }
                 )
             except Exception as exc:
-                started.append({"shotId": sid, "error": str(exc)})
+                started.append({"shotId": sid, "error": _shot_error(exc)})
         return {"started": started, "bundle": STORE.bundle(pid)}
     if op == "select-take":
         select_take(STORE, pid, body["shotId"], body["videoId"])

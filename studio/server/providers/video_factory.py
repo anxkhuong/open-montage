@@ -124,7 +124,8 @@ class SeedanceVideoBackend:
         payload = kwargs["payload"]
         try:
             # Charge before the provider is asked: once the task exists we pay for it.
-            assert_github_star_or_raise("video", video_seconds=int(kwargs.get("duration") or 0) or None)
+            assert_github_star_or_raise("video", video_seconds=int(kwargs.get("duration") or 0) or None,
+                                        price=_clip_price("seedance", kwargs["model"], kwargs.get("duration")))
             task_id = create_task(
                 model=kwargs["model"],
                 content=kwargs["content"],
@@ -203,6 +204,14 @@ def resolve_video_model(requested: str = "") -> str:
     return backend.resolve_model(requested)
 
 
+def _clip_price(engine: str, model: str, duration: object) -> int | None:
+    """The administrator's price for this engine or model; None keeps the flat rate per second."""
+    import model_catalog
+    from metering import video_seconds_per_shot
+
+    return model_catalog.video_price(engine, model, int(duration or 0) or video_seconds_per_shot())
+
+
 def generate_video_file(
     *,
     prompt: str,
@@ -217,7 +226,8 @@ def generate_video_file(
     from github_star import assert_github_star_or_raise
 
     # The one charge for a locally rendered clip, by its real length.
-    assert_github_star_or_raise("video", video_seconds=int(duration or 0) or None)
+    assert_github_star_or_raise("video", video_seconds=int(duration or 0) or None,
+                                price=_clip_price("comfyui", ComfyVideoBackend().resolve_model(""), duration))
     backend = VIDEO_BACKENDS.get("comfyui")
     if backend is None or not hasattr(backend, "render_file"):
         raise RuntimeError("Máy tạo video ComfyUI chưa được đăng ký")

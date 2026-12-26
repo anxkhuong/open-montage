@@ -416,13 +416,7 @@ export function Library({
           <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <h2 className="text-base font-semibold">{tr("ui_library_my_projects")}</h2>
-              <p className="mt-0.5 text-xs text-[var(--muted)]">{tr("ui_library_providers", {
-                  0: caps.configured ?? 0,
-                  1: caps.total ?? 3,
-                  2: caps.deepseek || caps.llmReady ? ` · ${tr("studio_ai_writer")}` : "",
-                  3: caps.seedream ? " · Seedream" : "",
-                  4: caps.seedance ? " · Seedance" : ""
-                })}</p>
+              <p className="mt-0.5 text-xs text-[var(--muted)]">{tr("library_projects_hint")}</p>
             </div>
             <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
               <label className="relative w-full sm:w-72">

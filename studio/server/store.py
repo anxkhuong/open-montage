@@ -478,6 +478,12 @@ class ProjectStore:
         for audio in state.get("audios") or []:
             if audio.get("path"):
                 audio["url"] = f"/api/media/{project_id}/{audio['path']}"
+        from ui_messages import customer_error, hide_engine_errors
+
+        if hide_engine_errors():  # copies: the stored reason stays for the administrator
+            for key, field in (("shots", "error"), ("entities", "imageError")):
+                state[key] = [{**row, field: customer_error(row[field])} if row.get(field) else row
+                              for row in state.get(key) or []]
         return state
 
     def _media_exists(self, project_id: str, rel: str | None) -> bool:

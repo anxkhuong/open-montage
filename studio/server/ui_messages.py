@@ -15,6 +15,10 @@ DEFAULT_LOCALE = "vi"
 _current_locale: ContextVar[str] = ContextVar("om_ui_locale", default=DEFAULT_LOCALE)
 
 MESSAGES: dict[str, dict[str, str]] = {
+    "shot_failed": {
+        "en": "This one did not work. Press make again; if it still fails, message the administrator.",
+        "vi": "Chỗ này chưa làm được. Bạn bấm làm lại, nếu vẫn lỗi thì nhắn quản trị viên nhé.",
+    },
     "voice_group": {"en": "Voices", "vi": "Giọng đọc"},
     "style_n": {"en": "Style", "vi": "Kiểu"},
     "ai_busy": {
@@ -136,6 +140,14 @@ def hide_engine_errors() -> bool:
     import admin_console
 
     return not admin_console.is_admin(user)
+
+
+def customer_error(text: object) -> str:
+    """Keep what a customer can act on (money, quota, storage); replace anything an engine said."""
+    said = str(text or "")
+    plain = {t for key in ("insufficient_balance", "storage_full", "ai_busy", "shot_failed") for t in MESSAGES[key].values()}
+    quota = tuple(t.split("{")[0] for t in MESSAGES["quota_exceeded"].values())
+    return said if not said or said in plain or said.startswith(quota) else ui_msg("shot_failed")
 
 
 def ui_msg(key: str, **params: object) -> str:

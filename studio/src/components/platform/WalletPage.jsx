@@ -24,6 +24,8 @@ function friendlyNote(note) {
   return metric ? tr(`wallet_note_${metric}`) : note;
 }
 
+const priceRows = (data, kind) => (data.modelPrices || []).filter((m) => m.kind === kind);
+
 export function WalletPage() {
   useLocale();
   const [data, setData] = useState(null);
@@ -178,8 +180,12 @@ export function WalletPage() {
               <p className="mt-2 text-xs">{p.storageMb ? tr("storage_plan", { size: formatBytes(p.storageMb * 1024 * 1024) }) : tr("storage_plan_unlimited")}</p>
               {p.payg ? (
                 <ul className="mt-2 text-xs text-[var(--muted)]">
-                  <li>{tr("wallet_price_image", { price: money(data.prices.images) })}</li>
-                  <li>{tr("wallet_price_video", { price: money(data.prices.video_seconds) })}</li>
+                  {priceRows(data, "image").length
+                    ? priceRows(data, "image").map((m) => <li key={m.n}>{m.label || `${tr("wallet_style")} ${m.n}`}: {tr("wallet_price_image", { price: money(m.price) })}</li>)
+                    : <li>{tr("wallet_price_image", { price: money(data.prices.images) })}</li>}
+                  {priceRows(data, "video").length
+                    ? priceRows(data, "video").map((m) => <li key={m.n}>{m.label || `${tr("wallet_style")} ${m.n}`}: {tr("wallet_price_video", { price: money(m.price) })}</li>)
+                    : <li>{tr("wallet_price_video", { price: money(data.prices.video_seconds) })}</li>}
                   <li>{tr("wallet_price_writing")}</li>
                 </ul>
               ) : null}

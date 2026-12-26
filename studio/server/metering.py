@@ -299,8 +299,9 @@ def enforce(kind: str, *, video_seconds: int | None = None, price: int | None = 
                     raise _no_money("tokens")
         return
     amount = 1 if metric == "images" else int(video_seconds or video_seconds_per_shot())
-    if price and metric == "images" and wallet.unit_price(metric):
-        amount = max(1, -(-int(price) // wallet.unit_price(metric)))  # a dearer model uses more of the quota
+    if price and wallet.unit_price(metric):
+        # a dearer model uses up more of the plan's quota, a cheaper one less
+        amount = max(1, int(int(price) / wallet.unit_price(metric) + 0.5))
     exceeded: tuple[str, int] | None = None
     charged: list[str] = []
     for period in PERIODS:
@@ -316,7 +317,7 @@ def enforce(kind: str, *, video_seconds: int | None = None, price: int | None = 
         if exceeded and not overage:
             raise MeteringError(_message(metric, exceeded[0], exceeded[1], plan), metric=metric, period=exceeded[0], limit=exceeded[1])
         try:
-            wallet.charge(org, int(price) if price and metric == "images" else wallet.cost(metric, amount), note=f"{metric}:{amount}")
+            wallet.charge(org, int(price) if price else wallet.cost(metric, amount), note=f"{metric}:{amount}")
         except wallet.WalletError:
             raise _no_money(metric) from None
     except MeteringError:

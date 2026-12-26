@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 
 import bank_payments
 import metering
+import model_catalog
 import runtime_settings
 import wallet
 from auth_context import get_current_user
@@ -60,7 +61,8 @@ def overview() -> JSONResponse:
     return JSONResponse({
         "ok": True, "enabled": wallet.enabled(), "canManage": u.get("role") in ("owner", "admin"),
         "currency": view["currency"], **wallet.info(org), "plan": plan, "payg": wallet.is_payg(plan),
-        "plans": view["plans"], "prices": {m: wallet.unit_price(m) for m in metering.METRICS},
+        "plans": view["plans"], "prices": {m: wallet.unit_price(m) for m in metering.METRICS if m != "tokens"},
+        "modelPrices": model_catalog.price_list(),
         "overage": wallet.overage_allowed(), "minTopup": wallet.min_topup(),
         "topupAmounts": [_int(x) for x in str(cfg.get("topupAmounts") or "").split(",") if _int(x) > 0],
         "bankInfo": str(cfg.get("bankInfo") or ""),

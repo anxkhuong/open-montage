@@ -280,17 +280,18 @@ def pricing_save(user: dict[str, Any], body: dict[str, Any]) -> tuple[int, dict[
 def models_get(user: dict[str, Any]) -> tuple[int, dict[str, Any]]:
     if (d := _deny(user)):
         return d
-    return 200, {"ok": True, "models": model_catalog.load(), "routerReady": bool(model_catalog.router()[0])}
+    return 200, {"ok": True, "models": model_catalog.load(), "routerReady": bool(model_catalog.router()[0]),
+                 "markup": model_catalog.markup(), "tokenPrice": wallet.unit_price("tokens")}
 
 
 def models_save(user: dict[str, Any], body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
     if (d := _deny(user)):
         return d
     try:
-        models = model_catalog.save(body.get("models"))
+        models = model_catalog.save(body.get("models"), body.get("markup"))
     except model_catalog.CatalogError as e:
         return 400, {"error": f"invalid model list: {e}", "errorKey": f"adm_models_err_{e}"}
-    ac.audit().record(user, "models.update", "router", {"models": models})
+    ac.audit().record(user, "models.update", "router", {"models": models, "markup": model_catalog.markup()})
     return models_get(user)
 
 
