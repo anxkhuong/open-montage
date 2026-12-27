@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextvars
 import threading
 import time
 from datetime import datetime, timezone
@@ -231,6 +232,15 @@ def _worker_alive(project_id: str) -> bool:
         return bool(thread and thread.is_alive())
 
 
+def _cfg_default(key: str, fallback: Any) -> Any:
+    try:
+        from platform_config import load_platform_config
+
+        return ((load_platform_config() or {}).get("defaults") or {}).get(key, fallback)
+    except Exception:
+        return fallback
+
+
 def _bind_project_owner(store: ProjectStore, project_id: str) -> None:
     """Background threads have no request user, so they must read that account's keys."""
     try:
@@ -240,7 +250,12 @@ def _bind_project_owner(store: ProjectStore, project_id: str) -> None:
             return
         from auth_context import set_current_user
 
-        set_current_user({"userId": owner})
+        user: dict[str, Any] = {"userId": owner}
+        tenant = str((state.get("project") or {}).get("tenantId") or "").strip()
+        if tenant:
+            # The workspace pays for what its film uses; without it metering sees nobody and bills nobody.
+            user.update({"tenantId": tenant, "saas": True, "role": "member", "id": owner})
+        set_current_user(user)
     except Exception:
         return
 
@@ -1242,8 +1257,15 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
                             raise
                         return ("ok", job_seg, f"Đoạn đạt: tập {epn} · đoạn {so}")
                     except Exception as exc:
+                        err: BaseException | None = exc
+                        while err is not None:  # out of money or quota: more rounds would only fail the same way
+                            if type(err).__name__ == "MeteringError":
+                                return ("halt", job_seg, f"Dừng làm phim: {exc}")
+                            err = err.__cause__ or err.__context__
                         return ("fail", job_seg, f"Đoạn chưa đạt: tập {epn} đoạn {so} — {exc}")
 
+                halted = ""
+                max_video_cycles = max(1, int(_cfg_default("autoProduceMaxVideoCycles", 3)))
                 while remaining:
                     if _job_cancelled(store, project_id, job_id):
                         _log(job, "Quy trình đã tạm dừng, ngừng vòng dựng video")
@@ -1267,7 +1289,7 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
                     )
                     _save_job(store, project_id, job)
                     with ThreadPoolExecutor(max_workers=min(video_parallel, len(batch))) as pool:
-                        futs = [pool.submit(_produce_one_segment, js) for js in batch]
+                        futs = [pool.submit(contextvars.copy_context().run, _produce_one_segment, js) for js in batch]
                         for fut in as_completed(futs):
                             if _job_cancelled(store, project_id, job_id):
                                 _log(job, "Quy trình đã tạm dừng, ngừng vòng dựng video")
@@ -1276,6 +1298,10 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
                             if kind == "ok":
                                 ok_vids += 1
                                 _log(job, msg)
+                            elif kind == "halt":
+                                halted = msg
+                                deferred.append(job_seg)
+                                _log(job, msg, ok=False)
                             elif kind == "defer":
                                 deferred.append(job_seg)
                                 _log(job, msg, ok=False)
@@ -1287,9 +1313,11 @@ def _run_pipeline(store: ProjectStore, project_id: str, job_id: str) -> None:
                             _save_job(store, project_id, job)
                     if not deferred:
                         break
-                    # Cap empty spin: after many cycles with zero progress, stop.
-                    if cycles >= 40 and ok_vids == 0:
-                        _log(job, f"Đã chạy {cycles} vòng mà không có đoạn nào thành công, dừng lại", ok=False)
+                    if halted:
+                        break
+                    # Every round of a failing segment is paid work: stop after a few, whatever else succeeded.
+                    if cycles >= max_video_cycles:
+                        _log(job, f"Đã thử {cycles} vòng mà còn {len(deferred)} đoạn chưa đạt, dừng lại để khỏi tốn thêm. Bạn có thể sửa lời nhắc rồi làm lại các đoạn này.", ok=False)
                         break
                     _log(
                         job,

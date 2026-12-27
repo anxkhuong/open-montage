@@ -14,6 +14,11 @@ rateLimit:
   exemptPrefixes: ["/api/health", "/api/media/"]
   # Trust X-Forwarded-For only behind a proxy you control (env STUDIO_TRUST_PROXY=1 also enables).
   trustProxy: false
+# Largest request body the app will read (megabytes). Uploads that send a file inside JSON get the bigger cap.
+bodyLimit:
+  defaultMb: 8
+  uploadMb: 64
+  uploadPaths: ["/api/platform/assets/upload"]
 csrf:
   enabled: true
   # Cookie-authenticated, state-changing requests must come from an allowed origin.

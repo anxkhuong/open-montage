@@ -122,10 +122,14 @@ class SeedanceVideoBackend:
         shot = kwargs["shot"]
         state = kwargs["state"]
         payload = kwargs["payload"]
+        import metering
+
+        receipt = None
         try:
             # Charge before the provider is asked: once the task exists we pay for it.
             assert_github_star_or_raise("video", video_seconds=int(kwargs.get("duration") or 0) or None,
-                                        price=_clip_price("seedance", kwargs["model"], kwargs.get("duration")))
+                                        price=_clip_price("seedance", kwargs["model"], kwargs.get("duration"), kwargs.get("resolution")))
+            receipt = metering.last_receipt()
             task_id = create_task(
                 model=kwargs["model"],
                 content=kwargs["content"],
@@ -134,11 +138,13 @@ class SeedanceVideoBackend:
                 duration=kwargs["duration"],
             )
         except Exception as exc:  # refused or rejected: the shot must not stay "generating"
+            metering.refund(receipt)
             shot["status"] = "failed"
             shot["error"] = str(exc)
             store.save(state)
             raise
         shot["providerTaskId"] = task_id
+        shot["charge"] = receipt  # given back if the clip later fails
         from drama_service import _now
 
         shot["updatedAt"] = _now()
@@ -204,12 +210,19 @@ def resolve_video_model(requested: str = "") -> str:
     return backend.resolve_model(requested)
 
 
-def _clip_price(engine: str, model: str, duration: object) -> int | None:
-    """The administrator's price for this engine or model; None keeps the flat rate per second."""
+def _clip_price(engine: str, model: str, duration: object, resolution: object = None) -> int | None:
+    """The administrator's price for this engine or model, times the resolution's factor
+    (``wallet.videoResolutionMultiplier``); None keeps the flat rate per second."""
     import model_catalog
+    import wallet
     from metering import video_seconds_per_shot
 
-    return model_catalog.video_price(engine, model, int(duration or 0) or video_seconds_per_shot())
+    seconds = int(duration or 0) or video_seconds_per_shot()
+    base = model_catalog.video_price(engine, model, seconds)
+    mult = float((wallet._cfg().get("videoResolutionMultiplier") or {}).get(str(resolution or "").lower(), 1) or 1)
+    if mult == 1:
+        return base
+    return int(round((base or wallet.unit_price("video_seconds") * seconds) * mult)) or None
 
 
 def generate_video_file(

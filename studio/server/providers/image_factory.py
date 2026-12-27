@@ -398,11 +398,18 @@ def _generate_image(
         and backend.id != preferred
     ):
         raise RuntimeError(f"Đang khóa máy {preferred}, không chuyển sang {backend.id}. Hãy kiểm tra cấu hình hoặc tự đổi ở thanh trên.")
-    return backend.generate(
-        prompt=prompt,
-        ratio=ratio,
-        out_path=out_path,
-        reference_path=reference_path,
-        negative_prompt=negative_prompt,
-        denoise=denoise,
-    )
+    import metering
+
+    receipt = metering.last_receipt()
+    try:
+        return backend.generate(
+            prompt=prompt,
+            ratio=ratio,
+            out_path=out_path,
+            reference_path=reference_path,
+            negative_prompt=negative_prompt,
+            denoise=denoise,
+        )
+    except Exception:
+        metering.refund(receipt)  # nothing was delivered, so nothing is owed
+        raise

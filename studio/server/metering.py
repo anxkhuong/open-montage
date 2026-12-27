@@ -23,6 +23,7 @@ process memory (see docs/saas/metering-quota.md for durability notes).
 
 from __future__ import annotations
 
+import contextvars
 import os
 import threading
 import time
@@ -266,6 +267,32 @@ def _require_storage(org: str, kind: str) -> None:
         raise MeteringError(ui_msg("storage_full"), metric=_KIND_METRIC[kind])
 
 
+_last_receipt: contextvars.ContextVar[dict[str, Any] | None] = contextvars.ContextVar("om_last_receipt", default=None)
+
+
+def last_receipt() -> dict[str, Any] | None:
+    """What the latest ``enforce`` in this context took (units and money), or None."""
+    return _last_receipt.get()
+
+
+def refund(receipt: dict[str, Any] | None) -> bool:
+    """Give back what ``enforce`` took when the provider produced nothing.  Idempotent."""
+    if not receipt or receipt.get("refunded"):
+        return False
+    receipt["refunded"] = True
+    for key in receipt.get("keys") or []:
+        _incrby(key, -int(receipt.get("amount") or 0), 1)
+    money, org = int(receipt.get("money") or 0), str(receipt.get("org") or "")
+    if money > 0 and org:
+        import wallet
+
+        try:
+            wallet.credit(org, money, kind="refund", note=f"{receipt.get('metric')}:{receipt.get('amount')}", actor="system")
+        except Exception:  # noqa: BLE001 - the customer is owed it; an admin can still see the failed generation
+            return False
+    return True
+
+
 def enforce(kind: str, *, video_seconds: int | None = None, price: int | None = None) -> None:
     """Admit one generation or raise MeteringError.
 
@@ -273,6 +300,7 @@ def enforce(kind: str, *, video_seconds: int | None = None, price: int | None = 
     inside their limits and (if ``wallet.overage``) pay per unit above them.
     Text/TTS is only checked here; real token counts are billed by ``record_tokens``.
     """
+    _last_receipt.set(None)
     tenant = current_tenant()
     org = _billed_org(tenant)
     if not (enabled() or org):
@@ -311,19 +339,24 @@ def enforce(kind: str, *, video_seconds: int | None = None, price: int | None = 
         charged.append(key)
         if cap > 0 and n > cap and exceeded is None:
             exceeded = (period, cap)
+    receipt = {"org": org, "metric": metric, "amount": amount, "keys": charged, "money": 0, "refunded": False}
     if not payg and exceeded is None:
+        _last_receipt.set(receipt)
         return
     try:
         if exceeded and not overage:
             raise MeteringError(_message(metric, exceeded[0], exceeded[1], plan), metric=metric, period=exceeded[0], limit=exceeded[1])
         try:
-            wallet.charge(org, int(price) if price else wallet.cost(metric, amount), note=f"{metric}:{amount}")
+            money = int(price) if price else wallet.cost(metric, amount)
+            wallet.charge(org, money, note=f"{metric}:{amount}")
+            receipt["money"] = money
         except wallet.WalletError:
             raise _no_money(metric) from None
     except MeteringError:
         for key in charged:
             _incrby(key, -amount, 1)
         raise
+    _last_receipt.set(receipt)
 
 
 # -------------------------------------------------------------------- summary

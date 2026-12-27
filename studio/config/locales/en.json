@@ -1502,9 +1502,9 @@
   "billing_plan_free_name": "Free",
   "billing_plan_free_desc": "Try it with a small daily allowance.",
   "billing_plan_pro_name": "Pro",
-  "billing_plan_pro_desc": "Larger limits, premium models and a priority queue.",
+  "billing_plan_pro_desc": "Higher limits than Free, including video.",
   "billing_plan_team_name": "Team",
-  "billing_plan_team_desc": "A shared workspace for several members with large limits.",
+  "billing_plan_team_desc": "The largest limits, for regular filmmakers.",
   "billing_balance_insufficient": "Insufficient credits",
   "billing_checkout_failed": "Checkout failed",
   "quota_panel_title": "What you can still make",
@@ -2237,5 +2237,6 @@
   "wallet_qr_missing_info": "No QR code yet. Transfer using the details below.",
   "wallet_tab_ledger": "Balance changes",
   "wallet_tab_requests": "Top-up requests",
-  "wallet_status": "Status"
+  "wallet_status": "Status",
+  "shell_source_link": "Source code (AGPL-3.0)"
 }

@@ -331,6 +331,16 @@ export function PlatformShell({
                 </button>
               )}
               <p className="px-1 text-[10px] leading-5 text-white/30">{t("shell_nav_footer")}</p>
+              {config?.links?.source ? (
+                <a
+                  className="px-1 text-[10px] leading-5 text-white/40 underline hover:text-white/70"
+                  href={config.links.source}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {t("shell_source_link")}
+                </a>
+              ) : null}
             </>
           ) : null}
         </div>

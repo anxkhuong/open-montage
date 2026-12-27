@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import re
 import shutil
@@ -16,6 +17,67 @@ from store_lock import project_lock
 
 def _now() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+_MISSING = object()
+
+
+class TrackedState(dict):
+    """A project state that remembers how it looked when it was loaded.
+
+    Workers load the whole project, spend minutes downloading and judging a video, then save the whole
+    project back, which used to wipe whatever the customer (or another worker) saved meanwhile.
+    ``ProjectStore.save`` uses ``_base`` to write back only this writer's own changes.
+    """
+
+    _base: Any = None
+
+
+def _by_id(items: list) -> dict[Any, Any] | None:
+    if all(isinstance(x, dict) and x.get("id") not in (None, "") for x in items):
+        out = {x["id"]: x for x in items}
+        return out if len(out) == len(items) else None
+    return None
+
+
+def merge3(base: Any, mine: Any, cur: Any) -> Any:
+    """Three-way merge: keep ``cur`` (what is stored now) and lay ``mine`` (my edits since ``base``) on top."""
+    if mine == base:
+        return cur
+    if cur == base:
+        return mine
+    if isinstance(mine, dict) and isinstance(cur, dict):
+        b = base if isinstance(base, dict) else {}
+        out: dict[str, Any] = {}
+        for k in [*cur, *[k for k in mine if k not in cur]]:
+            bv, mv, cv = b.get(k, _MISSING), mine.get(k, _MISSING), cur.get(k, _MISSING)
+            if mv is _MISSING:
+                if bv is _MISSING:
+                    out[k] = cv  # someone else added it
+                continue  # I removed it
+            if cv is _MISSING:
+                if bv is _MISSING or mv != bv:
+                    out[k] = mv  # I added or changed what someone removed
+                continue
+            out[k] = merge3(None if bv is _MISSING else bv, mv, cv)
+        return out
+    if isinstance(mine, list) and isinstance(cur, list):
+        mi, ci = _by_id(mine), _by_id(cur)
+        bi = _by_id(base) if isinstance(base, list) else {}
+        if mi is not None and ci is not None and bi is not None:
+            out_l: list[Any] = []
+            for item_id, c_item in ci.items():
+                if item_id in mi:
+                    out_l.append(merge3(bi.get(item_id), mi[item_id], c_item))
+                elif item_id not in bi:
+                    out_l.append(c_item)  # someone else added it
+            for item_id, m_item in mi.items():
+                if item_id in ci:
+                    continue
+                if item_id not in bi or m_item != bi[item_id]:
+                    out_l.append(m_item)  # I added it (or changed one that was removed meanwhile)
+            return out_l
+    return mine
 
 
 def slugify(name: str) -> str:
@@ -128,7 +190,7 @@ class ProjectStore:
     def _studio_path(self, project: Path) -> Path:
         return project / "studio_state.json"
 
-    def _pg_upsert(self, state: dict[str, Any]) -> None:
+    def _pg_upsert(self, state: dict[str, Any], *, strict: bool = False) -> None:
         if not self._pg:
             return
         try:
@@ -136,6 +198,8 @@ class ProjectStore:
 
             _pg.upsert_project(state)
         except Exception as exc:
+            if strict:
+                raise  # Postgres is the only copy: the caller must learn that nothing was saved
             # Disk write already succeeded; log but do not fail the request.
             import logging
 
@@ -222,7 +286,7 @@ class ProjectStore:
         _index_project(state["project"])
         if self._pg:
             # PG only for project state — no studio_state.json on disk.
-            self._pg_upsert(state)
+            self._pg_upsert(state, strict=True)
             return state
         self._studio_path(project).write_text(
             json.dumps(state, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
@@ -232,12 +296,27 @@ class ProjectStore:
 
     def load(self, project_id: str) -> dict[str, Any] | None:
         # Shared reads stay unlocked for latency; writers use ``transaction`` / ``save``.
-        return self._load_unlocked(project_id)
+        raw = self._load_unlocked(project_id)
+        if raw is None:
+            return None
+        state = TrackedState(raw)
+        state._base = copy.deepcopy(raw)
+        return state
 
     def save(self, state: dict[str, Any]) -> dict[str, Any]:
         project_id = state["project"]["id"]
         with project_lock(self.root, project_id):
-            return self._save_unlocked(state)
+            base = getattr(state, "_base", None)
+            if base is not None:
+                current = self._load_unlocked(project_id)
+                if current is not None and current != base:
+                    merged = merge3(base, dict(state), current)
+                    state.clear()
+                    state.update(merged)
+            saved = self._save_unlocked(state)
+            if isinstance(state, TrackedState):
+                state._base = copy.deepcopy(dict(state))
+            return saved
 
     @contextmanager
     def transaction(self, project_id: str) -> Iterator[dict[str, Any] | None]:
@@ -577,7 +656,7 @@ class ProjectStore:
             pass
         items = []
         for pid in self.list_ids():
-            state = self.load(pid)
+            state = self._load_unlocked(pid)  # read-only: no merge snapshot needed for a listing
             if not state:
                 continue
             p = state.get("project")

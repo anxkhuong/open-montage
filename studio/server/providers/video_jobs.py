@@ -5,6 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+import metering
+
 _READY = False
 
 
@@ -112,6 +114,7 @@ def run_comfy_shot(
             sh["error"] = None
         else:
             sh["status"] = "failed"
+            metering.refund(sh.pop("charge", None))
             sh["error"] = f"Không đạt kiểm tra: {qa.get('reason') or 'mismatch'}"
         _propagate_segment_video(st, sh)
         store.save(st)
@@ -127,6 +130,7 @@ def run_comfy_shot(
         sh = next((x for x in (st.get("shots") or []) if x["id"] == shot_id), None) if st else None
         if sh:
             sh["status"] = "failed"
+            metering.refund(sh.pop("charge", None))
             sh["error"] = str(exc)
             sh["updatedAt"] = _now()
             _propagate_segment_video(st, sh)
@@ -159,6 +163,7 @@ def run_seedance_shot(
         sh = next((x for x in (st.get("shots") or []) if x["id"] == shot_id), None) if st else None
         if sh:
             sh["status"] = "failed"
+            metering.refund(sh.pop("charge", None))
             sh["error"] = "missing seedance task id"
             sh["updatedAt"] = _now()
             _propagate_segment_video(st, sh)
@@ -224,6 +229,7 @@ def run_seedance_shot(
                     sh["error"] = None
                 else:
                     sh["status"] = "failed"
+                    metering.refund(sh.pop("charge", None))
                     sh["error"] = f"Không đạt kiểm tra: {qa.get('reason') or 'mismatch'}"
                 _propagate_segment_video(st, sh)
                 store.save(st)
@@ -237,6 +243,7 @@ def run_seedance_shot(
                 return
             if status in {"failed", "expired", "cancelled"}:
                 sh["status"] = "failed"
+                metering.refund(sh.pop("charge", None))
                 sh["error"] = result.get("error") or status
                 sh["updatedAt"] = _now()
                 _propagate_segment_video(st, sh)
@@ -247,6 +254,7 @@ def run_seedance_shot(
             sh = next((x for x in (st.get("shots") or []) if x["id"] == shot_id), None) if st else None
             if sh:
                 sh["status"] = "failed"
+                metering.refund(sh.pop("charge", None))
                 sh["error"] = str(exc)
                 sh["updatedAt"] = _now()
                 _propagate_segment_video(st, sh)
@@ -258,6 +266,7 @@ def run_seedance_shot(
     sh = next((x for x in (st.get("shots") or []) if x["id"] == shot_id), None) if st else None
     if sh and sh.get("status") == "generating":
         sh["status"] = "failed"
+        metering.refund(sh.pop("charge", None))
         sh["error"] = "Tạo quá thời gian"
         sh["updatedAt"] = _now()
         _propagate_segment_video(st, sh)

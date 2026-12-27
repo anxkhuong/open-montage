@@ -199,3 +199,21 @@ def test_server_command_creates_an_administrator_with_a_second_factor(env, monke
     user = tenancy.get_store().get_user_by_email("boss@x.test")
     assert admin_console.is_admin({"id": user["id"], "email": user["email"], "saas": True})
     assert manage_admin.main(["someone@else.test"], ask=ask, say=said.append) == 2
+
+
+def test_oversized_body_is_refused_before_reading(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    import app as appmod
+
+    c = TestClient(appmod.app)
+    r = c.post("/api/projects", content=b"x" * (9 * 1024 * 1024), headers={"content-type": "application/json"})
+    assert r.status_code == 413
+
+
+def test_cloudflare_visitor_address_is_used_behind_a_proxy():
+    import rate_limit
+
+    h = {"cf-connecting-ip": "203.0.113.9", "x-forwarded-for": "10.0.0.1"}
+    assert rate_limit.client_key(h, "172.18.0.2", trust_proxy=True) == "ip:203.0.113.9"
+    assert rate_limit.client_key(h, "172.18.0.2") == "ip:172.18.0.2"

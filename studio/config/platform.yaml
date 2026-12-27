@@ -7,7 +7,10 @@ product:
   brand: ThonIT
   tagline: "Xưởng phim tiện lợi"
   publicUrlEnv: STUDIO_PUBLIC_URL
-  links: {}
+  # AGPL-3.0 section 13: everyone who uses the site over the network must be offered the source of the
+  # version that is running. Point this at the repository that holds exactly what is deployed.
+  links:
+    source: https://github.com/anxkhuong/open-montage
 
 auth:
   # Browse-first: left nav + public GETs need no login.
@@ -86,19 +89,20 @@ metering:
         month: { tokens: 0, images: 0, video_seconds: 0 }
     free:
       label: { en: Free, vi: Miễn phí }
+      # 0 would mean "no cap", so 1 second keeps free video closed; paying from the wallet still works.
       limits:
-        day:   { tokens: 200000,   images: 20,  video_seconds: 25 }
-        month: { tokens: 2000000,  images: 200, video_seconds: 250 }
+        day:   { tokens: 100000,   images: 5,   video_seconds: 1 }
+        month: { tokens: 1000000,  images: 30,  video_seconds: 1 }
     pro:
       label: { en: Pro, vi: Chuyên nghiệp }
       limits:
-        day:   { tokens: 2000000,  images: 200,  video_seconds: 300 }
-        month: { tokens: 40000000, images: 4000, video_seconds: 6000 }
+        day:   { tokens: 2000000,  images: 60,   video_seconds: 40 }
+        month: { tokens: 20000000, images: 300,  video_seconds: 60 }
     team:
       label: { en: Team, vi: Nhóm }
       limits:
         day:   { tokens: 0, images: 0, video_seconds: 0 }
-        month: { tokens: 200000000, images: 20000, video_seconds: 30000 }
+        month: { tokens: 100000000, images: 1500, video_seconds: 250 }
 
 defaults:
   genre: "Tình cảm đô thị"
@@ -112,8 +116,11 @@ defaults:
   seedanceApiUrl: https://ark.cn-beijing.volces.com/api/v3/contents/generations/tasks
   # Prompt-fit QA loop (entity stills + segment video frames)
   qaMinScore: 0.7
-  entityQaMaxAttempts: 5
-  videoQaMaxAttempts: 5
+  # Every attempt is paid work, so these stay small. A film's video loop also stops after
+  # autoProduceMaxVideoCycles rounds, or at once when the wallet / plan has no room left.
+  entityQaMaxAttempts: 3
+  videoQaMaxAttempts: 3
+  autoProduceMaxVideoCycles: 3
   # Bounded media thread pool (entity stills + video + QA) when Redis is unset.
   # With REDIS_URL, jobs go to Redis and media_worker processes them.
   # Override with env STUDIO_MEDIA_WORKERS / STUDIO_VIDEO_PARALLEL. Keep ≤4.
@@ -243,16 +250,6 @@ entryCards:
     preset:
       genre: "Con rể lội ngược dòng"
       ratio: "9:16"
-  - id: portrait-match
-    title: "Chuẩn dọc"
-    badge: "Giữ mặt"
-    desc: "Ảnh chân dung kiểu TikTok, giữ đúng gương mặt · dọc 9:16"
-    tone: from-[#0ea5e9] via-[#6366f1] to-[#a855f7]
-    available: true
-    preset:
-      genre: "Chân dung điện ảnh"
-      ratio: "9:16"
-    workflow: portrait-match
   - id: short
     title: "Phim ngắn"
     badge: "+"
@@ -488,28 +485,6 @@ inspirePlatforms:
 # Real short-video viral scenarios (beat structure), not still-mood boards.
 # Grounded in observed TikTok/Reels feed patterns; not live chart scrapes.
 viralScenarios:
-  - id: douyin-ai-portrait-beat
-    platform: "TikTok"
-    title: "Chân dung AI cắt theo nhịp"
-    duration: "9–12 giây"
-    genre: "Chân dung điện ảnh"
-    hook: "Khung đầu gương mặt đẹp + bokeh đêm ấm, dừng lướt trong 0,5 giây"
-    workflow: portrait-match
-    templateId: ref1
-    whyItWorks:
-      - "Gần như không cần cốt truyện, giữ người xem bằng gương mặt, ánh sáng và nhạc"
-      - "Tiêu đề thơ + #chandung #amnhac để vào đúng nhóm chủ đề"
-      - "Bình luận tranh cãi \"có phải AI không\" giúp đẩy tương tác lần hai"
-    beats:
-      - t: 0–1s
-        action: "Cận cảnh ngoảnh lại, mỉm cười bước vào khung, đèn đường ấm làm mờ hậu cảnh"
-      - t: 1–6s
-        action: "Đổi 2–3 dáng, điểm cắt khớp nhịp trống (cầm cốc, nghiêng người, gió bay váy)"
-      - t: 6–11s
-        action: "Lùi ra bán thân với cảnh đêm thành phố, hiện tiêu đề, kết theo vòng lặp"
-    styleNotes: "9:16; độ sâu trường ảnh nông kiểu điện ảnh; da nhân vật AI tự nhiên; nền tảng có thể gắn nhãn \"nghi là AI\"; chừa chỗ cho nhạc cắt nhịp"
-    prompt: "Làm video dọc TikTok khoảng 11 giây, chân dung nữ điện ảnh AI (9:16): bokeh ấm của phố đêm, tạo hình như thần tượng, giây đầu cận cảnh ngoảnh lại, giữa 2–3 cú cắt theo nhịp trống, cuối lùi ra bán thân. Tiêu đề thơ + #chandung #amnhac. Không thoại, nhạc dẫn dắt, không watermark."
-    referenceNote: "Cấu trúc theo dạng \"chân dung AI cắt nhịp\" phổ biến (vòng lặp khoảng 10 giây), không lấy từ bảng xếp hạng thời gian thực."
   - id: douyin-drama-hook
     platform: "TikTok"
     title: "Móc câu phim ngắn dọc 15 giây"
@@ -895,16 +870,6 @@ skillCatalog:
     workshop:
       route: workshop
       step: script
-  - id: portrait-idlock
-    title: "Chân dung mẫu · khóa nhận diện khung đầu cuối"
-    summary: "Ảnh chân dung điện ảnh giữ đúng gương mặt từ đầu đến cuối, làm tiếp trong xưởng phim."
-    source: official
-    category: video
-    tags: ["Tạo video", "Chuẩn dọc", "Khóa nhận diện", "Phim ngắn"]
-    accent: "#f472b6"
-    workshop:
-      route: portrait
-      step: workspace
   - id: character-look
     title: "Thiết kế tạo hình nhân vật"
     summary: "Giúp nhân vật chính có tạo hình ổn định, cảnh nào cũng nhận ra."
@@ -1164,7 +1129,8 @@ wallet:
   overage: true            # above a subscription's limits, charge per unit instead of blocking
   priceTokens1k: 100       # per 1000 LLM tokens
   priceImage: 1500         # per generated image
-  priceVideoSecond: 3000   # per generated video second
+  priceVideoSecond: 3000   # per generated video second (720p)
+  videoResolutionMultiplier: { 480p: 0.7, 720p: 1, 1080p: 2.5, 2k: 4, 4k: 6 }   # price factor by output resolution
   minTopup: 50000
   topupAmounts: "50000,100000,200000,500000"
   bankInfo: ""             # bank / account shown to customers next to their reference code

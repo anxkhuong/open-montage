@@ -63,8 +63,9 @@ _EVIDENCE: list[dict[str, Any]] = [
 ]
 
 _EVIDENCE_VI = {
-    'scar': (('vết sẹo', 'sẹo', 'cổ tay'), ('sẹo', 'cổ tay'), 'Đại đặc tả vết sẹo trắng nhạt mặt trong cổ tay, ngón cái ấn lên, vết sẹo là chủ thể'),
-    'ring': (('chiếc nhẫn', 'nhẫn'), ('nhẫn',), 'Chủ thể là chiếc nhẫn này'),
+    'scar': (('vết sẹo', 'sẹo'), ('sẹo', 'cổ tay'), 'Đại đặc tả vết sẹo trắng nhạt mặt trong cổ tay, ngón cái ấn lên, vết sẹo là chủ thể'),
+    # "nhẫn" alone is also a common word ("tàn nhẫn", "nhẫn nhịn", "kiên nhẫn"), so only name the object.
+    'ring': (('chiếc nhẫn', 'nhẫn cưới', 'nhẫn đính hôn', 'nhẫn kim cương', 'cặp nhẫn'), ('nhẫn',), 'Chủ thể là chiếc nhẫn này'),
     'letter': (('lá thư', 'phong thư', 'bức thư'), ('lá thư', 'phong thư', 'bức thư'), 'Chủ thể là lá thư này'),
     'photo': (('bức ảnh', 'tấm ảnh', 'tấm hình'), ('bức ảnh', 'tấm ảnh', 'tấm hình'), 'Chủ thể là bức ảnh này'),
     'key': (('chìa khóa',), ('chìa khóa',), 'Chủ thể là chiếc chìa khóa này'),
@@ -128,7 +129,7 @@ def check_shot_prompt(
         )
 
     for ev in _EVIDENCE:
-        if not any(tok in body or tok in dialogue for tok in ev["dialogue"]):
+        if not any(tok in body.lower() or tok in dialogue.lower() for tok in ev["dialogue"]):
             continue
         if any(tok in prompt for tok in ev["must"]):
             continue
@@ -144,7 +145,7 @@ def check_shot_prompt(
             # Only flag when the line already names some other evidence,
             # so a phone-call shot is not punished.
             line_has_other = any(
-                any(tok in body or tok in dialogue for tok in ev["dialogue"]) for ev in _EVIDENCE
+                any(tok in body.lower() or tok in dialogue.lower() for tok in ev["dialogue"]) for ev in _EVIDENCE
             )
             if line_has_other or token in ("手机", "屏幕", "偷拍", "điện thoại", "màn hình", "quay lén"):
                 if line_has_other:
@@ -211,14 +212,14 @@ def repair_shot_prompt(
         prompt = f"Người nói @{speaker}. " + prompt
 
     for ev in _EVIDENCE:
-        if not any(tok in body or tok in dialogue for tok in ev["dialogue"]):
+        if not any(tok in body.lower() or tok in dialogue.lower() for tok in ev["dialogue"]):
             continue
         if any(tok in prompt for tok in ev["must"]):
             continue
         prompt = f"{ev['focus']}. " + prompt
 
     line_has_other = any(
-        any(tok in body or tok in dialogue for tok in ev["dialogue"]) for ev in _EVIDENCE
+        any(tok in body.lower() or tok in dialogue.lower() for tok in ev["dialogue"]) for ev in _EVIDENCE
     )
     if line_has_other:
         for token in _DISTRACTORS:

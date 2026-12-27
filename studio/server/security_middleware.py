@@ -30,6 +30,10 @@ MESSAGES = {
         "en": "Too many requests, retry in {retry}s",
         "vi": "Quá nhiều yêu cầu, vui lòng thử lại sau {retry} giây",
     },
+    "body_too_large": {
+        "en": "That request is too large",
+        "vi": "Dữ liệu gửi lên quá lớn",
+    },
     "csrf_blocked": {
         "en": "Cross-site request rejected",
         "vi": "Yêu cầu từ trang khác bị từ chối",
@@ -92,6 +96,14 @@ class SecurityMiddleware(BaseHTTPMiddleware):
         if path.startswith("/api/") and method != "OPTIONS":
             if csrf_blocked(method, request.headers, self.allowed):
                 return JSONResponse(status_code=403, content={"error": _msg("csrf_blocked", locale)})
+            limits = security_config().get("bodyLimit", {})
+            cap_mb = float(limits.get("uploadMb", 64) if path in set(limits.get("uploadPaths") or []) else limits.get("defaultMb", 8))
+            try:
+                declared = int(request.headers.get("content-length") or 0)
+            except ValueError:
+                declared = 0
+            if declared > cap_mb * 1024 * 1024:  # refuse before the body is read into memory
+                return JSONResponse(status_code=413, content={"error": _msg("body_too_large", locale)})
             peer = request.client.host if request.client else ""
             ok, retry, _rule = check_request(path, method, request.headers, peer, _bearer_id(request))
             if not ok:

@@ -1551,9 +1551,9 @@
   "billing_plan_free_name": "Miễn phí",
   "billing_plan_free_desc": "Dùng thử miễn phí, mỗi ngày một ít.",
   "billing_plan_pro_name": "Chuyên nghiệp",
-  "billing_plan_pro_desc": "Dùng được nhiều, có mô hình xịn và được ưu tiên xếp hàng.",
+  "billing_plan_pro_desc": "Hạn mức rộng hơn gói miễn phí, có cả video.",
   "billing_plan_team_name": "Nhóm",
-  "billing_plan_team_desc": "Cả nhóm cùng làm chung, hạn mức lớn.",
+  "billing_plan_team_desc": "Hạn mức lớn nhất, dành cho người làm phim thường xuyên.",
   "billing_balance_insufficient": "Không đủ tín dụng",
   "billing_checkout_failed": "Thanh toán không thành công",
   "ui_social_eyebrow": "Mạng xã hội",
@@ -2237,5 +2237,6 @@
   "wallet_qr_missing_info": "Chưa có mã QR. Hãy chuyển khoản theo thông tin dưới đây.",
   "wallet_tab_ledger": "Biến động số dư",
   "wallet_tab_requests": "Yêu cầu nạp tiền",
-  "wallet_status": "Trạng thái"
+  "wallet_status": "Trạng thái",
+  "shell_source_link": "Mã nguồn (AGPL-3.0)"
 }

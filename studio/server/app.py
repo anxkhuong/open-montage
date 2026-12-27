@@ -151,7 +151,6 @@ AUTH_PUBLIC_PREFIXES = (
 AUTH_PUBLIC_GET_PREFIXES = (
     "/api/admin/media-file/",  # HMAC-signed, 10-minute links minted by an administrator
     "/api/inspire/",
-    "/api/portrait-match/",  # templates + sample assets; create/generate still need login
     "/api/platform/skills",
     "/api/platform/assets",
     "/api/platform/prompts",
@@ -2187,6 +2186,11 @@ def auth_refresh(request: Request) -> JSONResponse:
     return _auth_json(401, {"ok": False, "error": "invalid or expired token"})
 
 
+def _inspire_pins_allowed() -> bool:
+    """Other people's pictures (Pinterest) are copied and re-served only when the owner has the right to."""
+    return os.environ.get("STUDIO_INSPIRE_PINTEREST", "").strip().lower() in {"1", "true", "yes", "on"}
+
+
 @app.get("/api/inspire/pins")
 def inspire_pins(
     limit: int = Query(48, ge=1, le=120),
@@ -2196,6 +2200,9 @@ def inspire_pins(
     q: str = Query(""),
     mediaType: str = Query("all"),
 ) -> dict[str, Any]:
+    if not _inspire_pins_allowed():
+        return {"items": [], "source": "off", "cached": True, "count": 0, "total": 0, "offset": 0, "limit": limit,
+                "nextOffset": None, "hasMore": False, "categories": [], "errors": [], "boards": []}
     return fetch_pins(
         limit=limit,
         force=refresh,
@@ -2212,6 +2219,8 @@ def inspire_media(item_id: str) -> Response:
     iid = (item_id or "").strip()
     if not iid or "/" in iid or ".." in iid:
         raise _http_error(400, "invalid id")
+    if not _inspire_pins_allowed():
+        raise _http_error(404, "not found")
     hit = inspire_store.load_blob(iid)
     if not hit:
         raise _http_error(404, "not found")
@@ -2229,6 +2238,8 @@ def inspire_img(u: str = Query("")) -> Response:
     url = (u or "").strip()
     if not url:
         raise _http_error(400, "u required")
+    if not _inspire_pins_allowed():
+        raise _http_error(404, "not found")
     if not url.startswith("https://"):
         raise _http_error(400, "only https remote urls can be ingested")
     iid = inspire_store.item_id_for_url(url)

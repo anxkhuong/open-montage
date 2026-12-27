@@ -29,6 +29,32 @@ _MALE_VOICES = (
 _NARRATOR_VOICE = "vi-VN-NamMinhNeural"
 
 
+_VI_FEMALE = {
+    "chị", "cô", "bà", "mẹ", "má", "dì", "mợ", "thím", "bác gái",
+    "lan", "mai", "hoa", "hương", "thảo", "trang", "ngọc", "thủy", "thuỷ", "huyền", "phương", "loan", "yến",
+    "nhi", "vy", "oanh", "diệp", "chi", "lệ", "thu", "xuân", "hạnh", "my", "quỳnh", "linh", "hằng", "nga",
+    "ly", "trâm", "thúy", "thuý", "liên", "ánh", "diễm", "kiều", "giang", "hồng", "tuyết", "vân", "uyên",
+}
+_VI_MALE = {
+    "anh", "ông", "bố", "ba", "cha", "chú", "cậu", "bác", "dượng",
+    "tuấn", "hùng", "dũng", "cường", "duy", "long", "nam", "phúc", "khoa", "quang", "sơn", "thành", "đạt",
+    "hiếu", "bình", "hải", "trung", "kiên", "vinh", "minh", "tâm", "huy", "khải", "lâm", "phong", "toàn",
+    "thắng", "hoàng", "nghĩa", "đức", "tú", "việt", "tiến", "bảo", "khôi", "luân", "quân",
+}
+
+
+def _vietnamese_gender(name: str) -> str:
+    """'f' / 'm' from a Vietnamese given name or form of address, '' when it cannot tell."""
+    words = name.lower().replace(".", " ").split()
+    if not words or any("\u4e00" <= ch <= "\u9fff" for ch in name):
+        return ""
+    for word in (words[-1], words[0]):  # the given name comes last; a title such as "chị" comes first
+        in_f, in_m = word in _VI_FEMALE, word in _VI_MALE
+        if in_f != in_m:
+            return "f" if in_f else "m"
+    return ""
+
+
 def pick_voice_for_speaker(speaker: str, *, known: dict[str, str] | None = None) -> str:
     """Stable voice assignment per speaker name."""
     name = (speaker or "旁白").strip() or "旁白"
@@ -37,6 +63,17 @@ def pick_voice_for_speaker(speaker: str, *, known: dict[str, str] | None = None)
     if name in {"旁白", "解说", "narrator", "VO", "Lời dẫn"}:
         voice = get_secret("EDGE_TTS_VOICE") or _NARRATOR_VOICE
     else:
+        vi = _vietnamese_gender(name)
+        if vi == "f":
+            voice = _FEMALE_VOICES[sum(ord(ch) for ch in name) % len(_FEMALE_VOICES)]
+            if known is not None:
+                known[name] = voice
+            return voice
+        if vi == "m":
+            voice = _MALE_VOICES[sum(ord(ch) for ch in name) % len(_MALE_VOICES)]
+            if known is not None:
+                known[name] = voice
+            return voice
         # Heuristic + hash: prefer male/female pools without needing LLM gender labels.
         female_hints = ("女", "姐", "妈", "婆", "妹", "娘", "姨", "玲", "晓", "婷", "芳", "丽", "娟", "敏", "娜", "雪", "倩")
         male_hints = ("男", "哥", "爸", "叔", "爷", "弟", "明", "强", "伟", "军", "磊", "豪", "辰", "默", "昊", "宇", "泽", "轩")

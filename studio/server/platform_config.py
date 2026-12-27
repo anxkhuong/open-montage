@@ -352,6 +352,7 @@ def public_platform_payload() -> dict[str, Any]:
         "links": {
             "github": github_url,
             "x": x_url,
+            "source": str(links.get("source") or os.environ.get("STUDIO_SOURCE_URL") or "").strip(),
         },
         "public_url": os.environ.get(product.get("publicUrlEnv") or "STUDIO_PUBLIC_URL", "")
         or os.environ.get("STUDIO_PUBLIC_URL", ""),
