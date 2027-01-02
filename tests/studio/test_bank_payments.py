@@ -167,3 +167,51 @@ def test_reconcile_matches_by_the_website_code(bank):
     assert result["noCode"] == ["50000 quen ghi ma"]
     with pytest.raises(wallet.WalletError):
         bank_payments.reconcile("nothing here")
+
+
+def _post(body: bytes, *, key=KEY, ts=None):
+    """Call the real webhook route the way the sender does."""
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    import payment_webhook
+
+    app = FastAPI()
+    app.include_router(payment_webhook.router)
+    ts = str(int(ts or time.time()))
+    signature = base64.b64encode(key.sign(f"{ts}.site.".encode() + body)).decode()
+    return TestClient(app).post("/api/payments/bank/webhook", content=body,
+                                headers={"x-bank-timestamp": ts, "x-bank-signature": signature})
+
+
+def test_every_webhook_call_is_logged(bank, monkeypatch):
+    body = json.dumps(_event("")).encode()
+    assert _post(body).json()["status"] == "unmatched"
+    assert _post(body).json()["status"] == "duplicate"
+    assert _post(body, key=Ed25519PrivateKey.generate()).status_code == 401
+    assert _post(body, ts=1000).status_code == 401
+    assert _post(b"not json").status_code == 400
+    monkeypatch.setenv("BANK_WEBHOOK_PUBLIC_KEY", bank_payments.public_key()[:58])  # a clipped key
+    assert _post(body).status_code == 401
+    log = bank_payments.hook_page()
+    assert [h["outcome"] for h in log] == ["bad_key", "bad_event", "bad_time", "bad_signature", "duplicate", "unmatched"]
+    assert all(not h["body"] for h in log if not h["signed"])  # unproven callers store nothing of theirs
+    assert bank_payments.delete_hook(log[0]["id"]) and not bank_payments.delete_hook(log[0]["id"])
+
+
+def test_history_delete_and_restore(bank):
+    order = _order()
+    bank["autoApprove"] = False
+    event = _event(order["ref_code"])
+    assert _send(event) == "held"
+    assert bank_payments.delete(event["id"], "admin")["status"] == "deleted"
+    assert bank_payments.list_rows("") == [] and len(bank_payments.list_rows("deleted")) == 1
+    assert bank_payments.payment_states(order["ref_code"]) == []
+    assert _send(event) == "duplicate"  # still remembered: it can never be credited twice
+    bank_payments.reopen(event["id"], "admin")
+    bank_payments.resolve(event["id"], "admin", ref=order["ref_code"])
+    with pytest.raises(wallet.WalletError, match="bank_tx_not_deletable"):
+        bank_payments.delete(event["id"], "admin")
+    assert [e["action"] for e in bank_payments.detail(event["id"])["history"]] == [
+        "received", "held", "delete", "duplicate", "reopen", "credit"]
+    assert bank_payments.detail("nope-nope") is None

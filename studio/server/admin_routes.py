@@ -255,6 +255,21 @@ async def wallet_bank_block(org_id: str, request: Request) -> JSONResponse:
     return _out(ext.bank_block(_user(), org_id, await _body(request)))
 
 
+@router.get("/wallet/bank-hooks")
+def wallet_bank_hooks(request: Request) -> JSONResponse:
+    return _out(ext.bank_hooks(_user(), dict(request.query_params)))
+
+
+@router.post("/wallet/bank-hooks/{hook_id}/delete")
+def wallet_bank_hook_delete(hook_id: int) -> JSONResponse:
+    return _out(ext.bank_hook_delete(_user(), hook_id))
+
+
+@router.get("/wallet/bank/{event_id}")
+def wallet_bank_detail(event_id: str) -> JSONResponse:
+    return _out(ext.bank_detail(_user(), event_id))
+
+
 @router.post("/wallet/bank/{event_id}")
 async def wallet_bank_resolve(event_id: str, request: Request) -> JSONResponse:
     return _out(ext.bank_resolve(_user(), event_id, await _body(request)))

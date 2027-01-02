@@ -8,22 +8,36 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
 import bank_payments
+import rate_limit
 
 router = APIRouter(prefix="/api/payments/bank")
 
 
 @router.post("/webhook")
 async def webhook(request: Request) -> JSONResponse:
+    peer = request.client.host if request.client else ""
+    ip = rate_limit.client_key(request.headers, peer).removeprefix("ip:")
+
+    def refuse(status: int, outcome: str, error: str, **seen) -> JSONResponse:
+        bank_payments.log_hook(outcome, ip, signed=seen.pop("signed", False), **seen)
+        return JSONResponse({"ok": False, "error": error}, status_code=status)
+
     if not bank_payments.public_key():
-        return JSONResponse({"ok": False, "error": "bank payments are not configured"}, status_code=503)
+        return refuse(503, "not_configured", "bank payments are not configured")
     body = await request.body()
-    if len(body) > 4000 or not bank_payments.verify_signature(
-            body, request.headers.get("x-bank-timestamp") or "", request.headers.get("x-bank-signature") or ""):
-        return JSONResponse({"ok": False, "error": "bad signature"}, status_code=401)
+    problem = "too_large" if len(body) > 4000 else bank_payments.signature_problem(
+        body, request.headers.get("x-bank-timestamp") or "", request.headers.get("x-bank-signature") or "")
+    if problem:
+        # Nothing from an unproven caller is stored beyond why it was refused.
+        return refuse(401, problem, "bad signature")
+    text = body.decode("utf-8", "replace")
     try:
-        event = bank_payments.parse_event(json.loads(body))
+        data = json.loads(body)
     except ValueError:
-        event = None
+        data = None
+    event = bank_payments.parse_event(data)
     if not event:
-        return JSONResponse({"ok": False, "error": "bad event"}, status_code=400)
-    return JSONResponse({"ok": True, "status": bank_payments.receive(event)})
+        return refuse(400, "bad_event", "bad event", signed=True, body=text)
+    status = bank_payments.receive(event)
+    bank_payments.log_hook(status, ip, signed=True, event_id=event["id"], body=text)
+    return JSONResponse({"ok": True, "status": status})

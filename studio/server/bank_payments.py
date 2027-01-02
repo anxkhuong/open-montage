@@ -1,4 +1,6 @@
-"""Bank transfers reported by the payment Worker (``payment-worker/``) -> wallet credits.
+"""Bank transfers reported by an external payment sender -> wallet credits.
+
+The contract the sender must follow is in ``docs/bank-webhook.md``.
 
 The Worker proves the e-mail came from the bank and signs what it read; this module decides
 whether money is credited.  Rules:
@@ -53,11 +55,35 @@ CREATE TABLE IF NOT EXISTS saas_bank_blocks (
     actor TEXT NOT NULL DEFAULT '',
     ts BIGINT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS saas_bank_events (
+    id BIGSERIAL PRIMARY KEY,
+    event_id TEXT NOT NULL,
+    ts BIGINT NOT NULL,
+    action TEXT NOT NULL,
+    actor TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_bank_events ON saas_bank_events (event_id, id);
+CREATE TABLE IF NOT EXISTS saas_bank_hooks (
+    id BIGSERIAL PRIMARY KEY,
+    ts BIGINT NOT NULL,
+    ip TEXT NOT NULL DEFAULT '',
+    signed BOOLEAN NOT NULL,
+    outcome TEXT NOT NULL,
+    event_id TEXT NOT NULL DEFAULT '',
+    body TEXT NOT NULL DEFAULT ''
+);
 """
 
 COLUMNS = ["event_id", "received_at", "occurred_at", "amount", "bank_balance", "balance_ok", "memo", "code",
            "org_id", "status", "reason", "decided_at", "decided_by"]
 OPEN = ("held", "unmatched")
+# "deleted" is hidden, not erased: the row is what stops the same transfer being credited again.
+VISIBLE = (*OPEN, "credited", "manual", "reversed", "dismissed")
+EVENT_COLUMNS = ["ts", "action", "actor", "note"]
+HOOK_COLUMNS = ["id", "ts", "ip", "signed", "outcome", "event_id", "body"]
+# Anyone can call the webhook, so unsigned calls have their own, smaller allowance.
+HOOK_KEEP = {True: 500, False: 100}
 SIGNATURE_WINDOW = 300
 
 
@@ -95,22 +121,32 @@ def qr_url(amount: int, code: str) -> str:
     return f"https://img.vietqr.io/image/{quote(bank)}-{quote(account)}-compact2.png?{urlencode(query)}"
 
 
-def verify_signature(body: bytes, timestamp: str, signature: str, now: float | None = None) -> bool:
-    """Ed25519 over ``<timestamp>.<site>.<body>``; the site name stops replay across websites."""
+def signature_problem(body: bytes, timestamp: str, signature: str, now: float | None = None) -> str:
+    """"" when the Ed25519 signature over ``<timestamp>.<site>.<body>`` is good, else what is wrong.
+
+    The site name stops replay across websites.
+    """
     from cryptography.exceptions import InvalidSignature
     from cryptography.hazmat.primitives.serialization import load_der_public_key
 
     key, site = public_key(), site_id()
     if not key or not site:
-        return False
+        return "not_configured"
+    try:
+        loaded = load_der_public_key(base64.b64decode(key))
+    except (ValueError, TypeError, binascii.Error):
+        return "bad_key"
     try:
         if abs((now or time.time()) - int(timestamp)) > SIGNATURE_WINDOW:
-            return False
-        load_der_public_key(base64.b64decode(key)).verify(
-            base64.b64decode(signature), f"{timestamp}.{site}.".encode() + body)
-        return True
+            return "bad_time"
+        loaded.verify(base64.b64decode(signature), f"{timestamp}.{site}.".encode() + body)
+        return ""
     except (InvalidSignature, ValueError, TypeError, binascii.Error):
-        return False
+        return "bad_signature"
+
+
+def verify_signature(body: bytes, timestamp: str, signature: str, now: float | None = None) -> bool:
+    return not signature_problem(body, timestamp, signature, now)
 
 
 # --------------------------------------------------------------------------- stores
@@ -119,6 +155,28 @@ def verify_signature(body: bytes, timestamp: str, signature: str, now: float | N
 class _MemoryTx:
     def __init__(self, rows: dict[str, dict[str, Any]], blocks: set[str], ws: Any) -> None:
         self.rows, self.blocks, self.ws = rows, blocks, ws
+
+    def log(self, event_id: str, ts: int, action: str, actor: str, note: str) -> None:
+        self.ws.bank_events.append({"event_id": event_id, "ts": ts, "action": action, "actor": actor, "note": note})
+
+    def history(self, event_id: str) -> list[dict[str, Any]]:
+        return [{k: e[k] for k in EVENT_COLUMNS} for e in self.ws.bank_events if e["event_id"] == event_id]
+
+    def add_hook(self, row: dict[str, Any]) -> None:
+        self.ws.bank_hook_id += 1
+        self.ws.bank_hooks.append({**row, "id": self.ws.bank_hook_id})
+        same = [h for h in self.ws.bank_hooks if h["signed"] == row["signed"]]
+        for old in same[:-HOOK_KEEP[row["signed"]]]:
+            self.ws.bank_hooks.remove(old)
+
+    def hooks(self, before: int, limit: int) -> list[dict[str, Any]]:
+        return [dict(h) for h in reversed(self.ws.bank_hooks) if not before or h["id"] < before][:limit]
+
+    def drop_hook(self, hook_id: int) -> bool:
+        found = [h for h in self.ws.bank_hooks if h["id"] == hook_id]
+        for h in found:
+            self.ws.bank_hooks.remove(h)
+        return bool(found)
 
     def blocked(self, org: str) -> bool:
         return org in self.blocks
@@ -180,6 +238,31 @@ class _MemoryTx:
 class _PgTx:
     def __init__(self, cur: Any, ws: Any) -> None:
         self.cur, self.ws = cur, ws
+
+    def log(self, event_id: str, ts: int, action: str, actor: str, note: str) -> None:
+        self.cur.execute("INSERT INTO saas_bank_events (event_id,ts,action,actor,note) VALUES (%s,%s,%s,%s,%s)",
+                         (event_id, ts, action, actor, note))
+
+    def history(self, event_id: str) -> list[dict[str, Any]]:
+        self.cur.execute("SELECT ts,action,actor,note FROM saas_bank_events WHERE event_id=%s ORDER BY id", (event_id,))
+        return [dict(zip(EVENT_COLUMNS, r)) for r in self.cur.fetchall()]
+
+    def add_hook(self, row: dict[str, Any]) -> None:
+        cols = HOOK_COLUMNS[1:]
+        self.cur.execute(f"INSERT INTO saas_bank_hooks ({','.join(cols)}) VALUES ({','.join(['%s'] * len(cols))})",
+                         tuple(row[c] for c in cols))
+        self.cur.execute("DELETE FROM saas_bank_hooks WHERE signed=%s AND id <= (SELECT id FROM saas_bank_hooks "
+                         "WHERE signed=%s ORDER BY id DESC OFFSET %s LIMIT 1)",
+                         (row["signed"], row["signed"], HOOK_KEEP[row["signed"]]))
+
+    def hooks(self, before: int, limit: int) -> list[dict[str, Any]]:
+        self.cur.execute(f"SELECT {','.join(HOOK_COLUMNS)} FROM saas_bank_hooks WHERE (%s=0 OR id<%s) "
+                         "ORDER BY id DESC LIMIT %s", (before, before, limit))
+        return [dict(zip(HOOK_COLUMNS, r)) for r in self.cur.fetchall()]
+
+    def drop_hook(self, hook_id: int) -> bool:
+        self.cur.execute("DELETE FROM saas_bank_hooks WHERE id=%s", (hook_id,))
+        return self.cur.rowcount == 1
 
     def blocked(self, org: str) -> bool:
         self.cur.execute("SELECT 1 FROM saas_bank_blocks WHERE org_id=%s", (org,))
@@ -278,6 +361,7 @@ def transaction() -> Iterator[Any]:
         with _lock:
             if not hasattr(ws, "bank_rows"):
                 ws.bank_rows, ws.bank_blocks = {}, set()
+                ws.bank_events, ws.bank_hooks, ws.bank_hook_id = [], [], 0
             yield _MemoryTx(ws.bank_rows, ws.bank_blocks, ws)
 
 
@@ -290,9 +374,9 @@ def payment_states(code: str) -> list[str]:
     if isinstance(ws, wallet.PgStore) and getattr(ws, "bank_schema_ready", False):
         with ws._pg.connection() as conn, conn.cursor() as cur:  # noqa: SLF001
             cur.execute("SELECT status FROM saas_bank_tx WHERE code=%s", (code,))
-            return [r[0] for r in cur.fetchall()]
+            return [r[0] for r in cur.fetchall() if r[0] != "deleted"]
     with transaction() as tx:
-        return [r["status"] for r in tx.by_codes([code])]
+        return [r["status"] for r in tx.by_codes([code]) if r["status"] != "deleted"]
 
 
 def _with_orders(tx: Any, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -303,8 +387,8 @@ def _with_orders(tx: Any, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def list_rows(status: str = "", limit: int = 50, q: str = "", before: int = 0) -> list[dict[str, Any]]:
-    """``status``: "open" (waiting for a person), one status, or "" for the whole history."""
-    wanted = OPEN if status == "open" else (status,) if status else ()
+    """``status``: "open" (waiting for a person), one status, or "" for everything not deleted."""
+    wanted = OPEN if status == "open" else (status,) if status else VISIBLE
     with transaction() as tx:
         return _with_orders(tx, tx.search(wanted, q.strip(), before, limit))
 
@@ -363,7 +447,7 @@ def reconcile(statement: str) -> dict[str, Any]:
         if rows:  # recorded inside the statement's period, yet the statement does not list it
             seen = [r["occurred_at"] for r in rows]
             extra += [r for r in tx.between(min(seen), max(seen))
-                      if r["code"] and r["code"] not in listed and r["status"] != "manual"]
+                      if r["code"] and r["code"] not in listed and r["status"] not in ("manual", "deleted")]
         extra = _with_orders(tx, extra)
     return {"checked": sum(listed.values()), "matched": matched, "missing": missing, "extra": extra, "noCode": no_code[:50]}
 
@@ -452,6 +536,52 @@ def receive(event: dict[str, Any], now: int | None = None) -> str:
     return status
 
 
+def detail(event_id: str) -> dict[str, Any] | None:
+    """One transfer with its order and everything that happened to it, oldest first."""
+    with transaction() as tx:
+        row = tx.get(event_id)
+        if not row:
+            return None
+        row = _with_orders(tx, [row])[0]
+        events = tx.history(event_id)
+    # Transfers recorded before the history existed still show when they arrived.
+    if not any(e["action"] == "received" for e in events):
+        events.insert(0, {"ts": row["received_at"], "action": "received", "actor": "bank", "note": ""})
+    return {**row, "history": events}
+
+
+def log_hook(outcome: str, ip: str, *, signed: bool, event_id: str = "", body: str = "") -> None:
+    """Remember one call to the webhook.  Never allowed to break the payment itself."""
+    try:
+        with transaction() as tx:
+            tx.add_hook({"ts": int(time.time()), "ip": ip[:64], "signed": signed, "outcome": outcome,
+                         "event_id": event_id[:80], "body": body[:4000]})
+    except Exception as exc:  # noqa: BLE001
+        print(f"[bank] webhook log failed: {type(exc).__name__}", flush=True)
+
+
+def hook_page(before: int = 0, limit: int = 30) -> list[dict[str, Any]]:
+    with transaction() as tx:
+        return tx.hooks(before, limit)
+
+
+def delete_hook(hook_id: int) -> bool:
+    with transaction() as tx:
+        return tx.drop_hook(hook_id)
+
+
+def delete(event_id: str, actor: str) -> dict[str, Any]:
+    """Hide a transfer that moved no money (a test, a mistake).  Reopening brings it back."""
+    with transaction() as tx:
+        row = tx.get(event_id)
+        if not row or row["status"] not in (*OPEN, "dismissed"):
+            raise wallet.WalletError("bank_tx_not_deletable")
+        now = int(time.time())
+        tx.update(event_id, status="deleted", decided_at=now, decided_by=actor)
+        tx.log(event_id, now, "delete", actor, "")
+        return {**row, "status": "deleted"}
+
+
 def _receive(event: dict[str, Any], now: int | None = None) -> str:
     now = now or int(time.time())
     row = {"event_id": event["id"], "received_at": now, "occurred_at": event["occurredAt"], "amount": event["amount"],
@@ -460,25 +590,30 @@ def _receive(event: dict[str, Any], now: int | None = None) -> str:
            "decided_by": ""}
     with transaction() as tx:
         if not tx.insert(row):
+            tx.log(event["id"], now, "duplicate", "bank", "")
             return "duplicate"
+        tx.log(event["id"], now, "received", "bank", "")
         order = tx.topup(event["code"]) if event["code"] else None
         if not order:
             if event["code"]:
                 tx.update(event["id"], reason="unknown_code")
+            tx.log(event["id"], now, "unmatched", "bank", "unknown_code" if event["code"] else "no_code")
             return "unmatched"
         reason = _hold_reason(tx, event, order, now)
         if reason:
             tx.update(event["id"], status="held", reason=reason, org_id=order["org_id"])
+            tx.log(event["id"], now, "held", "bank", reason)
             return "held"
         # A request already settled (second transfer, or cancelled) still belongs to that workspace.
         if order["status"] == "pending":
             tx.close_topup(order["id"], "bank", event["amount"])
         tx.credit(order["org_id"], event["amount"], order["ref_code"], "bank")
         tx.update(event["id"], status="credited", reason="", org_id=order["org_id"], decided_at=now, decided_by="bank")
+        tx.log(event["id"], now, "credited", "bank", order["ref_code"])
         return "credited"
 
 
-def reverse(event_id: str, actor: str) -> dict[str, Any]:
+def reverse(event_id: str, actor: str, note: str = "") -> dict[str, Any]:
     """Take back a credit, once.  Money already spent turns into debt."""
     with transaction() as tx:
         row = tx.get(event_id)
@@ -486,6 +621,7 @@ def reverse(event_id: str, actor: str) -> dict[str, Any]:
             raise wallet.WalletError("bank_tx_not_credited")
         tx.debit(row["org_id"], row["amount"], f"reverse {event_id}", actor)
         tx.update(event_id, status="reversed", decided_at=int(time.time()), decided_by=actor)
+        tx.log(event_id, int(time.time()), "reverse", actor, note)
         return {**row, "status": "reversed"}
 
 
@@ -493,9 +629,10 @@ def reopen(event_id: str, actor: str) -> dict[str, Any]:
     """Put a dismissed or reversed transfer back in the waiting list."""
     with transaction() as tx:
         row = tx.get(event_id)
-        if not row or row["status"] not in ("dismissed", "reversed"):
+        if not row or row["status"] not in ("dismissed", "reversed", "deleted"):
             raise wallet.WalletError("bank_tx_not_closed")
         tx.update(event_id, status="held", reason="reopened", decided_at=int(time.time()), decided_by=actor)
+        tx.log(event_id, int(time.time()), "reopen", actor, "")
         return {**row, "status": "held"}
 
 
@@ -508,6 +645,7 @@ def resolve(event_id: str, actor: str, *, ref: str = "", confirm_extra: bool = F
         done = {"reason": "", "decided_at": int(time.time()), "decided_by": actor}
         if dismiss:
             tx.update(event_id, status="dismissed", **done)
+            tx.log(event_id, done["decided_at"], "dismiss", actor, "")
             return {**row, "status": "dismissed"}
         order = tx.topup((ref or row["code"]).strip().upper())
         if not order:
@@ -519,4 +657,5 @@ def resolve(event_id: str, actor: str, *, ref: str = "", confirm_extra: bool = F
             raise wallet.WalletError("bank_tx_order_settled")
         tx.credit(order["org_id"], row["amount"], order["ref_code"], actor)
         tx.update(event_id, status="manual", org_id=order["org_id"], code=order["ref_code"], **done)
+        tx.log(event_id, done["decided_at"], "credit", actor, order["ref_code"])
         return {**row, "status": "manual", "org_id": order["org_id"], "code": order["ref_code"]}

@@ -363,7 +363,9 @@ def bank_resolve(user: dict[str, Any], event_id: str, body: dict[str, Any]) -> t
         return ac._err(400, "admin_reason_required", "reason required")
     try:
         if action == "reverse":
-            row = bank_payments.reverse(event_id, actor)
+            row = bank_payments.reverse(event_id, actor, reason)
+        elif action == "delete":
+            row = bank_payments.delete(event_id, actor)
         elif action == "reopen":
             row = bank_payments.reopen(event_id, actor)
         elif action in {"credit", "dismiss"}:
@@ -376,6 +378,39 @@ def bank_resolve(user: dict[str, Any], event_id: str, body: dict[str, Any]) -> t
     ac.audit().record(user, f"bank.{action}", row["org_id"] or "-",
                       {"amount": row["amount"], "ref": row["code"], "event": event_id, "reason": reason})
     return 200, {"ok": True, "tx": row}
+
+
+def bank_detail(user: dict[str, Any], event_id: str) -> tuple[int, dict[str, Any]]:
+    if (d := _deny(user)):
+        return d
+    row = bank_payments.detail(event_id)
+    if not row:
+        return ac._err(404, "bank_tx_not_open", "transfer not found")
+    return 200, {"ok": True, "tx": row, "currency": rs.plans_view()["currency"]}
+
+
+def bank_hooks(user: dict[str, Any], query: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    """Every call the webhook received, newest first, refused ones included."""
+    if (d := _deny(user)):
+        return d
+    try:
+        before = int(query.get("before") or 0)
+    except (TypeError, ValueError):
+        before = 0
+    size = _lim(query, 20)
+    rows = bank_payments.hook_page(before, size + 1)
+    more = len(rows) > size
+    rows = rows[:size]
+    return 200, {"ok": True, "items": rows, "nextBefore": rows[-1]["id"] if more else 0}
+
+
+def bank_hook_delete(user: dict[str, Any], hook_id: int) -> tuple[int, dict[str, Any]]:
+    if (d := _deny(user)):
+        return d
+    if not bank_payments.delete_hook(hook_id):
+        return ac._err(404, "bank_hook_not_found", "log entry not found")
+    ac.audit().record(user, "bank.hook_delete", "-", {"id": hook_id})
+    return 200, {"ok": True}
 
 
 def bank_reconcile(user: dict[str, Any], body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
