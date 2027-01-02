@@ -7,8 +7,8 @@ whether money is credited.  Rules:
 
 * one bank transaction (``event_id``) is stored once, and storing it and crediting the wallet
   happen in one database transaction;
-* nothing is credited automatically unless ``wallet.autoApprove`` is on, the balance chain is
-  intact, the amount and daily totals are under their limits and the order code is known;
+* nothing is credited automatically unless ``wallet.autoApprove`` is on, the amount and daily totals are under their limits and the order code is known (``wallet.requireBalanceOk`` also demands that the sender
+  checked the balance chain);
 * everything else waits in the admin console ("held" / "unmatched");
 * an administrator can reverse a wrong credit (even if already spent: it becomes debt), reopen it,
   and stop automatic approval for one workspace.
@@ -495,7 +495,7 @@ def _hold_reason(tx: Any, event: dict[str, Any], order: dict[str, Any], now: int
     amount = event["amount"]
     if not _cfg().get("autoApprove"):
         return "auto_off"
-    if not event["balanceOk"]:
+    if _cfg().get("requireBalanceOk") and not event["balanceOk"]:
         return "balance_unverified"
     if now - event["occurredAt"] > _num("autoMaxAgeHours", 24) * 3600:
         return "stale"

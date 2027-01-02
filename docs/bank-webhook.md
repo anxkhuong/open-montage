@@ -33,7 +33,7 @@ không quan tâm bên gửi lấy giao dịch bằng cách nào.
 | `occurredAt` | có | Số nguyên, Unix giây |
 | `memo` | không | Nội dung chuyển khoản, lấy 300 ký tự đầu |
 | `code` | không | Mã đơn tìm thấy trong nội dung, viết HOA; không có thì để `""` |
-| `balanceOk` | không | `true` chỉ khi bên gửi đã kiểm tra số dư nối đúng giao dịch trước. Khác `true` thì chờ duyệt tay |
+| `balanceOk` | không | `true` khi bên gửi đã kiểm tra số dư nối đúng giao dịch trước. Website mặc định không xét; chỉ khi bật `wallet.requireBalanceOk` thì khác `true` mới chờ duyệt tay |
 
 ## Mã đơn
 

@@ -1141,6 +1141,7 @@ wallet:
   bankAccount: ""          # account number; empty = no QR code
   bankAccountName: ""
   autoApprove: false       # true = credit matching transfers without an administrator
+  requireBalanceOk: false  # true = also wait for an administrator unless the sender checked the balance
   autoMax: 500000          # largest transfer credited automatically
   autoDailyCap: 5000000    # all workspaces, per day
   autoOrgDailyCap: 2000000 # one workspace, per day

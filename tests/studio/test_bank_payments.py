@@ -54,7 +54,6 @@ def test_credits_once_and_adds_a_second_transfer(bank):
 
 
 @pytest.mark.parametrize("change,reason", [
-    ({"balanceOk": False}, "balance_unverified"),
     ({"occurredAt": 1_000_000}, "stale"),
     ({"amount": 500_001}, "over_limit"),
 ])
@@ -63,6 +62,13 @@ def test_doubtful_transfers_are_held(bank, change, reason):
     assert _send({**_event(order["ref_code"]), **change}) == "held"
     assert bank_payments.list_rows("open")[0]["reason"] == reason
     assert wallet.info("org1")["balance"] == 0
+
+
+def test_balance_check_is_optional(bank):
+    assert _send(_event(_order()["ref_code"], balanceOk=False)) == "credited"
+    bank["requireBalanceOk"] = True
+    assert _send(_event(_order("org2")["ref_code"], n=2, balanceOk=False)) == "held"
+    assert bank_payments.list_rows("open")[0]["reason"] == "balance_unverified"
 
 
 def test_switch_off_and_daily_caps(bank):
